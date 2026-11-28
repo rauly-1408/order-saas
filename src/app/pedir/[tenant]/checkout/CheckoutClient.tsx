@@ -525,7 +525,7 @@ export default function CheckoutClient({ tenant, theme, settings, store, coupons
               {channel === "DELIVERY" && (
                 <div style={{ display: "flex", justifyContent: "space-between", fontSize: "13px", color: cssVars["--text-secondary"] }}>
                   <span>{T.deliveryFee}</span>
-                  <span>{zones.length && !zone ? T.byPostalCode : fee === 0 ? T.free : euros(fee)}</span>
+                  <span>{fee === 0 ? T.free : euros(fee)}</span>
                 </div>
               )}
               {tip > 0 && (
