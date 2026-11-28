@@ -266,6 +266,14 @@ export default function MenuClient({ tenant, tenantName, categories: initialCate
   const eligiblePromoQuantity = secondUnitPromo
     ? items.filter((item) => (secondUnitPromo.productIds ?? []).includes(item.productId)).reduce((sum, item) => sum + item.quantity, 0)
     : 0;
+  const [secondUnitModalOpen, setSecondUnitModalOpen] = useState(false);
+  const previousEligibleQuantity = useRef(0);
+  useEffect(() => {
+    if (eligiblePromoQuantity > 0 && previousEligibleQuantity.current === 0) {
+      setSecondUnitModalOpen(true);
+    }
+    previousEligibleQuantity.current = eligiblePromoQuantity;
+  }, [eligiblePromoQuantity]);
   const canSchedule = !!store?.slots && (store.slots.TAKEAWAY.length > 0 || store.slots.DELIVERY.length > 0);
   const firstSlug = categories[0]?.slug;
   async function selectOwnDelivery() {
@@ -607,21 +615,50 @@ export default function MenuClient({ tenant, tenantName, categories: initialCate
         )}
       </nav>
 
-      {secondUnitPromo && eligiblePromoQuantity > 0 && (
-        <div className={`${wrap} pt-4`} aria-live="polite">
-          <div className="overflow-hidden rounded-2xl border border-[#d6b66a]/50 bg-[#171717] px-4 py-4 text-white shadow-sm sm:px-6">
-            <p className="text-[11px] font-black uppercase tracking-[0.18em] text-[#e5c779]">🖤 {secondUnitPromo.name || "Black Fetén"}</p>
-            <p className="mt-1 text-base font-bold sm:text-lg">
+      {secondUnitPromo && secondUnitModalOpen && eligiblePromoQuantity > 0 && (
+        <div
+          className="fixed inset-0 z-[120] flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
+          role="presentation"
+          onClick={() => setSecondUnitModalOpen(false)}
+        >
+          <section
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="second-unit-promo-title"
+            className="relative w-full max-w-md overflow-hidden rounded-[28px] border border-[#d6b66a]/50 bg-[#171717] px-6 pb-6 pt-8 text-center text-white shadow-2xl sm:px-8"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <button
+              type="button"
+              onClick={() => setSecondUnitModalOpen(false)}
+              aria-label={lang === "en" ? "Close promotion" : "Cerrar promoción"}
+              className="absolute right-4 top-4 flex h-9 w-9 items-center justify-center rounded-full bg-white/10 text-xl text-white transition hover:bg-white/20"
+            >
+              ×
+            </button>
+            <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full border border-[#d6b66a]/50 bg-[#d6b66a]/10 text-3xl" aria-hidden="true">🖤</div>
+            <p className="text-xs font-black uppercase tracking-[0.2em] text-[#e5c779]">{secondUnitPromo.name || "Black Fetén"}</p>
+            <h2 id="second-unit-promo-title" className="mt-3 text-2xl font-black leading-tight sm:text-3xl">
+              {lang === "en" ? "50% OFF THE SECOND ITEM" : "¡50 % DE DESCUENTO EN LA SEGUNDA UNIDAD!"}
+            </h2>
+            <p className="mt-3 text-base font-semibold leading-relaxed text-white/90">
               {lang === "en"
-                ? eligiblePromoQuantity >= 2 ? "Your 50% second-item discount is activated!" : "Add another eligible sandwich and get 50% off the second one!"
-                : eligiblePromoQuantity >= 2 ? "¡Ya tenés activado el 50 % de descuento en la segunda unidad!" : "¡Sumá otro bocadillo incluido y conseguí un 50 % de descuento en la segunda unidad!"}
+                ? "Add another eligible sandwich and get 50% off the second one!"
+                : "¡Sumá otro bocadillo incluido y conseguí un 50 % de descuento en la segunda unidad!"}
             </p>
-            <p className="mt-1 text-xs text-white/70">
+            <p className="mt-3 text-sm leading-relaxed text-white/65">
               {lang === "en"
-                ? "The discount is applied automatically to every pair of eligible items."
-                : "El descuento se aplica automáticamente cada dos bocadillos incluidos en la promoción."}
+                ? "Mix and match eligible sandwiches. The discount is applied automatically to every pair."
+                : "Podés combinar distintos bocadillos incluidos. El descuento se aplica automáticamente cada dos unidades."}
             </p>
-          </div>
+            <button
+              type="button"
+              onClick={() => setSecondUnitModalOpen(false)}
+              className="mt-6 min-h-12 w-full rounded-full bg-[#e5c779] px-6 py-3 text-sm font-black text-[#171717] transition hover:bg-[#f0d995]"
+            >
+              {lang === "en" ? "GOT IT, KEEP SHOPPING" : "¡GENIAL, SEGUIR COMPRANDO!"}
+            </button>
+          </section>
         </div>
       )}
       <main className={`${wrap} ${searching ? "pt-6" : "pt-8"} pb-4`}>
