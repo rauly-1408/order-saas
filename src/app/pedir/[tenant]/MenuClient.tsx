@@ -359,21 +359,21 @@ export default function MenuClient({ tenant, tenantName, categories: initialCate
             </div>
             <div className="flex flex-col gap-3 sm:flex-row">
               {settings?.takeawayEnabled !== false && (
-                <button type="button" onClick={selectPickup} className="p-5 text-left transition-transform hover:-translate-y-0.5 sm:flex-1 rounded-2xl" style={{ backgroundColor: cssVars["--brand-accent"], color: "var(--on-accent)" }}>
+                <button type="button" onClick={selectPickup} className="p-5 text-left cursor-pointer transition-transform hover:-translate-y-0.5 sm:flex-1 rounded-2xl" style={{ backgroundColor: cssVars["--brand-accent"], color: "var(--on-accent)" }}>
                   <span className="mb-3 block text-2xl" aria-hidden>🛍️</span>
                   <span className="block text-lg font-extrabold">Para retirar</span>
                   <span className="mt-1 block text-sm opacity-85">Haz tu pedido y recógelo en el local.</span>
                 </button>
               )}
               {(settings?.deliveryEnabled || deliveryPartners.length > 0) && (
-                <button type="button" onClick={selectDelivery} className="p-5 text-left transition-transform hover:-translate-y-0.5 sm:flex-1 rounded-2xl" style={{ backgroundColor: cssVars["--brand-secondary"], color: "var(--on-secondary)" }}>
+                <button type="button" onClick={selectDelivery} className="p-5 text-left cursor-pointer transition-transform hover:-translate-y-0.5 sm:flex-1 rounded-2xl" style={{ backgroundColor: cssVars["--brand-secondary"], color: "var(--on-secondary)" }}>
                   <span className="mb-3 block text-2xl" aria-hidden>🛵</span>
                   <span className="block text-lg font-extrabold">A domicilio</span>
                   <span className="mt-1 block text-sm opacity-85">Te lo llevamos a casa.</span>
                 </button>
               )}
               {reservations && (
-                <a href={`/pedir/${tenant}/reservar`} className="p-5 text-left no-underline transition-transform hover:-translate-y-0.5 sm:flex-1 rounded-2xl" style={{ border: `1px solid ${cssVars["--border"]}`, color: cssVars["--text-primary"] }}>
+                <a href={`/pedir/${tenant}/reservar`} className="p-5 text-left cursor-pointer no-underline transition-transform hover:-translate-y-0.5 sm:flex-1 rounded-2xl" style={{ border: `1px solid ${cssVars["--border"]}`, color: cssVars["--text-primary"] }}>
                   <span className="mb-3 block text-2xl" aria-hidden>📅</span>
                   <span className="block text-lg font-extrabold">Reservar mesa</span>
                   <span className="mt-1 block text-sm" style={{ color: cssVars["--text-secondary"] }}>Elige día y hora para venir.</span>
@@ -504,17 +504,17 @@ export default function MenuClient({ tenant, tenantName, categories: initialCate
           <p className="s-up mt-4 max-w-md text-[16px] opacity-90" style={{ ["--i" as any]: 2 }}>{T.tagline}</p>
           <div className="s-up mt-7 flex flex-wrap gap-3" style={{ ["--i" as any]: 3 }}>
             {firstSlug && (
-              <button onClick={() => scrollToCategory(firstSlug)} className="p-press rounded-full px-6 py-3.5 text-[15px] font-bold shadow-[0_12px_28px_-12px_rgba(0,0,0,0.6)]" style={{ backgroundColor: cssVars["--brand-secondary"], color: "var(--on-secondary)" }}>
+              <button onClick={() => scrollToCategory(firstSlug)} className="p-press cursor-pointer rounded-full px-6 py-3.5 text-[15px] font-bold shadow-[0_12px_28px_-12px_rgba(0,0,0,0.6)]" style={{ backgroundColor: cssVars["--brand-secondary"], color: "var(--on-secondary)" }}>
                 {T.seeMenu}
               </button>
             )}
             {(settings?.deliveryEnabled || deliveryPartners.length > 0) && (
-              <button type="button" onClick={() => void selectOwnDelivery()} className="p-press rounded-full border-2 bg-transparent px-6 py-3 text-[15px] font-bold" style={{ borderColor: "currentColor", color: "inherit" }}>
+              <button type="button" onClick={() => void selectOwnDelivery()} className="p-press cursor-pointer rounded-full border-2 bg-transparent px-6 py-3 text-[15px] font-bold" style={{ borderColor: "currentColor", color: "inherit" }}>
                 🛵 {T.delivery}
               </button>
             )}
             {reservations && (
-              <a href={`/pedir/${tenant}/reservar`} className="p-press rounded-full border-2 px-6 py-3 text-[15px] font-bold no-underline" style={{ borderColor: "currentColor", color: "inherit" }}>
+              <a href={`/pedir/${tenant}/reservar`} className="p-press cursor-pointer rounded-full border-2 px-6 py-3 text-[15px] font-bold no-underline" style={{ borderColor: "currentColor", color: "inherit" }}>
                 📅 {T.bookTable}
               </a>
             )}
