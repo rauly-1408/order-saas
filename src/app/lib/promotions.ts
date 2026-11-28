@@ -56,17 +56,16 @@ export function promotionDiscount(p: PromotionRule, ctx: PromoContext): number {
   if (p.kind === "SECOND_UNIT_PERCENT") {
     const eligible = new Set(p.productIds ?? []);
     const pct = Math.min(Math.max(p.value, 0), 100);
-    const quantities = new Map<string, { quantity: number; unitBaseCents: number }>();
-    for (const line of ctx.lines ?? []) {
-      if (!line.productId || !eligible.has(line.productId)) continue;
-      const current = quantities.get(line.productId);
-      quantities.set(line.productId, {
-        quantity: (current?.quantity ?? 0) + line.quantity,
-        unitBaseCents: line.unitBaseCents,
-      });
-    }
-    const raw = [...quantities.values()].reduce(
-      (sum, product) => sum + Math.round((product.unitBaseCents * pct) / 100) * Math.floor(product.quantity / 2),
+    // Agrupa todas las unidades elegibles, aunque sean productos distintos.
+    // En cada pareja se descuenta la unidad de menor precio para no aplicar
+    // un descuento mayor que el necesario cuando los precios son diferentes.
+    const unitPrices = (ctx.lines ?? [])
+      .filter((line) => !!line.productId && eligible.has(line.productId))
+      .flatMap((line) => Array.from({ length: Math.max(0, line.quantity) }, () => line.unitBaseCents))
+      .sort((a, b) => b - a);
+    const discountedPrices = unitPrices.filter((_, index) => index % 2 === 1);
+    const raw = discountedPrices.reduce(
+      (sum, price) => sum + Math.round((price * pct) / 100),
       0,
     );
     return Math.min(raw, ctx.subtotalCents);
