@@ -80,6 +80,31 @@ export default function MenuClient({ tenant, tenantName, categories: initialCate
   const T = ui(lang);
   const router = useRouter();
   const [categories, setCategories] = useState(initialCategories);
+  // router.refresh() actualiza las props del servidor, pero useState conserva
+  // el catálogo anterior. Sincronizamos las categorías cuando cambia el idioma.
+  // Si el cliente está en la carta de delivery, volvemos a pedir esa variante
+  // para no sustituirla accidentalmente por la carta base.
+  useEffect(() => {
+    let cancelled = false;
+    let deliverySelected = false;
+    try {
+      deliverySelected = sessionStorage.getItem("pedir-price-channel") === "DELIVERY";
+    } catch {}
+    if (!deliverySelected) {
+      setCategories(initialCategories);
+      return () => { cancelled = true; };
+    }
+    fetch(`/api/menu/${tenant}?channel=DELIVERY`, { cache: "no-store" })
+      .then((response) => response.ok ? response.json() : null)
+      .then((menu) => {
+        if (!cancelled && Array.isArray(menu?.categories)) setCategories(menu.categories);
+        else if (!cancelled) setCategories(initialCategories);
+      })
+      .catch(() => {
+        if (!cancelled) setCategories(initialCategories);
+      });
+    return () => { cancelled = true; };
+  }, [initialCategories, tenant]);
   const [deliveryLoadError, setDeliveryLoadError] = useState("");
   // Cambiar de idioma: se guarda la elección y se vuelve a pedir la página.
   function setLang(next: Lang) {
