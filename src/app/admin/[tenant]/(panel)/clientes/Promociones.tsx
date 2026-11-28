@@ -120,8 +120,8 @@ export default function Promociones({ data, api, onSaved }: { data: Overview; ap
       </p>
 
       {!form && (
-        <div className="flex flex-wrap items-center gap-2">
-          <button onClick={() => { setError(""); setForm(EMPTY); }} className={primaryBtn}>
+        <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+          <button onClick={() => { setError(""); setForm(EMPTY); }} className={`${primaryBtn} min-h-11 w-full justify-center sm:w-auto`}>
             + Nueva promoción
           </button>
           {data.promotions.length === 0 &&
@@ -157,7 +157,7 @@ export default function Promociones({ data, api, onSaved }: { data: Overview; ap
               const st = status(p);
               const cond = promotionConditions(p as PromotionRule);
               return (
-                <li key={p.id} className="flex flex-col gap-2 px-4 py-4 sm:flex-row sm:items-center sm:gap-4 sm:px-5">
+                <li key={p.id} className="flex flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center sm:gap-4 sm:px-5">
                   <div className="min-w-0 flex-1">
                     <p className="font-semibold">
                       {p.name}
@@ -165,16 +165,18 @@ export default function Promociones({ data, api, onSaved }: { data: Overview; ap
                     </p>
                     <p className="text-xs text-[var(--p-muted)]">{cond || "Siempre"}</p>
                   </div>
-                  <div className="flex flex-wrap items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-2 sm:ml-auto">
                     <span className="text-xs text-[var(--p-muted)] tabular-nums">
                       {p.uses} {p.uses === 1 ? "uso" : "usos"}
                       {p.discountCents > 0 && ` · ${euros(p.discountCents)}`}
                     </span>
                     <span className={`rounded-full px-2.5 py-1 text-xs font-medium ${st.cls}`}>{st.text}</span>
-                    <button onClick={() => { setError(""); setForm(toForm(p)); }} className="p-press rounded-full px-3 py-1 text-xs font-medium text-[var(--p-muted)] hover:bg-black/[0.04]">
+                  </div>
+                  <div className="grid w-full grid-cols-2 gap-2 sm:w-auto sm:flex sm:shrink-0 sm:items-center">
+                    <button onClick={() => { setError(""); setForm(toForm(p)); }} className="p-press min-h-10 rounded-lg border border-[var(--p-line)] bg-[var(--p-surface)] px-4 py-2 text-sm font-medium text-[var(--p-text)] transition-colors hover:border-[var(--p-brand)] hover:text-[var(--p-brand)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--p-brand)]">
                       Editar
                     </button>
-                    <button onClick={() => toggle(p)} className="p-press rounded-full px-3 py-1 text-xs font-medium text-[var(--p-brand)] hover:bg-black/[0.04]">
+                    <button onClick={() => toggle(p)} className="p-press min-h-10 rounded-lg border border-[var(--p-brand)]/30 bg-[var(--p-brand)]/[0.06] px-4 py-2 text-sm font-semibold text-[var(--p-brand)] transition-colors hover:bg-[var(--p-brand)]/[0.12] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--p-brand)]">
                       {p.active ? "Pausar" : "Activar"}
                     </button>
                   </div>
