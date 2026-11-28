@@ -262,6 +262,10 @@ export default function MenuClient({ tenant, tenantName, categories: initialCate
     );
   };
   const visiblePromos = (perks?.promotions ?? []).filter((p) => settings?.deliveryEnabled || (p.channel !== "DELIVERY" && p.kind !== "FREE_DELIVERY"));
+  const secondUnitPromo = visiblePromos.find((p) => p.kind === "SECOND_UNIT_PERCENT" && (p.productIds ?? []).some((id) => items.some((item) => item.productId === id && item.quantity > 0)));
+  const eligiblePromoQuantity = secondUnitPromo
+    ? items.filter((item) => (secondUnitPromo.productIds ?? []).includes(item.productId)).reduce((sum, item) => sum + item.quantity, 0)
+    : 0;
   const canSchedule = !!store?.slots && (store.slots.TAKEAWAY.length > 0 || store.slots.DELIVERY.length > 0);
   const firstSlug = categories[0]?.slug;
   async function selectOwnDelivery() {
@@ -603,6 +607,23 @@ export default function MenuClient({ tenant, tenantName, categories: initialCate
         )}
       </nav>
 
+      {secondUnitPromo && eligiblePromoQuantity > 0 && (
+        <div className={`${wrap} pt-4`} aria-live="polite">
+          <div className="overflow-hidden rounded-2xl border border-[#d6b66a]/50 bg-[#171717] px-4 py-4 text-white shadow-sm sm:px-6">
+            <p className="text-[11px] font-black uppercase tracking-[0.18em] text-[#e5c779]">🖤 {secondUnitPromo.name || "Black Fetén"}</p>
+            <p className="mt-1 text-base font-bold sm:text-lg">
+              {lang === "en"
+                ? eligiblePromoQuantity >= 2 ? "Your 50% second-item discount is activated!" : "Add another eligible sandwich and get 50% off the second one!"
+                : eligiblePromoQuantity >= 2 ? "¡Ya tenés activado el 50 % de descuento en la segunda unidad!" : "¡Sumá otro bocadillo incluido y conseguí un 50 % de descuento en la segunda unidad!"}
+            </p>
+            <p className="mt-1 text-xs text-white/70">
+              {lang === "en"
+                ? "The discount is applied automatically to every pair of eligible items."
+                : "El descuento se aplica automáticamente cada dos bocadillos incluidos en la promoción."}
+            </p>
+          </div>
+        </div>
+      )}
       <main className={`${wrap} ${searching ? "pt-6" : "pt-8"} pb-4`}>
         {searching ? (
           <section aria-live="polite" className="min-h-[50vh]">
