@@ -290,7 +290,28 @@ export default function MenuClient({ tenant, tenantName, categories: initialCate
       return () => { cancelled = true; };
     } catch {}
   }, [tenant]);
-  // «A domicilio» abre «¿Con quién quieres tu pedido?» (como Burger King).
+  // La primera visita empieza eligiendo cómo recibir el pedido. La elección se conserva en esta sesión.
+  const [startChoice, setStartChoice] = useState(false);
+  useEffect(() => {
+    try {
+      const selected = sessionStorage.getItem("pedir-channel") || sessionStorage.getItem("pedir-price-channel");
+      if (!selected) setStartChoice(true);
+    } catch { setStartChoice(true); }
+  }, []);
+  function selectPickup() {
+    try { sessionStorage.setItem("pedir-channel", "TAKEAWAY"); sessionStorage.setItem("pedir-price-channel", "TAKEAWAY"); } catch {}
+    setStartChoice(false);
+  }
+  function selectDelivery() {
+    setStartChoice(false);
+    if (settings?.deliveryEnabled) {
+      try { sessionStorage.setItem("pedir-channel", "DELIVERY"); } catch {}
+      void selectOwnDelivery();
+    } else if (deliveryPartners.length > 0) {
+      setChooser(true);
+    }
+  }
+  // «A domicilio» puede abrir el selector de plataformas o cargar la carta delivery propia.
   const [chooser, setChooser] = useState(false);
 
   // Animaciones al hacer scroll: los bloques con data-reveal aparecen al entrar en pantalla.
@@ -320,6 +341,45 @@ export default function MenuClient({ tenant, tenantName, categories: initialCate
         <div role="alert" className="mx-auto max-w-3xl px-4 pt-4">
           <div className="rounded-xl border border-amber-400/50 bg-amber-50 px-4 py-3 text-sm text-amber-950">
             {deliveryLoadError}
+          </div>
+        </div>
+      )}
+      {startChoice && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/65 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="order-start-title">
+          <div className="w-full max-w-3xl rounded-[28px] p-6 shadow-2xl sm:p-9" style={{ backgroundColor: cssVars["--surface-0"], color: cssVars["--text-primary"] }}>
+            <div className="mb-7 flex flex-col items-center text-center">
+              {t.logoUrl ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={t.logoUrl} alt={tenantName} className="mb-5 h-16 max-w-[220px] object-contain" />
+              ) : (
+                <div className="mb-5 flex h-16 w-16 items-center justify-center rounded-2xl text-xl font-extrabold" style={{ backgroundColor: cssVars["--brand-accent"], color: "var(--on-accent)" }}>{initials}</div>
+              )}
+              <h2 id="order-start-title" className="text-2xl font-extrabold sm:text-3xl" style={heading}>¿Cómo quieres hacer tu pedido?</h2>
+              <p className="mt-2 text-sm" style={{ color: cssVars["--text-secondary"] }}>Elige una opción para continuar.</p>
+            </div>
+            <div className="flex flex-col gap-3 sm:flex-row">
+              {settings?.takeawayEnabled !== false && (
+                <button type="button" onClick={selectPickup} className="p-5 text-left transition-transform hover:-translate-y-0.5 sm:flex-1 rounded-2xl" style={{ backgroundColor: cssVars["--brand-accent"], color: "var(--on-accent)" }}>
+                  <span className="mb-3 block text-2xl" aria-hidden>🛍️</span>
+                  <span className="block text-lg font-extrabold">Para retirar</span>
+                  <span className="mt-1 block text-sm opacity-85">Haz tu pedido y recógelo en el local.</span>
+                </button>
+              )}
+              {(settings?.deliveryEnabled || deliveryPartners.length > 0) && (
+                <button type="button" onClick={selectDelivery} className="p-5 text-left transition-transform hover:-translate-y-0.5 sm:flex-1 rounded-2xl" style={{ backgroundColor: cssVars["--brand-secondary"], color: "var(--on-secondary)" }}>
+                  <span className="mb-3 block text-2xl" aria-hidden>🛵</span>
+                  <span className="block text-lg font-extrabold">A domicilio</span>
+                  <span className="mt-1 block text-sm opacity-85">Te lo llevamos a casa.</span>
+                </button>
+              )}
+              {reservations && (
+                <a href={`/pedir/${tenant}/reservar`} className="p-5 text-left no-underline transition-transform hover:-translate-y-0.5 sm:flex-1 rounded-2xl" style={{ border: `1px solid ${cssVars["--border"]}`, color: cssVars["--text-primary"] }}>
+                  <span className="mb-3 block text-2xl" aria-hidden>📅</span>
+                  <span className="block text-lg font-extrabold">Reservar mesa</span>
+                  <span className="mt-1 block text-sm" style={{ color: cssVars["--text-secondary"] }}>Elige día y hora para venir.</span>
+                </a>
+              )}
+            </div>
           </div>
         </div>
       )}
