@@ -237,6 +237,7 @@ export default function CheckoutClient({ tenant, theme, settings, store, coupons
   const cp = normalizePostalCode(postalCode);
   const zone = channel === "DELIVERY" && zones.length && cp.length === 5 ? zoneForPostalCode(zones, cp) : null;
   const outOfZone = channel === "DELIVERY" && zones.length > 0 && cp.length === 5 && !zone;
+  const missingPostalCode = channel === "DELIVERY" && zones.length > 0 && cp.length !== 5;
   const zoneFee = zone ? zone.feeCents : deliveryFee;
   const minimum = channel !== "DELIVERY" ? 0 : zone ? zone.minOrderCents : zones.length ? 0 : settings?.minimumOrderCents ?? 0;
   const belowMinimum = channel === "DELIVERY" && minimum > 0 && subtotal < minimum;
@@ -365,6 +366,10 @@ export default function CheckoutClient({ tenant, theme, settings, store, coupons
     // Validación de teléfono antes de enviar: protege la calidad del CRM.
     if (!isValidSpanishPhone(phone)) {
       setError(T.invalidPhone);
+      return;
+    }
+    if (channel === "DELIVERY" && zones.length > 0 && cp.length !== 5) {
+      setError("Seleccioná una dirección sugerida con número de portal para detectar automáticamente el código postal.");
       return;
     }
 
@@ -657,10 +662,13 @@ export default function CheckoutClient({ tenant, theme, settings, store, coupons
                   lang={lang}
                   tenant={tenant}
                   value={address}
-                  onChange={setAddress}
+                  onChange={(value) => {
+                    setAddress(value);
+                    setPostalCode("");
+                  }}
                   onPick={(sug) => {
                     setAddress(sug.street);
-                    if (sug.postalCode) setPostalCode(sug.postalCode);
+                    setPostalCode(sug.postalCode ?? "");
                   }}
                   inputStyle={inputStyle}
                 />
@@ -670,15 +678,17 @@ export default function CheckoutClient({ tenant, theme, settings, store, coupons
             {channel === "DELIVERY" && zones.length > 0 && (
               <div>
                 <label style={labelStyle}>{T.postalCode}</label>
-                <input
-                  style={{ ...inputStyle, maxWidth: "160px" }}
-                  inputMode="numeric"
-                  autoComplete="postal-code"
-                  placeholder="18004"
-                  value={postalCode}
-                  onChange={(e) => setPostalCode(e.target.value.replace(/\D/g, "").slice(0, 5))}
-                  required
-                />
+                {cp.length === 5 ? (
+                  <div style={{ ...inputStyle, maxWidth: "220px", display: "flex", alignItems: "center", gap: "8px", fontWeight: 700 }}>
+                    <span aria-hidden>📍</span>
+                    <span>{cp}</span>
+                    <span style={{ marginLeft: "auto", fontSize: "11px", fontWeight: 500, color: cssVars["--text-secondary"] }}>Detectado automáticamente</span>
+                  </div>
+                ) : (
+                  <div style={{ fontSize: "13px", color: cssVars["--text-secondary"], lineHeight: 1.5 }}>
+                    Seleccioná una dirección sugerida con número de portal. El código postal se completará automáticamente.
+                  </div>
+                )}
                 {zone && (
                   <div style={{ fontSize: "13px", color: cssVars["--text-secondary"], marginTop: "6px" }}>
                     {T.weDeliverIn(zone.name, zone.feeCents === 0 ? T.free.toLowerCase() : euros(zone.feeCents), zone.minOrderCents > 0 ? euros(zone.minOrderCents) : null)}
@@ -906,8 +916,8 @@ export default function CheckoutClient({ tenant, theme, settings, store, coupons
           <button
             type="submit"
             className="p-press"
-            disabled={loading || blocked || belowMinimum || outOfZone}
-            style={{ width: "100%", minHeight: "56px", padding: "16px", borderRadius: "999px", border: "none", boxShadow: "0 14px 30px -14px rgba(0,0,0,0.45)", backgroundColor: loading || blocked || belowMinimum || outOfZone ? cssVars["--border"] : cssVars["--brand-accent"], color: loading || blocked || belowMinimum || outOfZone ? cssVars["--text-secondary"] : "var(--on-accent)", fontWeight: 600, fontSize: "16px", cursor: loading || blocked || belowMinimum || outOfZone ? "not-allowed" : "pointer", letterSpacing: "0.3px" }}
+            disabled={loading || blocked || belowMinimum || outOfZone || missingPostalCode}
+            style={{ width: "100%", minHeight: "56px", padding: "16px", borderRadius: "999px", border: "none", boxShadow: "0 14px 30px -14px rgba(0,0,0,0.45)", backgroundColor: loading || blocked || belowMinimum || outOfZone || missingPostalCode ? cssVars["--border"] : cssVars["--brand-accent"], color: loading || blocked || belowMinimum || outOfZone || missingPostalCode ? cssVars["--text-secondary"] : "var(--on-accent)", fontWeight: 600, fontSize: "16px", cursor: loading || blocked || belowMinimum || outOfZone || missingPostalCode ? "not-allowed" : "pointer", letterSpacing: "0.3px" }}
           >
             {loading ? (payMethod === "IN_STORE" ? T.sending : T.goingToPay) : blocked ? T.notAccepting : payMethod !== "IN_STORE" ? T.payNow(euros(total)) : chosenSlot ? T.scheduleOrder(euros(total)) : T.confirmOrderTotal(euros(total))}
           </button>
