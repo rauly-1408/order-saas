@@ -18,6 +18,8 @@ export default function ReservarClient(p: Props) {
   const [day, setDay] = useState(p.initialDay ?? p.days[0]);
   const [slots, setSlots] = useState<Slot[] | null>(null);
   const [canWait, setCanWait] = useState(false);
+  const [availabilityError, setAvailabilityError] = useState(false);
+  const [retry, setRetry] = useState(0);
   const [at, setAt] = useState<string | null>(null);
   const [form, setForm] = useState({ name: "", phone: "", email: "", notes: "" });
   const [busy, setBusy] = useState(false);
@@ -28,19 +30,21 @@ export default function ReservarClient(p: Props) {
     if (!p.enabled) return;
     let alive = true;
     setSlots(null);
+    setAvailabilityError(false);
+    setCanWait(false);
     setAt(null);
     fetch(`/api/reservas/${p.tenant}?fecha=${day}&personas=${guests}${p.storeId ? `&local=${p.storeId}` : ""}`, { cache: "no-store" })
-      .then((r) => (r.ok ? r.json() : { slots: [] }))
+      .then((r) => { if (!r.ok) throw new Error("availability"); return r.json(); })
       .then((d) => {
         if (!alive) return;
         setSlots(d.slots ?? []);
         setCanWait(d.waitlist === true);
       })
-      .catch(() => alive && setSlots([]));
+      .catch(() => { if (alive) { setAvailabilityError(true); setSlots([]); } });
     return () => {
       alive = false;
     };
-  }, [p.tenant, p.enabled, p.storeId, day, guests]);
+  }, [p.tenant, p.enabled, p.storeId, day, guests, retry]);
 
   const dayLabel = (ymd: string, i: number) => {
     const d = new Date(`${ymd}T12:00:00`);
@@ -109,45 +113,48 @@ export default function ReservarClient(p: Props) {
             {p.phone && <p className="mt-4 text-[17px] font-bold">{T.bookCallUs}: <span className="select-all">{p.phone}</span></p>}
           </section>
         ) : (
-          <form onSubmit={submit} className="space-y-8">
+          <form onSubmit={submit} className="space-y-4 sm:space-y-5">
             <div>
-              <h1 className="text-[30px] font-bold leading-tight sm:text-[38px]">{T.bookTitle}</h1>
+              <h1 className="text-[28px] font-bold leading-tight sm:text-[36px]">{T.bookTitle}</h1>
+              <p className="mt-2 text-sm text-[var(--text-secondary)]">{p.lang === "en" ? "Choose your guests, date and time." : "Elige cuántos sois, el día y la hora."}</p>
               {p.note && <p className="mt-2 text-[15px] text-[var(--text-secondary)]">{p.note}</p>}
             </div>
 
-            <section aria-labelledby="b-people">
-              <h2 id="b-people" className="mb-3 text-[18px] font-bold">{T.bookPeople}</h2>
-              <div className="flex flex-wrap gap-2">
+            <section aria-labelledby="b-people" className="rounded-2xl bg-[var(--surface-0)] p-4 sm:p-5">
+              <h2 id="b-people" className="mb-3 flex items-center gap-2 text-[17px] font-bold"><span aria-hidden className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[var(--brand-accent)] text-xs text-[var(--on-accent)]">1</span>{T.bookPeople}</h2>
+              <div className="grid grid-cols-4 gap-2 sm:grid-cols-8">
                 {Array.from({ length: p.maxGuests }, (_, i) => i + 1).map((n) => (
-                  <button key={n} type="button" onClick={() => setGuests(n)} aria-pressed={guests === n} className={`${pill(guests === n)} min-w-12`}>
+                  <button key={n} type="button" onClick={() => setGuests(n)} aria-pressed={guests === n} className={`${pill(guests === n)} min-w-0 px-0`}>
                     {n}
                   </button>
                 ))}
               </div>
-              {p.phone && <p className="mt-2 text-[13px] text-[var(--text-secondary)]">{T.bookMore(p.maxGuests)}: <span className="select-all font-semibold">{p.phone}</span></p>}
+              {p.phone && <p className="mt-2 text-[13px] text-[var(--text-secondary)]">{T.bookMore(p.maxGuests)}: <a className="font-semibold underline" href={`tel:${p.phone.replace(/[^+\\d]/g, "")}`}>{p.phone}</a></p>}
             </section>
 
-            <section aria-labelledby="b-day">
-              <h2 id="b-day" className="mb-3 text-[18px] font-bold">{T.bookDay}</h2>
-              <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:-mx-6 sm:px-6">
+            <section aria-labelledby="b-day" className="rounded-2xl bg-[var(--surface-0)] p-4 sm:p-5">
+              <h2 id="b-day" className="mb-3 flex items-center gap-2 text-[17px] font-bold"><span aria-hidden className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[var(--brand-accent)] text-xs text-[var(--on-accent)]">2</span>{T.bookDay}</h2>
+              <div className="grid grid-cols-4 gap-2 sm:grid-cols-7">
                 {p.days.map((d, i) => {
                   const l = dayLabel(d, i);
                   return (
-                    <button key={d} type="button" onClick={() => setDay(d)} aria-pressed={day === d} className={`${pill(day === d)} flex w-[76px] flex-col items-center leading-tight`}>
+                    <button key={d} type="button" onClick={() => setDay(d)} aria-pressed={day === d} className={`${pill(day === d)} flex min-w-0 flex-col items-center gap-1 px-1 leading-tight`}>
                       <span className="text-[13px] capitalize">{l.top}</span>
-                      <span className="text-[15px]">{l.bottom}</span>
+                      <span className="whitespace-nowrap text-[13px]">{l.bottom}</span>
                     </button>
                   );
                 })}
               </div>
             </section>
 
-            <section aria-labelledby="b-time" aria-live="polite">
-              <h2 id="b-time" className="mb-3 text-[18px] font-bold">{T.bookTime}</h2>
-              {slots === null ? (
+            <section aria-labelledby="b-time" aria-live="polite" className="rounded-2xl bg-[var(--surface-0)] p-4 sm:p-5">
+              <h2 id="b-time" className="mb-3 flex items-center gap-2 text-[17px] font-bold"><span aria-hidden className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[var(--brand-accent)] text-xs text-[var(--on-accent)]">3</span>{T.bookTime}</h2>
+              {availabilityError ? (
+                <div role="alert" className="rounded-xl border border-[var(--border)] p-3 text-sm"><p>{p.lang === "en" ? "Availability could not be loaded." : "No hemos podido consultar la disponibilidad."}</p><button type="button" className="mt-2 font-bold underline" onClick={() => setRetry((n) => n + 1)}>{p.lang === "en" ? "Try again" : "Reintentar"}</button></div>
+              ) : slots === null ? (
                 <p className="text-[15px] text-[var(--text-secondary)]">{T.bookLoading}</p>
               ) : groups.length === 0 ? (
-                <p className="rounded-2xl bg-[var(--surface-0)] px-4 py-4 text-[15px] text-[var(--text-secondary)]">{T.bookNoSlots}</p>
+                <div className="rounded-xl border border-[var(--border)] p-4 text-sm text-[var(--text-secondary)]"><p>{T.bookNoSlots}</p>{p.days.indexOf(day) < p.days.length - 1 && <button type="button" onClick={() => setDay(p.days[p.days.indexOf(day) + 1])} className="mt-3 w-full rounded-xl bg-[var(--brand-accent)] px-3 py-3 font-bold text-[var(--on-accent)]">{p.lang === "en" ? "Check next day" : "Consultar siguiente día"} →</button>}</div>
               ) : (
                 <div className="space-y-4">
                   {canWait && anyFull && <p className="text-[14px] text-[var(--text-secondary)]">{T.bookWaitHint}</p>}
