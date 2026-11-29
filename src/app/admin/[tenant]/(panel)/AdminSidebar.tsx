@@ -39,7 +39,7 @@ const subscribeMini = (l: () => void) => {
   return () => miniListeners.delete(l);
 };
 
-type IconName = "home" | "orders" | "cash" | "tables" | "users" | "partners" | "menu" | "costs" | "chart" | "brush" | "gear" | "files" | "invoice" | "kitchen" | "calendar" | "external" | "logout" | "help" | "links";
+type IconName = "home" | "orders" | "cash" | "tables" | "users" | "partners" | "menu" | "costs" | "chart" | "brush" | "gear" | "files" | "invoice" | "kitchen" | "calendar" | "external" | "logout" | "help" | "links" | "gift";
 
 // Iconos del menú: cada uno es el objeto real de su sección (caja registradora,
 // bolsa de pedido, mesa con sillas, gorro de cocinero, tenedor y cuchillo…) para
@@ -167,6 +167,7 @@ function Icon({ name, size = 18 }: { name: IconName; size?: number }) {
         <path d="M9.5 9.5a2.5 2.5 0 015 .5c0 1.7-2.5 2-2.5 3.5M12 17h.01" />
       </>
     ),
+    gift: <><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M5 12v9h14v-9M12 8v13M12 8C5 8 5 2 9 3c2 0 3 5 3 5s1-5 3-5c4-1 4 5-3 5z"/></>,
     links: <path d="M10 13a4 4 0 0 0 6 0l4-4a4 4 0 0 0-6-6l-2 2M14 11a4 4 0 0 0-6 0l-4 4a4 4 0 0 0 6 6l2-2" />,
     external: <path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" />,
     logout: <path d="M15 4h4a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-4M10 17l5-5-5-5M15 12H3" />,
@@ -218,6 +219,7 @@ function buildNav(tenant: string): NavItem[] {
     { label: "Clientes", href: `${base}/clientes`, icon: "users", managerOnly: true, group: "Marketing" },
     { label: "Colaboradores", href: `${base}/colaboradores`, icon: "partners", managerOnly: true, group: "Marketing" },
     { label: "NoraLinks", href: `${base}/noralinks`, icon: "links", managerOnly: true, group: "Marketing" },
+    { label: "Tarjetas regalo", href: `${base}/tarjetas-regalo`, icon: "gift", managerOnly: true, group: "Marketing" },
     // Los números del negocio
     { label: "Informes", href: `${base}/informes`, icon: "chart", managerOnly: true, takingsOnly: true, group: "Números" },
     { label: "Costes", href: `${base}/costes`, icon: "costs", managerOnly: true, group: "Números" },
