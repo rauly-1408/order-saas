@@ -1,0 +1,27 @@
+"use client";
+import {useState} from "react";
+import type {NoraConfig,NoraLink} from "@/app/lib/noralinks";
+export default function Editor({tenant,initial}:{tenant:string;initial:NoraConfig}){
+ const [c,set]=useState(initial),[busy,setBusy]=useState(false),[message,msg]=useState(""),[published,pub]=useState(initial.published);
+ const field="w-full min-w-0 rounded-xl border border-[var(--p-line)] bg-transparent px-3 py-2.5 text-sm";
+ const btn="min-h-10 rounded-full border border-[var(--p-line)] px-4 py-2 text-sm font-semibold";
+ const primary=btn+" bg-[var(--p-brand)] text-white";
+ const path="/links/"+tenant;
+ function patch(p:Partial<NoraConfig>){set(v=>({...v,...p}));msg("");}
+ function edit(i:number,p:Partial<NoraLink>){patch({links:c.links.map((l,j)=>j===i?{...l,...p}:l)});}
+ function move(i:number,d:number){const a=[...c.links];if(i+d<0||i+d>=a.length)return;[a[i],a[i+d]]=[a[i+d],a[i]];patch({links:a});}
+ async function save(p:boolean){if(busy)return;setBusy(true);msg("");try{const r=await fetch("/api/admin/"+tenant+"/noralinks",{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify({...c,published:p})});const data=await r.json();if(!r.ok)throw Error(data.error||"No se pudo guardar");set(data.config);pub(p);msg(p?"Página publicada correctamente":"Página guardada como borrador");}catch(e){msg(e instanceof Error?e.message:"No se pudo guardar");}finally{setBusy(false);}}
+ return <div className="space-y-6"><header><h1 className="text-3xl font-bold">NoraLinks</h1><p className="mt-2 text-[var(--p-muted)]">Todos tus enlaces, en un solo lugar. Comparte tu carta, pedidos y reservas desde Instagram o cualquier canal.</p></header>
+ <div className="flex flex-wrap items-center gap-2"><button className={primary} disabled={busy} onClick={()=>save(true)}>{busy?"Guardando…":published?"Publicar cambios":"Publicar página"}</button><button className={btn} disabled={busy} onClick={()=>save(false)}>{published?"Despublicar y guardar":"Guardar borrador"}</button>{published&&<><a className={btn} href={path} target="_blank" rel="noopener noreferrer">Abrir página ↗</a><button className={btn} onClick={async()=>{try{await navigator.clipboard.writeText(location.origin+path);msg("Enlace copiado");}catch{msg("No se pudo copiar. Abre la página y copia su dirección.");}}}>Copiar enlace</button></>}</div>
+ <p role="status" className="text-sm text-[var(--p-muted)]">{message|| (published?"Página publicada":"Borrador sin publicar")}</p>
+ <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px]"><div className="space-y-4">
+ <section className="space-y-3 rounded-2xl border border-[var(--p-line)] bg-[var(--p-surface)] p-4"><h2 className="text-lg font-semibold">Identidad visual</h2>
+ <label className="block text-sm">Nombre<input className={field} value={c.title} maxLength={80} onChange={e=>patch({title:e.target.value})}/></label>
+ <label className="block text-sm">Descripción<textarea className={field} value={c.description} maxLength={300} onChange={e=>patch({description:e.target.value})}/></label>
+ <label className="block text-sm">URL del logotipo<input className={field} value={c.logo} onChange={e=>patch({logo:e.target.value})}/></label>
+ <div className="grid grid-cols-2 gap-3">{(["background","foreground","button","buttonText"] as const).map((k,i)=><label key={k} className="flex items-center gap-2 text-sm"><input type="color" value={c[k]} onChange={e=>patch({[k]:e.target.value})}/>{["Fondo","Texto","Botones","Texto de botones"][i]}</label>)}</div></section>
+ <section className="space-y-3 rounded-2xl border border-[var(--p-line)] bg-[var(--p-surface)] p-4"><h2 className="text-lg font-semibold">Enlaces</h2>
+ {c.links.map((l,i)=><div key={i} className="space-y-2 rounded-xl border border-[var(--p-line)] p-3"><input aria-label="Nombre del enlace" className={field} value={l.label} maxLength={80} onChange={e=>edit(i,{label:e.target.value})}/><input aria-label="URL del enlace" className={field} value={l.url} placeholder="https://..." onChange={e=>edit(i,{url:e.target.value})}/><div className="flex flex-wrap items-center gap-2"><label className="mr-auto text-sm"><input type="checkbox" checked={l.active} onChange={e=>edit(i,{active:e.target.checked})}/> Visible</label><button className={btn} disabled={i===0} onClick={()=>move(i,-1)} aria-label="Subir">↑</button><button className={btn} disabled={i===c.links.length-1} onClick={()=>move(i,1)} aria-label="Bajar">↓</button><button className={btn} onClick={()=>patch({links:c.links.filter((_,j)=>i!==j)})}>Eliminar</button></div></div>)}
+ <button className={btn} disabled={c.links.length>=30} onClick={()=>patch({links:[...c.links,{label:"Nuevo enlace",url:"",active:true}]})}>+ Añadir enlace</button></section></div>
+ <aside><h2 className="mb-3 text-sm font-semibold">Vista previa móvil</h2><div className="min-h-[520px] rounded-[32px] p-6 text-center shadow-lg" style={{background:c.background,color:c.foreground}}>{c.logo&&<img src={c.logo} alt="" className="mx-auto mb-4 h-20 w-20 rounded-full object-contain"/>}<h3 className="text-2xl font-bold">{c.title}</h3><p className="mt-2 text-sm">{c.description}</p><div className="mt-6 grid gap-3">{c.links.filter(l=>l.active).map((l,i)=><div key={i} className="rounded-full px-4 py-3 text-sm font-semibold" style={{background:c.button,color:c.buttonText}}>{l.label} →</div>)}</div><p className="mt-10 text-xs opacity-70">Powered by NoraLinks</p></div></aside></div></div>;
+}
