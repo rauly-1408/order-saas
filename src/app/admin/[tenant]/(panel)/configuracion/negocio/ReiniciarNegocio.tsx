@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { ask } from "@/app/lib/dialog";
 
 export default function ReiniciarNegocio({ tenant }: { tenant: string }) {
   const [resetting, setResetting] = useState(false);
@@ -8,7 +9,9 @@ export default function ReiniciarNegocio({ tenant }: { tenant: string }) {
   const [resetError, setResetError] = useState("");
 
   async function resetBusiness() {
-    if (resetting || !window.confirm("¿Borrar definitivamente la caja, los pedidos y sus facturas de prueba pendientes de este restaurante? Las estadísticas de ventas volverán a cero.")) return;
+    if (resetting || !(await ask("¿Borrar definitivamente la caja, los pedidos y sus facturas de prueba pendientes de este restaurante? Las estadísticas de ventas volverán a cero.", {
+      confirm: "Borrar y empezar de cero",
+    }))) return;
     setResetting(true);
     setResetError("");
     try {

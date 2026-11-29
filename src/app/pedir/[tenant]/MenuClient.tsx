@@ -80,6 +80,8 @@ export default function MenuClient({ tenant, tenantName, categories: initialCate
   const T = ui(lang);
   const router = useRouter();
   const [allCategories, setCategories] = useState(initialCategories);
+  const [orderChannel, setOrderChannel] = useState<"TAKEAWAY" | "DELIVERY" | null>(null);
+  const deliveryRequest = useRef(0);
   // La carta pública solo muestra categorías con productos disponibles en el canal activo.
   const categories = useMemo(() => allCategories.filter((category) => category.products.length > 0), [allCategories]);
   // router.refresh() actualiza las props del servidor, pero useState conserva
@@ -99,7 +101,7 @@ export default function MenuClient({ tenant, tenantName, categories: initialCate
     fetch(`/api/menu/${tenant}?channel=DELIVERY`, { cache: "no-store" })
       .then((response) => response.ok ? response.json() : null)
       .then((menu) => {
-        if (!cancelled && Array.isArray(menu?.categories)) setCategories(menu.categories);
+        if (!cancelled && Array.isArray(menu?.categories) && sessionStorage.getItem("pedir-price-channel") === "DELIVERY") setCategories(menu.categories);
         else if (!cancelled) setCategories(initialCategories);
       })
       .catch(() => {
@@ -284,6 +286,12 @@ export default function MenuClient({ tenant, tenantName, categories: initialCate
   const canSchedule = !!store?.slots && (store.slots.TAKEAWAY.length > 0 || store.slots.DELIVERY.length > 0);
   const firstSlug = categories[0]?.slug;
   async function selectOwnDelivery() {
+    if (orderChannel === "DELIVERY" && allCategories !== initialCategories) {
+      setChooser(false);
+      if (firstSlug) scrollToCategory(firstSlug);
+      return;
+    }
+    const request = ++deliveryRequest.current;
     try {
       const response = await fetch(`/api/menu/${tenant}?channel=DELIVERY`, { cache: "no-store" });
       const menu = await response.json();
@@ -291,18 +299,21 @@ export default function MenuClient({ tenant, tenantName, categories: initialCate
       if (menu.deliveryPriceListAssigned !== true) throw new Error("El restaurante todavía no tiene una carta asignada a «Web propia · A domicilio». Selecciona una en el panel de administración.");
       const baseMenuResponse = await fetch(`/api/menu/${tenant}`, { cache: "no-store" });
       const baseMenu = await baseMenuResponse.json();
+      if (request !== deliveryRequest.current) return;
       if (!baseMenuResponse.ok || !Array.isArray(baseMenu.categories)) throw new Error("No se pudo recuperar la carta base");
       const localPrices = Object.fromEntries(baseMenu.categories.flatMap((category: { products: { id: string; basePriceCents: number }[] }) => category.products.map((product) => [product.id, product.basePriceCents] as [string, number])));
       const deliveryPrices = Object.fromEntries(menu.categories.flatMap((category: { products: { id: string; basePriceCents: number }[] }) => category.products.map((product) => [product.id, product.basePriceCents] as [string, number])));
       const hidden = Object.keys(localPrices).filter((id) => !Object.prototype.hasOwnProperty.call(deliveryPrices, id));
       reprice(deliveryPrices, localPrices, hidden);
       setCategories(menu.categories);
+      setOrderChannel("DELIVERY");
       setDeliveryLoadError("");
       try { sessionStorage.setItem("pedir-channel", "DELIVERY"); sessionStorage.setItem("pedir-price-channel", "DELIVERY"); } catch {}
       setChooser(false);
       const firstAvailable = (menu.categories as MenuCategory[]).find((category) => category.products.length > 0);
       if (firstAvailable) scrollToCategory(firstAvailable.slug);
     } catch (error) {
+      if (request !== deliveryRequest.current) return;
       console.error("[menu] no se pudo cargar la carta delivery", error);
       setDeliveryLoadError(error instanceof Error ? error.message : "No se pudo cargar la carta a domicilio. Inténtalo de nuevo.");
       setChooser(false);
@@ -323,7 +334,7 @@ export default function MenuClient({ tenant, tenantName, categories: initialCate
           }
           const baseResponse = await fetch(`/api/menu/${tenant}`, { cache: "no-store" });
           const baseMenu = await baseResponse.json();
-          if (cancelled || !baseResponse.ok || !Array.isArray(baseMenu.categories)) return;
+          if (cancelled || sessionStorage.getItem("pedir-price-channel") !== "DELIVERY" || !baseResponse.ok || !Array.isArray(baseMenu.categories)) return;
           const basePrices = Object.fromEntries(baseMenu.categories.flatMap((category: { products: { id: string; basePriceCents: number }[] }) => category.products.map((product) => [product.id, product.basePriceCents] as [string, number])));
           const deliveryPrices = Object.fromEntries(menu.categories.flatMap((category: { products: { id: string; basePriceCents: number }[] }) => category.products.map((product) => [product.id, product.basePriceCents] as [string, number])));
           const hidden = Object.keys(basePrices).filter((id) => !Object.prototype.hasOwnProperty.call(deliveryPrices, id));
@@ -334,23 +345,36 @@ export default function MenuClient({ tenant, tenantName, categories: initialCate
         .catch(() => {});
       return () => { cancelled = true; };
     } catch {}
-  }, [tenant]);
+  }, [tenant, reprice]);
   // La primera visita empieza eligiendo cómo recibir el pedido. La elección se conserva en esta sesión.
   const [startChoice, setStartChoice] = useState(false);
+  const hasDelivery = Boolean(settings?.deliveryEnabled || deliveryPartners.length);
+  const hasPickup = settings?.takeawayEnabled !== false;
+  const showPickup = hasPickup && (orderChannel === "TAKEAWAY" || !hasDelivery);
   useEffect(() => {
     try {
       const selected = sessionStorage.getItem("pedir-channel") || sessionStorage.getItem("pedir-price-channel");
-      if (!selected) setStartChoice(true);
+      if (selected === "DELIVERY" || selected === "TAKEAWAY") setOrderChannel(selected);
+      else setStartChoice(true);
     } catch { setStartChoice(true); }
   }, []);
   function selectPickup() {
+    deliveryRequest.current++;
+    if (orderChannel === "DELIVERY") {
+      const pickupPrices = Object.fromEntries(initialCategories.flatMap((category) => category.products.map((product) => [product.id, product.basePriceCents])));
+      const currentPrices = Object.fromEntries(allCategories.flatMap((category) => category.products.map((product) => [product.id, product.basePriceCents])));
+      const hidden = Object.keys(currentPrices).filter((id) => !Object.hasOwn(pickupPrices, id));
+      reprice(pickupPrices, currentPrices, hidden);
+      setCategories(initialCategories);
+    }
+    setOrderChannel("TAKEAWAY");
+    setDeliveryLoadError("");
     try { sessionStorage.setItem("pedir-channel", "TAKEAWAY"); sessionStorage.setItem("pedir-price-channel", "TAKEAWAY"); } catch {}
     setStartChoice(false);
   }
   function selectDelivery() {
     setStartChoice(false);
     if (settings?.deliveryEnabled) {
-      try { sessionStorage.setItem("pedir-channel", "DELIVERY"); } catch {}
       void selectOwnDelivery();
     } else if (deliveryPartners.length > 0) {
       setChooser(true);
@@ -403,17 +427,17 @@ export default function MenuClient({ tenant, tenantName, categories: initialCate
               <p className="mt-2 text-sm" style={{ color: cssVars["--text-secondary"] }}>Elige una opción para continuar.</p>
             </div>
             <div className="flex flex-col gap-3 sm:flex-row">
-              {settings?.takeawayEnabled !== false && (
+              {hasPickup && (
                 <button type="button" onClick={selectPickup} className="p-5 text-left cursor-pointer transition-transform hover:-translate-y-0.5 sm:flex-1 rounded-2xl" style={{ backgroundColor: cssVars["--brand-accent"], color: "var(--on-accent)" }}>
                   <span className="mb-3 block text-2xl" aria-hidden>🛍️</span>
-                  <span className="block text-lg font-extrabold">Para recoger</span>
+                  <span className="block text-lg font-extrabold">{T.pickupMode}</span>
                   <span className="mt-1 block text-sm opacity-85">Haz tu pedido y recógelo en el local.</span>
                 </button>
               )}
-              {(settings?.deliveryEnabled || deliveryPartners.length > 0) && (
+              {hasDelivery && (
                 <button type="button" onClick={selectDelivery} className="p-5 text-left cursor-pointer transition-transform hover:-translate-y-0.5 sm:flex-1 rounded-2xl" style={{ backgroundColor: cssVars["--brand-secondary"], color: "var(--on-secondary)" }}>
                   <span className="mb-3 block text-2xl" aria-hidden>🛵</span>
-                  <span className="block text-lg font-extrabold">A domicilio</span>
+                  <span className="block text-lg font-extrabold">{T.delivery}</span>
                   <span className="mt-1 block text-sm opacity-85">Te lo llevamos a casa.</span>
                 </button>
               )}
@@ -432,10 +456,7 @@ export default function MenuClient({ tenant, tenantName, categories: initialCate
         <DeliveryChooser
           partners={deliveryPartners}
           ownName={settings?.deliveryEnabled ? tenantName : null}
-          onOwn={() => {
-            try { sessionStorage.setItem("pedir-channel", "DELIVERY"); } catch {}
-            void selectOwnDelivery();
-          }}
+          onOwn={() => void selectOwnDelivery()}
           onClose={() => setChooser(false)}
           lang={lang}
         />
@@ -493,11 +514,11 @@ export default function MenuClient({ tenant, tenantName, categories: initialCate
                 {store.status.open ? T.open : T.closed}
               </span>
             )}
-            {(settings?.deliveryEnabled || deliveryPartners.length > 0) ? (
-              <button type="button" onClick={() => void selectOwnDelivery()} className="p-press hidden rounded-full px-4 py-2 text-[13px] font-bold sm:inline-block" style={{ backgroundColor: cssVars["--brand-secondary"], color: "var(--on-secondary)" }}>
-                🛵 {T.delivery}
+            {(hasPickup || hasDelivery) && (
+              <button type="button" onClick={() => hasPickup ? setStartChoice(true) : selectDelivery()} className="p-press hidden rounded-full px-4 py-2 text-[13px] font-bold sm:inline-block" style={{ backgroundColor: cssVars["--brand-secondary"], color: "var(--on-secondary)" }}>
+                <span aria-hidden>{showPickup ? "🛍️" : "🛵"}</span> {showPickup ? T.pickupMode : T.delivery}
               </button>
-            ) : null}
+            )}
             {/* Idioma: ES / EN (solo si el restaurante tiene la carta traducida) */}
             {languages.includes("en") && (
               <div className="flex rounded-full p-0.5 text-[12px] font-bold" style={{ border: `1px solid ${cssVars["--border"]}` }} role="group" aria-label={T.language}>
@@ -554,7 +575,7 @@ export default function MenuClient({ tenant, tenantName, categories: initialCate
               </button>
             )}
             {(settings?.deliveryEnabled || deliveryPartners.length > 0) && (
-              <button type="button" onClick={() => void selectOwnDelivery()} className="p-press cursor-pointer rounded-full border-2 bg-transparent px-6 py-3 text-[15px] font-bold" style={{ borderColor: "currentColor", color: "inherit" }}>
+              <button type="button" onClick={selectDelivery} className="p-press cursor-pointer rounded-full border-2 bg-transparent px-6 py-3 text-[15px] font-bold" style={{ borderColor: "currentColor", color: "inherit" }}>
                 🛵 {T.delivery}
               </button>
             )}
