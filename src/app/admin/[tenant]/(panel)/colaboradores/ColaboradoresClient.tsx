@@ -211,9 +211,9 @@ export default function ColaboradoresClient({ tenant }: { tenant: string }) {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="min-w-0">
           <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Colaboradores</h1>
-          <p className="mt-1 max-w-xl text-sm text-[var(--p-muted)]">RRPP, hoteles, B&amp;B, pubs… Te traen pedidos con su código, se llevan su % y sus clientes pueden tener descuento.</p>
+          <p className="mt-1 max-w-xl text-sm text-[var(--p-muted)]">Gestiona tus colaboradores, las ventas que generan y sus comisiones.</p>
         </div>
-        <button onClick={() => openForm()} className="p-press rounded-full bg-[var(--p-brand)] px-4 py-2.5 text-sm font-semibold text-white">
+        <button onClick={() => openForm()} className="p-press min-h-12 w-full rounded-full bg-[var(--p-brand)] px-5 py-2.5 text-sm font-semibold text-white sm:w-auto">
           + Nuevo colaborador
         </button>
       </div>
@@ -230,7 +230,7 @@ export default function ColaboradoresClient({ tenant }: { tenant: string }) {
       ) : (
         <>
           {/* Mes y resumen */}
-          <div className="mt-6 flex items-center gap-1">
+          <div className="mt-6 flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-lg font-semibold">Rendimiento mensual</h2><p className="text-xs text-[var(--p-muted)]">Ventas y comisiones del periodo seleccionado</p></div><div className="flex items-center gap-1">
             <button onClick={() => setMonth(shift(m, -1))} aria-label="Mes anterior" className="p-press grid h-9 w-9 place-items-center rounded-full bg-[var(--p-surface)] shadow-[0_1px_2px_rgba(0,0,0,0.06)]">
               <Chevron dir="left" />
             </button>
@@ -243,12 +243,12 @@ export default function ColaboradoresClient({ tenant }: { tenant: string }) {
                 Este mes
               </button>
             )}
-          </div>
+          </div></div>
           <div className="mt-3 grid grid-cols-2 gap-3 lg:grid-cols-4">
-            <Kpi label="Ventas que te traen" value={euros(totals.sales)} sub={`${totals.orders} ${totals.orders === 1 ? "pedido" : "pedidos"}`} />
-            <Kpi label={isCurrent ? "Llevan ganado" : "Comisiones del mes"} value={euros(totals.owed)} sub={isCurrent ? `se paga a principios de ${monthName(shift(m, 1)).split(" ")[0].toLowerCase()}` : unpaid.length ? `${unpaid.length} sin pagar` : "todo pagado"} tone={!isCurrent && unpaid.length ? "warn" : undefined} />
-            <Kpi label="Descuento a sus clientes" value={euros(totals.discount)} sub="lo que se han ahorrado" />
-            <Kpi label="Colaboradores" value={String(all.filter((c) => c.active).length)} sub={`${all.filter((c) => !c.active).length} en pausa`} />
+            <Kpi label="Ventas generadas" value={euros(totals.sales)} sub={`${totals.orders} ${totals.orders === 1 ? "pedido" : "pedidos"}`} />
+            <Kpi label={isCurrent ? "Comisiones generadas" : "Comisiones del mes"} value={euros(totals.owed)} sub={isCurrent ? `se paga a principios de ${monthName(shift(m, 1)).split(" ")[0].toLowerCase()}` : unpaid.length ? `${unpaid.length} sin pagar` : "todo pagado"} tone={!isCurrent && unpaid.length ? "warn" : undefined} />
+            <Kpi label="Descuentos aplicados" value={euros(totals.discount)} sub="lo que se han ahorrado" />
+            <Kpi label="Colaboradores activos" value={String(all.filter((c) => c.active).length)} sub={`${all.filter((c) => !c.active).length} en pausa`} />
           </div>
 
           {unpaid.length > 0 && (
@@ -263,7 +263,7 @@ export default function ColaboradoresClient({ tenant }: { tenant: string }) {
           )}
 
           {/* Filtros */}
-          <div className="mt-5 flex flex-wrap items-center gap-1.5">
+          <div className="mt-8 flex items-center justify-between gap-2"><h2 className="text-lg font-semibold">Tus colaboradores</h2><span className="text-xs text-[var(--p-muted)]">{shown.length} de {all.length}</span></div><div className="mt-3 flex flex-wrap items-center gap-2">
             {(
               [
                 ["all", `Todos (${all.length})`],
@@ -272,7 +272,7 @@ export default function ColaboradoresClient({ tenant }: { tenant: string }) {
                 ...(isCurrent ? [] : ([["unpaid", "Por pagar"]] as const)),
               ] as [Filter, string][]
             ).map(([k, l]) => (
-              <button key={k} onClick={() => setFilter(k)} className={`rounded-full px-3 py-1.5 text-xs font-semibold ${filter === k ? "bg-[var(--p-ink)] text-white" : "bg-[var(--p-surface)] text-[var(--p-muted)] shadow-[0_1px_2px_rgba(0,0,0,0.05)] hover:text-[var(--p-ink)]"}`}>
+              <button key={k} onClick={() => setFilter(k)} aria-pressed={filter === k} className={`min-h-11 flex-1 rounded-full px-4 text-sm font-semibold sm:flex-none ${filter === k ? "bg-[var(--p-brand)] text-white" : "bg-black/[0.05] text-[var(--p-ink)]"}`}>
                 {l}
               </button>
             ))}
@@ -280,7 +280,7 @@ export default function ColaboradoresClient({ tenant }: { tenant: string }) {
           </div>
 
           {shown.length === 0 ? (
-            <p className="mt-6 text-center text-sm text-[var(--p-muted)]">Nadie por aquí.</p>
+            <p className="mt-6 text-center text-sm text-[var(--p-muted)]">No hay colaboradores que coincidan con los filtros.</p>
           ) : (
             <ul className="mt-4 grid gap-3 xl:grid-cols-2">
               {shown.map((c) => (
@@ -292,13 +292,13 @@ export default function ColaboradoresClient({ tenant }: { tenant: string }) {
                     <div className="min-w-0 flex-1">
                       <p className="flex flex-wrap items-center gap-2 font-semibold">
                         <span className="truncate">{c.name}</span>
-                        {!c.active && <span className="rounded-full bg-black/[0.06] px-2 py-0.5 text-[11px] font-semibold text-[var(--p-muted)]">En pausa</span>}
+                        <span className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${c.active ? "bg-[var(--p-brand-soft)] text-[var(--p-brand-strong)]" : "bg-black/[0.06] text-[var(--p-muted)]"}`}>{c.active ? "Activo" : "En pausa"}</span>
                       </p>
                       <p className="truncate text-xs text-[var(--p-muted)]">{c.place || "Sin sitio"}</p>
                     </div>
                     <div className="shrink-0 text-right tabular-nums">
                       <p className="text-xl font-semibold">{euros(c.commissionCents)}</p>
-                      <p className="text-[11px] text-[var(--p-muted)]">{isCurrent ? "lleva ganado" : "comisión"}</p>
+                      <p className="text-[11px] text-[var(--p-muted)]">{isCurrent ? "Comisión del mes" : "Comisión"}</p>
                     </div>
                   </div>
 
@@ -308,20 +308,15 @@ export default function ColaboradoresClient({ tenant }: { tenant: string }) {
                       {c.code}
                       <CopyIcon />
                     </button>
-                    <span className="inline-flex h-10 items-center rounded-full px-3.5 text-xs bg-[var(--p-brand-soft)] font-semibold text-[var(--p-brand-strong)]">Se lleva {pctText(c.commissionPct)}</span>
+                    <span className="inline-flex h-10 items-center rounded-full px-3.5 text-xs bg-[var(--p-brand-soft)] font-semibold text-[var(--p-brand-strong)]">Comisión {pctText(c.commissionPct)}</span>
                     {c.discountPct > 0 ? (
-                      <span className="inline-flex h-10 items-center rounded-full px-3.5 text-xs bg-emerald-50 font-semibold text-emerald-700">Cliente −{pctText(c.discountPct)}</span>
+                      <span className="inline-flex h-10 items-center rounded-full px-3.5 text-xs bg-emerald-50 font-semibold text-emerald-700">Descuento {pctText(c.discountPct)}</span>
                     ) : (
                       <span className="inline-flex h-10 items-center rounded-full px-3.5 text-xs bg-[var(--p-bg)] text-[var(--p-muted)]">Sin descuento al cliente</span>
                     )}
                   </div>
 
-                  <p className="mt-3 flex flex-wrap justify-between gap-x-3 gap-y-0.5 text-xs text-[var(--p-muted)] tabular-nums">
-                    <span>
-                      <b className="font-semibold text-[var(--p-ink)]">{c.orders} {c.orders === 1 ? "pedido" : "pedidos"}</b> · {euros(c.salesCents)} vendidos
-                    </span>
-                    <span>{ago(c.lastOrderAt)}</span>
-                  </p>
+                  <div className="mt-4 grid grid-cols-2 gap-3 rounded-xl bg-black/[0.03] p-3 tabular-nums"><div><p className="text-xs text-[var(--p-muted)]">Pedidos</p><p className="text-lg font-semibold">{c.orders}</p></div><div><p className="text-xs text-[var(--p-muted)]">Ventas generadas</p><p className="text-lg font-semibold">{euros(c.salesCents)}</p></div></div><p className="mt-2 text-xs text-[var(--p-muted)]">{ago(c.lastOrderAt)}</p>
 
                   {/* Pago del mes */}
                   <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
@@ -343,11 +338,11 @@ export default function ColaboradoresClient({ tenant }: { tenant: string }) {
                   </div>
 
                   <div className="mt-auto flex flex-wrap items-center gap-2 border-t border-[var(--p-line)] pt-3 [&:not(:first-child)]:mt-3">
-                    <button onClick={() => whatsapp(c)} className="p-press flex items-center gap-1.5 rounded-full bg-[#25d366] px-3.5 py-2 text-xs font-semibold text-white">
+                    <button onClick={() => whatsapp(c)} className="p-press flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-full bg-[var(--p-brand)] px-3.5 text-xs font-semibold text-white sm:flex-none">
                       <WhatsAppIcon />
-                      Enviar su enlace
+                      Enviar por WhatsApp
                     </button>
-                    <button onClick={() => openForm(c)} className="rounded-full bg-black/[0.05] px-3.5 py-2 text-xs font-semibold hover:bg-black/[0.08]">
+                    <button onClick={() => openForm(c)} className="min-h-11 rounded-full bg-black/[0.05] px-4 py-2 text-xs font-semibold hover:bg-black/[0.08]">
                       Editar
                     </button>
                     <Menu
@@ -531,7 +526,7 @@ function Menu({ items }: { items: { label: string; href?: string; onClick?: () =
   return (
     <div ref={ref} className="relative ml-auto">
       <button onClick={() => setOpen(!open)} aria-expanded={open} aria-haspopup="menu" className="rounded-full bg-black/[0.05] px-3.5 py-2 text-xs font-semibold hover:bg-black/[0.08]">
-        Más ···
+        Más acciones
       </button>
       {open && (
         <div role="menu" className="absolute right-0 bottom-full z-30 mb-2 w-60 overflow-hidden rounded-2xl bg-[var(--p-surface)] py-1 shadow-[0_12px_32px_-8px_rgba(0,0,0,0.3)] ring-1 ring-black/5">
