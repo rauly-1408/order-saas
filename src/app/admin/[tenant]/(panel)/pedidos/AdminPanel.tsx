@@ -309,10 +309,10 @@ export default function AdminPanel({ tenant, perms = ALL_PERMS, newOrder = null 
             {!error && <span className="hidden sm:inline">· actualiza cada 10 s</span>}
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap sm:items-center">
           {/* Todos los pedidos se apuntan aquí: en el local o por teléfono */}
           {newOrder && (
-            <button type="button" onClick={() => setComposer({ phone: false })} className="p-press flex min-h-11 items-center gap-1.5 rounded-full bg-[var(--p-brand)] px-5 text-sm font-semibold text-[var(--p-on-brand)] shadow-sm">
+            <button type="button" onClick={() => setComposer({ phone: false })} className="p-press col-span-2 flex min-h-12 items-center justify-center gap-1.5 rounded-full bg-[var(--p-brand)] px-5 text-sm font-semibold text-[var(--p-on-brand)] shadow-sm">
               ＋ Nuevo pedido
             </button>
           )}
@@ -320,7 +320,7 @@ export default function AdminPanel({ tenant, perms = ALL_PERMS, newOrder = null 
             onClick={toggleSound}
             aria-pressed={soundOn}
             title={soundOn ? "Silenciar los avisos" : "Activar los avisos sonoros"}
-            className={`p-press rounded-full border px-3.5 py-1.5 text-xs font-semibold ${
+            className={`p-press min-h-12 rounded-full border px-3 py-2 text-xs font-semibold ${
               soundOn
                 ? "border-transparent bg-black/[0.05] text-[var(--p-ink)] hover:bg-black/[0.08]"
                 : "border-[var(--p-accent)] bg-[var(--p-accent)] text-white"
@@ -333,7 +333,7 @@ export default function AdminPanel({ tenant, perms = ALL_PERMS, newOrder = null 
               onClick={() => setRepeatUntilAccepted(!repeatOn)}
               aria-pressed={repeatOn}
               title={repeatOn ? "Suena sin parar hasta que aceptes el pedido" : "Suena una sola vez por pedido nuevo"}
-              className="p-press rounded-full border border-transparent bg-black/[0.05] px-3.5 py-1.5 text-xs font-semibold text-[var(--p-ink)] hover:bg-black/[0.08]"
+              className="p-press min-h-12 rounded-full border border-transparent bg-black/[0.05] px-3 py-2 text-xs font-semibold text-[var(--p-ink)] hover:bg-black/[0.08]"
             >
               {repeatOn ? "🔁 Repetir hasta aceptar" : "1️⃣ Sonar una vez"}
             </button>
@@ -374,7 +374,7 @@ export default function AdminPanel({ tenant, perms = ALL_PERMS, newOrder = null 
       {error && <div className="mb-4 rounded-2xl bg-[var(--p-accent-soft)] px-4 py-2 text-sm text-[var(--p-accent)]">{error}</div>}
 
       {/* Pestañas con contador (móvil / tablet vertical) */}
-      <nav className="mb-4 flex w-fit max-w-full flex-wrap gap-1 rounded-[22px] bg-black/[0.05] p-1 lg:hidden">
+      <nav aria-label="Estados de pedidos" className="mb-4 grid grid-cols-2 gap-2 sm:grid-cols-4 lg:hidden">
         {COLUMNS.map((col) => {
           const count = byColumn(col.key).length;
           const active = tab === col.key;
@@ -382,14 +382,15 @@ export default function AdminPanel({ tenant, perms = ALL_PERMS, newOrder = null 
             <button
               key={col.key}
               onClick={() => setTab(col.key)}
-              className={`p-press flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-medium ${
-                active ? "bg-[var(--p-surface)] text-[var(--p-ink)] shadow-[0_1px_3px_rgba(0,0,0,0.12)]" : "text-[var(--p-muted)]"
+              aria-pressed={active}
+              className={`p-press flex min-h-12 min-w-0 items-center justify-center gap-1.5 rounded-full px-2 text-sm font-semibold ${
+                active ? "bg-[var(--p-brand)] text-[var(--p-on-brand)]" : "bg-black/[0.05] text-[var(--p-ink)]"
               }`}
             >
               {col.label}
               <span
                 className={`rounded-full px-1.5 text-xs tabular-nums ${
-                  col.key === "NEW" && count > 0 ? "bg-[var(--p-accent)] text-white" : "bg-black/[0.06] text-[var(--p-ink)]"
+                  col.key === "NEW" && count > 0 ? "bg-[var(--p-accent)] text-white" : active ? "bg-white/20 text-[var(--p-on-brand)]" : "bg-black/[0.06] text-[var(--p-ink)]"
                 }`}
               >
                 {count}
@@ -403,7 +404,7 @@ export default function AdminPanel({ tenant, perms = ALL_PERMS, newOrder = null 
         <div className="py-20 text-center text-[var(--p-muted)]">Cargando pedidos…</div>
       ) : (
         <div>
-          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="grid gap-4 lg:grid-cols-2 xl:grid-cols-4">
             {COLUMNS.map((col) => {
               const list = byColumn(col.key);
               const isTarget = drag?.to === col.key;
@@ -431,8 +432,8 @@ export default function AdminPanel({ tenant, perms = ALL_PERMS, newOrder = null 
                   )}
                   <div className="space-y-3">
                     {list.length === 0 ? (
-                      <p className="rounded-2xl border border-dashed border-black/10 bg-white/60 py-8 text-center text-sm text-[var(--p-faint)]">
-                        {col.key === "NEW" ? "Sin pedidos nuevos" : "Vacío"}
+                      <p className="rounded-2xl border border-dashed border-[var(--p-line)] bg-[var(--p-surface)] px-4 py-10 text-center text-sm text-[var(--p-faint)]">
+                        {col.key === "NEW" ? "Sin pedidos nuevos" : "No hay pedidos en este estado"}
                       </p>
                     ) : (
                       list.map((o) => (
