@@ -797,9 +797,9 @@ export default function MenuClient({ tenant, tenantName, categories: initialCate
                   <div aria-hidden className={`flex flex-1 items-center ${t.faviconUrl ? "min-w-12 sm:min-w-14" : "min-w-4"}`}>
                     <span className={`${categoryDivider.line} h-0.5 flex-1 bg-current`} />
                     {t.faviconUrl && (
-                      <span className={`${categoryDivider.favicon} flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-current sm:h-10 sm:w-10`}>
+                      <span className={tenant === "estafeten" ? "flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full sm:h-10 sm:w-10" : `${categoryDivider.favicon} flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-current sm:h-10 sm:w-10` }>
                         {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img src={t.faviconUrl} alt="" loading="lazy" className="h-full w-full object-contain p-0.5" />
+                        <img src={t.faviconUrl} alt="" loading="lazy" className={tenant === "estafeten" ? "h-full w-full object-cover" : "h-full w-full object-contain p-0.5"} />
                       </span>
                     )}
                   </div>
