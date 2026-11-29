@@ -147,7 +147,7 @@ export default function SalaView({
   onAction: (t: Table, a: QuickAction) => void;
 }) {
   const [filter, setFilter] = useState<Filter>("all");
-  const [layout, setLayout] = useState<"auto" | "plan" | "list">("auto");
+  const [layout, setLayout] = useState<"plan" | "list">("plan");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [sheetFor, setSheetFor] = useState<string | null>(null); // ficha en el móvil
 
@@ -210,15 +210,21 @@ export default function SalaView({
 
       <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
         <h2 className="font-semibold">Mesas de la zona</h2>
-        <div className="flex gap-2" aria-label="Vista de mesas">
-          <button type="button" onClick={() => setLayout("plan")} aria-pressed={layout === "plan"} className={`min-h-11 rounded-full px-4 text-sm font-semibold ${layout === "plan" ? "bg-[var(--p-brand)] text-white" : "bg-[var(--p-surface)]"}`}>Plano</button>
-          <button type="button" onClick={() => setLayout("list")} aria-pressed={layout === "list"} className={`min-h-11 rounded-full px-4 text-sm font-semibold ${layout === "list" ? "bg-[var(--p-brand)] text-white" : "bg-[var(--p-surface)]"}`}>Listado</button>
-        </div>
+        <div role="group" aria-label="Vista de mesas" className="inline-flex shrink-0 items-center gap-1 rounded-full bg-black/[0.05] p-1">
+          {(["plan", "list"] as const).map(mode => (
+            <button key={mode} type="button" onClick={() => setLayout(mode)} aria-pressed={layout === mode} className={`p-press inline-flex h-10 min-w-[92px] items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-3 text-sm font-medium leading-none ${layout === mode ? "bg-[var(--p-surface)] text-[var(--p-ink)] shadow-sm" : "text-[var(--p-muted)]"}`}>
+              <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="h-4 w-4 shrink-0">
+                {mode === "plan" ? <path d="M3 5l6-2 6 2 6-2v16l-6 2-6-2-6 2V5zM9 3v16M15 5v16" /> : <path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01" />}
+              </svg>
+              <span>{mode === "plan" ? "Plano" : "Listado"}</span>
+            </button>
+          ))}
+        </div>>
       </div>
       <div className="mt-3 flex flex-col gap-4 xl:flex-row xl:items-start">
         {/* Plano */}
         <div className="min-w-0 flex-1">
-          <div className={layout === "plan" ? "hidden" : layout === "auto" ? "sm:hidden" : ""}>
+          <div className={layout === "plan" ? "hidden" : ""}>
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
               {tables.filter(matches).map(t => (
                 <button key={t.id} type="button" onClick={() => tap(t)} className={`min-h-24 rounded-2xl p-3 text-left ${t.open?.billRequested ? "bg-amber-100 text-amber-950" : t.open ? "bg-[var(--p-brand)] text-white" : "bg-[var(--p-surface)]"}`}>
@@ -231,7 +237,7 @@ export default function SalaView({
             </div>
             {!tables.some(matches) && <p className="rounded-2xl bg-[var(--p-surface)] p-5 text-center text-sm text-[var(--p-muted)]">No hay mesas con este estado.</p>}
           </div>
-          <div className={layout === "list" ? "hidden" : layout === "auto" ? "hidden sm:block" : ""}>
+          <div className={layout === "list" ? "hidden" : ""}>
           <p className="mb-2 text-xs text-[var(--p-muted)] sm:hidden">Desliza horizontalmente para recorrer el plano completo.</p>
           {placed.length > 0 || fixtures.length > 0 ? (
             <div className="-mx-4 overflow-x-auto px-4 pb-2 sm:mx-0 sm:px-0">
