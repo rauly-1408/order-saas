@@ -55,17 +55,17 @@ export default function StoreControls({ tenant, live, onChange, store = null }: 
         {live.prepExtraMinutes > 0 && <span className="text-xs text-[var(--p-muted)]">+{live.prepExtraMinutes} min en los tiempos</span>}
       </div>
 
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center">
         <div className="flex items-center gap-1 rounded-full bg-black/[0.05] p-1" role="group" aria-label="Tiempo extra de preparación">
-          <span className="pl-2 pr-1 text-xs text-[var(--p-muted)]">Extra</span>
+          <span className="pl-2 pr-1 text-xs text-[var(--p-muted)]">Tiempo extra</span>
           {EXTRAS.map((m) => (
             <button
               key={m}
               disabled={busy}
               onClick={() => patch({ prepExtraMinutes: m })}
               aria-pressed={live.prepExtraMinutes === m}
-              className={`p-press rounded-full px-2.5 py-1 text-xs font-semibold ${
-                live.prepExtraMinutes === m ? "bg-[var(--p-surface)] text-[var(--p-ink)] shadow-[0_1px_3px_rgba(0,0,0,0.12)]" : "text-[var(--p-muted)]"
+              className={`p-press min-h-10 flex-1 rounded-full px-2.5 text-xs font-semibold sm:flex-none ${
+                live.prepExtraMinutes === m ? "bg-[var(--p-brand)] text-[var(--p-on-brand)]" : "text-[var(--p-muted)]"
               }`}
             >
               {m === 0 ? "0" : `+${m}`}
@@ -74,7 +74,7 @@ export default function StoreControls({ tenant, live, onChange, store = null }: 
         </div>
 
         {paused ? (
-          <button disabled={busy} onClick={() => patch({ pauseMinutes: 0 })} className="p-press rounded-full bg-[var(--p-brand)] px-4 py-1.5 text-sm font-semibold text-white disabled:opacity-50">
+          <button disabled={busy} onClick={() => patch({ pauseMinutes: 0 })} className="p-press min-h-11 w-full rounded-full bg-[var(--p-brand)] px-4 sm:w-auto text-sm font-semibold text-white disabled:opacity-50">
             Reanudar pedidos
           </button>
         ) : (
@@ -83,7 +83,7 @@ export default function StoreControls({ tenant, live, onChange, store = null }: 
               disabled={busy}
               onClick={() => setMenu(!menu)}
               aria-expanded={menu}
-              className="p-press rounded-full border border-[var(--p-line)] px-4 py-1.5 text-sm font-semibold text-[var(--p-ink)] hover:bg-black/[0.04] disabled:opacity-50"
+              className="p-press min-h-11 w-full rounded-full border border-[var(--p-line)] px-4 sm:w-auto text-sm font-semibold text-[var(--p-ink)] hover:bg-black/[0.04] disabled:opacity-50"
             >
               Pausar pedidos
             </button>
