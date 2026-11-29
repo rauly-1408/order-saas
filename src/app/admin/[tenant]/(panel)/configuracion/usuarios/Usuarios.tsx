@@ -73,6 +73,8 @@ export default function Usuarios({ tenant }: { tenant: string }) {
   const [form, setForm] = useState(empty);
   const [edit, setEdit] = useState<string | null>(null); // usuario desplegado para editar
   const [adding, setAdding] = useState(false);
+  const [search, setSearch] = useState("");
+  const [status, setStatus] = useState<"all" | "active" | "inactive">("all");
   const [showMatrix, setShowMatrix] = useState(false); // la tabla de permisos, plegada
   const [secret, setSecret] = useState<{ email: string; password: string; emailed: boolean } | null>(null);
   const [busy, setBusy] = useState("");
@@ -119,6 +121,7 @@ export default function Usuarios({ tenant }: { tenant: string }) {
 
   const storeName = (id: string | null) => (id ? stores.find((s) => s.id === id)?.name ?? "—" : "Todos los locales");
   const sectionNames = (ids: string[]) => categories.filter((c) => ids.includes(c.id)).map((c) => c.name);
+  const visibleUsers = (users ?? []).filter((u) => (status === "all" || u.active === (status === "active")) && `${u.name ?? ""} ${u.email} ${puestoName(puestoOf(u))}`.toLocaleLowerCase("es").includes(search.trim().toLocaleLowerCase("es")));
   const formHint = PUESTOS.find((p) => p.key === form.puesto)!.hint;
 
   return (
@@ -127,12 +130,26 @@ export default function Usuarios({ tenant }: { tenant: string }) {
           aunque estés abajo en la lista. Solo se enseña esta vez. */}
       {secret && <SecretDialog secret={secret} onClose={() => setSecret(null)} />}
 
-      <Card title="Usuarios" description="Cada persona entra con su puesto y solo ve lo suyo. Ventas, informes y lo recaudado solo los ve quien tenga activado «Ve lo recaudado».">
+      <Card title="Empleados" description="Cada persona entra con su puesto y solo ve lo suyo. Ventas, informes y lo recaudado solo los ve quien tenga activado «Ve lo recaudado».">
+        {users && (
+          <div className="mb-4 space-y-3">
+            <div className="grid grid-cols-3 gap-2">
+              {([["Total", users.length], ["Activos", users.filter((u) => u.active).length], ["Inactivos", users.filter((u) => !u.active).length]] as const).map(([label, count]) => (
+                <div key={label} className="min-w-0 rounded-2xl bg-[var(--p-bg)] p-3"><p className="text-xs text-[var(--p-muted)]">{label}</p><p className="mt-1 text-xl font-semibold tabular-nums">{count}</p></div>
+              ))}
+            </div>
+            <div className="grid gap-2 sm:grid-cols-2">
+              <input aria-label="Buscar empleados" placeholder="Buscar por nombre, email o puesto" value={search} onChange={(e) => setSearch(e.target.value)} className={input} />
+              <select aria-label="Estado del empleado" value={status} onChange={(e) => setStatus(e.target.value as typeof status)} className={input}><option value="all">Todos los estados</option><option value="active">Activos</option><option value="inactive">Inactivos</option></select>
+            </div>
+            {visibleUsers.length === 0 && <p className="py-4 text-center text-sm text-[var(--p-muted)]">No hay empleados que coincidan con los filtros.</p>}
+          </div>
+        )}
         {!users ? (
           <p className="text-sm text-[var(--p-muted)]">Cargando…</p>
         ) : (
           <ul className="-mx-2 divide-y divide-[var(--p-line)]">
-            {users.map((u) => {
+            {visibleUsers.map((u) => {
               const puesto = puestoOf(u);
               const editing = edit === u.id;
               const title = u.name || u.email.split("@")[0];
@@ -233,11 +250,11 @@ export default function Usuarios({ tenant }: { tenant: string }) {
         {/* Añadir: plegado, como en Shopify */}
         {!adding ? (
           <button type="button" onClick={() => setAdding(true)} className={`${primaryBtn} mt-4`}>
-            + Añadir usuario
+            + Añadir empleado
           </button>
         ) : (
           <div className="mt-4 rounded-2xl border border-[var(--p-line)] p-4">
-            <p className="text-[15px] font-semibold">Nuevo usuario</p>
+            <p className="text-[15px] font-semibold">Nuevo empleado</p>
             <p className="text-xs text-[var(--p-muted)]">Se crea con una contraseña temporal que verás una sola vez.</p>
             <div className="mt-3 grid gap-3 sm:grid-cols-2">
               <label className="text-xs text-[var(--p-muted)]">
@@ -299,7 +316,7 @@ export default function Usuarios({ tenant }: { tenant: string }) {
                 }}
                 className={primaryBtn}
               >
-                {busy === "new" ? "Creando…" : "Crear usuario"}
+                {busy === "new" ? "Creando…" : "Crear empleado"}
               </button>
               <button
                 type="button"
