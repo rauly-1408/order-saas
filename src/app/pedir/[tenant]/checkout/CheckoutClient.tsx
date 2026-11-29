@@ -512,14 +512,12 @@ export default function CheckoutClient({ tenant, theme, settings, store, coupons
                 </div>
               )}
               {pendingPromo && (
-                <div role="status" style={{ border: `1px solid ${cssVars["--border"]}`, borderRadius: "12px", padding: "12px", display: "grid", gap: "6px", color: cssVars["--brand-accent"] }}>
-                  <div style={{ display: "flex", justifyContent: "space-between", gap: "8px", fontSize: "14px", fontWeight: 700 }}>
+                <div role="status" style={{ display: "grid", gap: "4px", fontSize: "13px" }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", gap: "12px", color: cssVars["--brand-secondary"], fontWeight: 600 }}>
                     <span>🏷️ {pendingPromo.promotion.name}</span>
                     <span>−{euros(pendingPromo.discountCents)}</span>
                   </div>
-                  <span style={{ fontSize: "12px" }}>{lang === "en" ? "First-order offer. Your cart qualifies; customer eligibility must be confirmed before the discount is final." : "Oferta de primer pedido. Tu carrito cumple las condiciones; falta confirmar que sea tu primer pedido."}</span>
-                  <span style={{ fontSize: "13px", fontWeight: 600 }}>{lang === "en" ? "Estimated total with offer" : "Total estimado con promoción"}: {euros(Math.max(subtotal + fee - loyaltyDiscount - pendingPromo.discountCents, 0))}</span>
-                  <span style={{ fontSize: "12px" }}>{lang === "en" ? "Before tip or gift card, if applicable." : "Antes de propina o tarjeta regalo, si corresponde."}</span>
+                  <span style={{ fontSize: "12px", color: cssVars["--text-secondary"] }}>{lang === "en" ? "Estimated discount · first order eligibility pending" : "Descuento estimado · pendiente de verificar primer pedido"}</span>
                 </div>
               )}
               {promoDiscount > 0 && promo && (
