@@ -46,11 +46,15 @@ export default function ReservarClient(p: Props) {
     };
   }, [p.tenant, p.enabled, p.storeId, day, guests, retry]);
 
-  const dayLabel = (ymd: string, i: number) => {
-    const d = new Date(`${ymd}T12:00:00`);
-    const loc = p.lang === "en" ? "en-GB" : "es-ES";
-    return { top: i === 0 ? T.bookToday : i === 1 ? T.bookTomorrow : d.toLocaleDateString(loc, { weekday: "short" }), bottom: d.toLocaleDateString(loc, { day: "numeric", month: "short" }) };
-  };
+  const [monthOffset, setMonthOffset] = useState(() => { const f = new Date(`${p.days[0]}T12:00:00`); const d = new Date(`${p.initialDay ?? p.days[0]}T12:00:00`); return (d.getFullYear()-f.getFullYear())*12+d.getMonth()-f.getMonth(); });
+  const loc = p.lang === "en" ? "en-GB" : "es-ES";
+  const first = new Date(`${p.days[0]}T12:00:00`);
+  const month = new Date(first.getFullYear(), first.getMonth() + monthOffset, 1, 12);
+  const last = new Date(`${p.days[p.days.length - 1]}T12:00:00`);
+  const maxMonth = (last.getFullYear() - first.getFullYear()) * 12 + last.getMonth() - first.getMonth();
+  const leading = (month.getDay() + 6) % 7;
+  const monthDays = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
+  const dateKey = (n: number) => `${month.getFullYear()}-${String(month.getMonth()+1).padStart(2,"0")}-${String(n).padStart(2,"0")}`;
   const groups = useMemo(() => {
     const list = slots ?? [];
     return [
@@ -132,16 +136,18 @@ export default function ReservarClient(p: Props) {
 
             <section aria-labelledby="b-day" className="rounded-2xl bg-[var(--surface-0)] p-4 sm:p-5">
               <h2 id="b-day" className="mb-3 flex items-center gap-2 text-[17px] font-bold"><span aria-hidden className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[var(--brand-accent)] text-xs text-[var(--on-accent)]">2</span>{T.bookDay}</h2>
-              <div className="grid grid-cols-4 gap-2 sm:grid-cols-7">
-                {p.days.map((d, i) => {
-                  const l = dayLabel(d, i);
-                  return (
-                    <button key={d} type="button" onClick={() => setDay(d)} aria-pressed={day === d} className={`${pill(day === d)} flex min-w-0 flex-col items-center gap-1 px-1 leading-tight`}>
-                      <span className="text-[13px] capitalize">{l.top}</span>
-                      <span className="whitespace-nowrap text-[13px]">{l.bottom}</span>
-                    </button>
-                  );
-                })}
+              <div className="space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <button type="button" aria-label={p.lang === "en" ? "Previous month" : "Mes anterior"} disabled={monthOffset === 0} onClick={() => setMonthOffset(n => n - 1)} className="h-11 w-11 rounded-full border border-[var(--border)] text-2xl disabled:opacity-30">‹</button>
+                  <span className="font-bold capitalize">{month.toLocaleDateString(loc, {month:"long",year:"numeric"})}</span>
+                  <button type="button" aria-label={p.lang === "en" ? "Next month" : "Mes siguiente"} disabled={monthOffset >= maxMonth} onClick={() => setMonthOffset(n => n + 1)} className="h-11 w-11 rounded-full border border-[var(--border)] text-2xl disabled:opacity-30">›</button>
+                </div>
+                <div className="grid grid-cols-7 gap-1 text-center">
+                  {(p.lang === "en" ? ["Mo","Tu","We","Th","Fr","Sa","Su"] : ["L","M","X","J","V","S","D"]).map((label,i) => <span key={i} className="py-2 text-xs font-semibold text-[var(--text-secondary)]">{label}</span>)}
+                  {Array.from({length:leading},(_,i)=><span key={`blank-${i}`}/>)}
+                  {Array.from({length:monthDays},(_,i)=>{const n=i+1;const d=dateKey(n);return <button key={d} type="button" disabled={!p.days.includes(d)} aria-label={new Date(`${d}T12:00:00`).toLocaleDateString(loc,{dateStyle:"full"})} aria-pressed={day===d} onClick={()=>setDay(d)} className={`min-h-11 rounded-xl text-sm font-semibold tabular-nums disabled:opacity-25 ${day===d?"bg-[var(--brand-accent)] text-[var(--on-accent)]":"text-[var(--text-primary)]"} ${d===p.days[0]&&day!==d?"border border-[var(--brand-accent)]":""}`}>{n}</button>})}
+                </div>
+                <p className="text-center text-sm font-semibold capitalize text-[var(--text-secondary)]">{new Date(`${day}T12:00:00`).toLocaleDateString(loc,{dateStyle:"full"})}</p>
               </div>
             </section>
 
@@ -152,7 +158,7 @@ export default function ReservarClient(p: Props) {
               ) : slots === null ? (
                 <p className="text-[15px] text-[var(--text-secondary)]">{T.bookLoading}</p>
               ) : groups.length === 0 ? (
-                <div className="rounded-xl border border-[var(--border)] p-4 text-sm text-[var(--text-secondary)]"><p>{T.bookNoSlots}</p>{p.days.indexOf(day) < p.days.length - 1 && <button type="button" onClick={() => setDay(p.days[p.days.indexOf(day) + 1])} className="mt-3 w-full rounded-xl bg-[var(--brand-accent)] px-3 py-3 font-bold text-[var(--on-accent)]">{p.lang === "en" ? "Check next day" : "Consultar siguiente día"} →</button>}</div>
+                <div className="rounded-xl border border-[var(--border)] p-4 text-sm text-[var(--text-secondary)]"><p>{T.bookNoSlots}</p>{p.days.indexOf(day) < p.days.length - 1 && <button type="button" onClick={() => { const next = p.days[p.days.indexOf(day) + 1]; const d = new Date(`${next}T12:00:00`); setMonthOffset((d.getFullYear()-first.getFullYear())*12+d.getMonth()-first.getMonth()); setDay(next); }} className="mt-3 w-full rounded-xl bg-[var(--brand-accent)] px-3 py-3 font-bold text-[var(--on-accent)]">{p.lang === "en" ? "Check next day" : "Consultar siguiente día"} →</button>}</div>
               ) : (
                 <div className="space-y-4">
                   {canWait && anyFull && <p className="text-[14px] text-[var(--text-secondary)]">{T.bookWaitHint}</p>}
