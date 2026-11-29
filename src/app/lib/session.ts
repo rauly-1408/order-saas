@@ -47,7 +47,7 @@ export async function createSessionToken(payload: SessionPayload): Promise<strin
 
 export async function verifySessionToken(token: string): Promise<SessionPayload | null> {
   try {
-    const { payload } = await jwtVerify(token, getSecret());
+    const { payload } = await jwtVerify(token, getSecret(), { algorithms: [ALG], requiredClaims: ["sub", "iat", "exp"] });
     if (!payload.sub) return null;
     return {
       userId: String(payload.sub),
