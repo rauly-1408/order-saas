@@ -1,6 +1,5 @@
 "use client";
 
-import { BTN } from "@/app/admin/[tenant]/(panel)/buttons";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -13,7 +12,7 @@ import type { KitchenTicket, KitchenView } from "@/app/lib/kitchen";
 // error. Se refresca sola y suena cuando entra una comanda nueva. Ver docs/PANTALLA-COCINA.md
 
 const VIEWS: { key: KitchenView; label: string }[] = [
-  { key: "TODO", label: "Todo" },
+  { key: "TODO", label: "Todas" },
   { key: "COCINA", label: "Cocina" },
   { key: "BARRA", label: "Barra" },
 ];
@@ -172,16 +171,19 @@ export default function KdsClient({ tenant, station }: { tenant: string; station
   if (!portal) return null;
   return createPortal(
     <div className="fixed inset-0 z-40 flex flex-col bg-[#111214] text-[#f3f3f1]" role="region" aria-label={`Pantalla de ${title.toLowerCase()}`}>
-      <header className="flex flex-wrap items-center gap-2 border-b border-white/10 px-3 py-2 sm:px-5">
-        <Link href={`/admin/${tenant}/pedidos`} className={BTN.back}>
+      <header className="grid gap-3 border-b border-white/10 bg-[#18191c] px-4 py-4 sm:px-6">
+        <div className="flex flex-wrap items-center gap-3">
+        <Link href={`/admin/${tenant}/pedidos`} className="flex min-h-11 items-center rounded-xl bg-white/10 px-3 text-sm font-semibold">
           ‹ Panel
         </Link>
-        <h1 className="mr-auto text-xl font-bold">
+        <h1 className="mr-auto text-xl font-bold sm:text-2xl">
           {title}
-          {tickets && <span className="ml-2 rounded-full bg-white/10 px-2.5 py-0.5 text-sm font-semibold tabular-nums">{tickets.length}</span>}
+          
         </h1>
+        <span className="text-sm text-white/70">{tickets ? `${tickets.length} pendientes` : "Cargando…"}</span>
+        </div>
         {!station && (
-          <div className="flex rounded-full bg-white/10 p-1" role="radiogroup" aria-label="Qué se ve">
+          <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label="Estación de trabajo">
             {VIEWS.map((v) => (
               <button
                 key={v.key}
@@ -194,21 +196,26 @@ export default function KdsClient({ tenant, station }: { tenant: string; station
                     localStorage.setItem("kds-view", v.key);
                   } catch {}
                 }}
-                className={`min-h-10 rounded-full px-4 text-sm font-semibold ${view === v.key ? "bg-white text-[#111214]" : "text-white/70"}`}
+                className={`min-h-12 rounded-xl px-2 text-sm font-semibold ${view === v.key ? "bg-[#d5f5e5] text-[#10392e]" : "bg-white/10 text-white/80"}`}
               >
                 {v.label}
               </button>
             ))}
           </div>
         )}
+        <div className="flex flex-wrap items-center gap-2 sm:justify-between">
+        <div className="grid min-w-0 flex-1 grid-cols-2 gap-2 sm:flex sm:flex-none">
+        <button type="button" onClick={()=>setShowDone(false)} aria-pressed={!showDone} className={`min-h-11 rounded-xl px-3 text-sm font-semibold ${!showDone?"bg-white text-[#111214]":"bg-white/10 text-white/80"}`}>Pendientes</button>
         <button
           type="button"
-          onClick={() => setShowDone((v) => !v)}
+          onClick={() => setShowDone(true)}
           aria-pressed={showDone}
           className={`min-h-11 rounded-full px-4 text-sm font-semibold ${showDone ? "bg-white text-[#111214]" : "bg-white/10 text-white"}`}
         >
-          {showDone ? "‹ Volver a pendientes" : "↩ Hechos"}
+          Completados
         </button>
+        </div>
+        <div className="flex w-full gap-2 sm:w-auto">
         <button
           type="button"
           onClick={() => {
@@ -222,11 +229,13 @@ export default function KdsClient({ tenant, station }: { tenant: string; station
           aria-pressed={sound}
           className={`min-h-11 rounded-full px-4 text-sm font-semibold ${sound ? "bg-emerald-500/20 text-emerald-300" : "bg-white/10 text-white/70"}`}
         >
-          {sound ? "🔔 Sonido activado" : "🔕 Activar sonido"}
+          {sound ? "🔔 Sonido activo" : "🔕 Sin sonido"}
         </button>
-        <button type="button" onClick={() => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => {})} className="min-h-11 rounded-full bg-white/10 px-4 text-sm font-semibold">
-          Pantalla completa
+        <button type="button" onClick={() => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => {})} className="min-h-11 flex-1 rounded-xl bg-white/10 px-3 text-sm font-semibold">
+          ⛶ Pantalla completa
         </button>
+        </div>
+        </div>
       </header>
       {error && <p className="bg-amber-400 px-4 py-1.5 text-center text-sm font-semibold text-[#111214]" role="status">{error}</p>}
 
@@ -239,7 +248,7 @@ export default function KdsClient({ tenant, station }: { tenant: string; station
             ) : doneList.length === 0 ? (
               <p className="py-20 text-center text-white/60">Nada marcado listo en las últimas 3 horas.</p>
             ) : (
-              <ul className="grid grid-cols-[repeat(auto-fill,minmax(280px,1fr))] items-start gap-3 sm:gap-4">
+              <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,280px),1fr))] items-start gap-3 sm:gap-4">
                 {doneList.map((t) => (
                   <li key={t.key} className="flex flex-col overflow-hidden rounded-2xl bg-[#1c1d21] ring-1 ring-white/10">
                     <div className="flex items-start justify-between gap-3 bg-white/10 px-4 py-3">
@@ -272,13 +281,13 @@ export default function KdsClient({ tenant, station }: { tenant: string; station
         ) : !tickets ? (
           <p className="py-20 text-center text-white/60">Cargando comandas…</p>
         ) : tickets.length === 0 ? (
-          <div className="flex h-full flex-col items-center justify-center text-center">
-            <p className="text-6xl">✓</p>
-            <p className="mt-3 text-2xl font-bold">Todo al día</p>
-            <p className="mt-1 text-white/60">Las comandas nuevas aparecen aquí solas.</p>
+          <div className="flex min-h-[45vh] flex-col items-center justify-center px-4 text-center">
+            <div className="mb-3 flex size-16 items-center justify-center rounded-full bg-emerald-500/15 text-3xl text-emerald-300" aria-hidden="true">✓</div>
+            <p className="text-2xl font-bold">{error ? "No se puede confirmar el estado" : "No hay comandas pendientes"}</p>
+            <p className="mt-1 text-white/60">{error ? "Comprueba la conexión." : `Las nuevas comandas de ${title.toLowerCase()} aparecerán automáticamente.`}</p>
           </div>
         ) : (
-          <ul className="grid grid-cols-[repeat(auto-fill,minmax(280px,1fr))] items-start gap-3 sm:gap-4">
+          <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,280px),1fr))] items-start gap-3 sm:gap-4">
             {tickets.map((t) => {
               const m = minutes(t.createdAt, now);
               const isNew = t.kind === "order" && t.status !== "PREPARING";
@@ -314,7 +323,7 @@ export default function KdsClient({ tenant, station }: { tenant: string; station
                     onClick={() => advance(t)}
                     className={`m-3 min-h-16 rounded-xl text-lg font-extrabold disabled:opacity-50 ${isNew ? "bg-white/10 text-white" : "bg-emerald-500 text-white"}`}
                   >
-                    {busy === t.key ? "…" : isNew ? "Empezar" : "✓ Listo"}
+                    {busy === t.key ? "…" : isNew ? "Empezar preparación" : "✓ Marcar como listo"}
                   </button>
                 </li>
               );
