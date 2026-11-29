@@ -34,11 +34,15 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ ten
       await tx.orderLine.deleteMany({ where: { order: scope } });
       await tx.order.deleteMany({ where: scope });
       await tx.cashSession.deleteMany({ where: scope });
-      // Los informes leen los pedidos. Solo las métricas del cliente se guardan aparte.
-      await tx.customer.updateMany({
-        where: scope,
-        data: { ordersCount: 0, totalSpentCents: 0, firstOrderAt: null, lastOrderAt: null, segment: "NEW" },
-      });
+      if (body.includeCustomers === true) {
+        await tx.campaignSend.deleteMany({ where: { customer: scope } });
+        await tx.customer.deleteMany({ where: scope });
+      } else {
+        await tx.customer.updateMany({
+          where: scope,
+          data: { ordersCount: 0, totalSpentCents: 0, firstOrderAt: null, lastOrderAt: null, segment: "NEW" },
+        });
+      }
       return true;
     }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable, timeout: 45_000 });
 
