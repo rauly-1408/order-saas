@@ -257,66 +257,26 @@ export default function CartasDelivery({ tenant }: { tenant: string }) {
   }
 
   // ── Lista de cartas ──
+  const web = data.lists.find(l => l.webDelivery);
+  const products = data.categories.flatMap(c => c.products);
   return (
-    <div className="space-y-4">
-      <p className="text-sm text-[var(--p-muted)]">Crea cartas con precios propios y asigna cada una a la web de tu restaurante o a plataformas externas. «Web propia · A domicilio» controla los precios que ve el cliente al pedir en tu web.</p>
-      {error && <p className="rounded-2xl bg-[var(--p-accent-soft)] px-4 py-3 text-sm text-[var(--p-accent)]" role="alert">{error}</p>}
-      {added.length === 0 && (
-        <p className="rounded-2xl bg-[var(--p-brand-soft)] px-4 py-3 text-sm text-[var(--p-brand-strong)]">
-          Aún no has añadido plataformas. Pega el enlace de Glovo, Uber Eats o Just Eat en{" "}
-          <Link href={`/admin/${tenant}/configuracion/entrega`} className="font-semibold underline">Configuración → Envío y entrega</Link> para poder asignarles una carta.
-        </p>
-      )}
-      {data.lists.some((l) => l.webDelivery) ? (
-        <p className="rounded-full bg-emerald-50 px-3 py-1.5 text-sm text-emerald-800"><b>Web propia · A domicilio:</b> {data.lists.find((l) => l.webDelivery)?.name}</p>
-      ) : (
-        <p className="rounded-full bg-amber-50 px-3 py-1.5 text-sm text-amber-900"><b>Web propia · A domicilio:</b> sin carta</p>
-      )}
-      {added.length > 0 && (
-        <ul className="flex flex-wrap gap-2 text-sm">
-          {added.map((p) => {
-            const l = data.lists.find((x) => x.channels.includes(p.key));
-            return (
-              <li key={p.key} className={`rounded-full px-3 py-1.5 ${l ? "bg-emerald-50 text-emerald-800" : "bg-amber-50 text-amber-900"}`}>
-                <b>{p.label}:</b> {l ? l.name : "sin carta"}
-              </li>
-            );
-          })}
-        </ul>
-      )}
-      {data.lists.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-[var(--p-line)] bg-white/60 px-6 py-10 text-center">
-          <p className="text-lg font-semibold">Todavía no hay cartas de delivery</p>
-          <p className="mt-1 text-sm text-[var(--p-muted)]">La primera empieza con los precios del local; luego cambias los que quieras.</p>
-          <button type="button" disabled={busy} onClick={() => create()} className={`${BTN.primary} mt-4`}>+ Nueva carta</button>
+    <div className="space-y-6">
+      <header className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div><h2 className="text-xl font-semibold tracking-tight">Cartas delivery</h2><p className="mt-1 text-sm text-[var(--p-muted)]">Gestiona precios y productos por canal de venta, sin modificar la carta del local.</p></div>
+        <button type="button" disabled={busy} onClick={() => create()} className={BTN.primary+" shrink-0"}>{busy?"Creando…":"+ Nueva carta"}</button>
+      </header>
+      {error && <p role="alert" className="rounded-2xl bg-[var(--p-accent-soft)] p-4 text-sm text-[var(--p-accent)]">{error}</p>}
+      <section className="overflow-hidden rounded-2xl bg-[var(--p-surface)] shadow-sm">
+        <div className="border-b border-[var(--p-line)] p-4 sm:p-5"><h3 className="font-semibold">Canales de venta</h3><p className="mt-1 text-sm text-[var(--p-muted)]">Consulta qué carta utiliza cada canal.</p></div>
+        <div className="divide-y divide-[var(--p-line)]">
+          <div className="flex flex-wrap items-center gap-3 p-4 sm:p-5"><span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--p-brand-soft)] text-[var(--p-brand-strong)]" aria-hidden>⌂</span><div className="min-w-0 flex-1"><p className="text-sm font-semibold">Local y recogida</p><p className="text-xs text-[var(--p-muted)]">Carta base · precios del local</p></div><span className="text-xs text-[var(--p-muted)]">Carta principal</span></div>
+          <div className="flex flex-wrap items-center gap-3 p-4 sm:p-5"><span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--p-brand-soft)] text-[var(--p-brand-strong)]" aria-hidden>↗</span><div className="min-w-0 flex-1"><p className="text-sm font-semibold">Web propia · A domicilio</p><p className="text-xs text-[var(--p-muted)]">{web?web.name:"Sin carta asignada"}</p></div>{web?<button className={BTN.secondary} onClick={()=>setEditing(web.id)}>Editar carta</button>:<span className="rounded-full bg-amber-50 px-3 py-1 text-xs text-amber-900">Sin asignar</span>}</div>
+          {data.platforms.map(p=>{const l=data.lists.find(x=>x.channels.includes(p.key));return <div key={p.key} className="flex flex-wrap items-center gap-3 p-4 sm:p-5"><span className="flex h-10 w-10 items-center justify-center rounded-xl bg-black/[0.05] text-xs font-semibold" aria-hidden>{p.label.slice(0,2).toUpperCase()}</span><div className="min-w-0 flex-1"><p className="text-sm font-semibold">{p.label}</p><p className="text-xs text-[var(--p-muted)]">{!p.added?"No configurado":l?l.name:"Sin carta asignada"}</p></div>{p.added&&l?<button className={BTN.secondary} onClick={()=>setEditing(l.id)}>Editar carta</button>:!p.added?<Link className={BTN.secondary} href={`/admin/${tenant}/configuracion/entrega`}>Configurar</Link>:<span className="rounded-full bg-amber-50 px-3 py-1 text-xs text-amber-900">Sin asignar</span>}</div>})}
         </div>
-      ) : (
-        <>
-          <ul className="grid gap-3 sm:grid-cols-2">
-            {data.lists.map((l) => {
-              const changed = data.categories.flatMap((c) => c.products).filter((p) => l.prices[p.id] != null && l.prices[p.id] !== p.basePriceCents).length;
-              return (
-                <li key={l.id} className="rounded-2xl bg-[var(--p-surface)] p-4 shadow-[0_1px_2px_rgba(0,0,0,0.04)]">
-                  <button type="button" onClick={() => setEditing(l.id)} className="block w-full text-left">
-                    <p className="text-lg font-semibold">{l.name}</p>
-                    <p className="text-sm text-[var(--p-muted)]">
-                      {changed} {changed === 1 ? "precio distinto" : "precios distintos"} del local{l.hidden.length ? ` · ${l.hidden.length} ${l.hidden.length === 1 ? "plato quitado" : "platos quitados"}` : ""}
-                    </p>
-                    <p className="mt-2 flex flex-wrap gap-1.5">
-                      {l.webDelivery && <span className="rounded-full bg-[var(--p-brand-soft)] px-2.5 py-1 text-xs font-semibold text-[var(--p-brand-strong)]">Web propia · A domicilio</span>}{l.channels.map((c) => <span key={c} className="rounded-full bg-[var(--p-brand-soft)] px-2.5 py-1 text-xs font-semibold text-[var(--p-brand-strong)]">{label(c)}</span>)}{!l.webDelivery && l.channels.length === 0 && <span className="rounded-full bg-black/[0.05] px-2.5 py-1 text-xs text-[var(--p-muted)]">Sin asignar</span>}
-                    </p>
-                  </button>
-                  <div className="mt-3 flex flex-wrap gap-2">
-                    <button type="button" onClick={() => setEditing(l.id)} className={BTN.primary}>Editar</button>
-                    <button type="button" disabled={busy} onClick={() => create(l)} className={BTN.secondary}>Duplicar</button>
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
-          <button type="button" disabled={busy} onClick={() => create()} className={BTN.add}>+ Nueva carta</button>
-        </>
-      )}
+      </section>
+      <section className="space-y-3"><div className="flex items-center justify-between"><h3 className="text-lg font-semibold">Tus cartas</h3><span className="text-sm text-[var(--p-muted)]">{data.lists.length} {data.lists.length===1?"carta":"cartas"}</span></div>
+      {!data.lists.length?<div className="rounded-2xl border border-dashed border-[var(--p-line)] p-8 text-center"><p className="font-semibold">Crea tu primera carta delivery</p><p className="mt-2 text-sm text-[var(--p-muted)]">Empieza con los precios del local y personalízalos para cada canal.</p></div>:<ul className="grid gap-3 lg:grid-cols-2">{data.lists.map(l=>{const changed=products.filter(p=>l.prices[p.id]!=null&&l.prices[p.id]!==p.basePriceCents).length;return <li key={l.id} className="rounded-2xl bg-[var(--p-surface)] p-5 shadow-sm"><div className="flex items-start justify-between gap-3"><h4 className="min-w-0 break-words text-lg font-semibold">{l.name}</h4><span className="shrink-0 rounded-full bg-black/[0.05] px-3 py-1 text-xs">{l.webDelivery||l.channels.length?"Asignada":"Sin asignar"}</span></div><div className="mt-3 flex flex-wrap gap-2">{l.webDelivery&&<span className="rounded-full bg-[var(--p-brand-soft)] px-3 py-1 text-xs font-medium text-[var(--p-brand-strong)]">Web propia · A domicilio</span>}{l.channels.map(k=><span key={k} className="rounded-full bg-[var(--p-brand-soft)] px-3 py-1 text-xs font-medium text-[var(--p-brand-strong)]">{label(k)}</span>)}</div><div className="my-4 grid grid-cols-2 gap-2 rounded-xl bg-black/[0.03] p-3"><div><p className="text-xl font-semibold">{changed}</p><p className="text-xs text-[var(--p-muted)]">Precios modificados</p></div><div><p className="text-xl font-semibold">{l.hidden.length}</p><p className="text-xs text-[var(--p-muted)]">Productos ocultos</p></div></div><div className="grid grid-cols-2 gap-2"><button className={BTN.primary} onClick={()=>setEditing(l.id)}>Editar carta</button><button className={BTN.secondary} disabled={busy} onClick={()=>create(l)}>Duplicar</button></div></li>})}</ul>}
+      </section>
     </div>
   );
 }
