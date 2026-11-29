@@ -190,11 +190,11 @@ export default function SalaView({
   return (
     <div className="mt-4">
       {/* Resumen de la sala */}
-      <div className="flex flex-wrap gap-x-4 gap-y-3 rounded-2xl bg-[var(--p-surface)] p-3 sm:p-4">
+      <div className={`grid grid-cols-2 gap-2 sm:gap-3 ${sees ? "lg:grid-cols-5" : "lg:grid-cols-4"}`}>
         {kpis.map((k) => (
-          <div key={k.label} className="min-w-[27%] flex-1 sm:min-w-0">
-            <p className="text-xs font-medium text-[var(--p-muted)]">{k.label}</p>
-            <p className={`mt-0.5 truncate text-lg font-semibold tabular-nums ${k.tone ?? ""}`}>{k.value}</p>
+          <div key={k.label} className={`min-w-0 rounded-2xl bg-[var(--p-surface)] p-3 sm:p-4 ${k.label === "En mesas" ? "col-span-2 lg:col-span-1" : ""}`}>
+            <p className="text-xs font-medium text-[var(--p-muted)]">{k.label === "En mesas" ? "Importe en mesas abiertas" : k.label}</p>
+            <p className={`mt-1 break-words text-xl font-semibold tabular-nums ${k.tone ?? (k.label === "En mesas" ? "text-[var(--p-brand)]" : "")}`}>{k.value}</p>
           </div>
         ))}
       </div>
