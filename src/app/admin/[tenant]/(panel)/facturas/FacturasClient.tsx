@@ -20,7 +20,7 @@ type OrderInfo = {
   invoices: { id: string; invoiceType: string; numSerie: string; recipientName: string | null }[];
 };
 type Recent = { id: string; invoiceType: string; aeatStatus: string | null; numSerie: string; issueDate: string; totalCents: number; recipientName: string | null; recipientNif: string | null; order: { orderNumber: number | null } };
-type Lookup = { enabled: boolean; email: boolean; order?: OrderInfo | null; recent?: Recent[]; error?: string };
+type Lookup = { enabled: boolean; email: boolean; order?: OrderInfo | null; recent?: Recent[]; hasMore?: boolean; error?: string };
 
 const euros = (c: number) => new Intl.NumberFormat("es-ES", { style: "currency", currency: "EUR" }).format(c / 100);
 const FIELD = "mt-1 min-h-11 w-full rounded-xl border border-[var(--p-line)] bg-[var(--p-surface)] px-3 text-[15px]";
@@ -30,6 +30,20 @@ export default function FacturasClient({ tenant, initialOrder, initialTicket }: 
   const api = `/api/admin/${tenant}/facturas`;
   const router = useRouter();
   const [info, setInfo] = useState<Lookup | null>(null);
+  const [page, setPage] = useState(1);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [historyError, setHistoryError] = useState("");
+  async function loadMore() {
+    setLoadingMore(true); setHistoryError("");
+    try {
+      const res = await fetch(`${api}?page=${page + 1}`, { cache: "no-store" });
+      const data = await res.json() as Lookup;
+      if (!res.ok) throw new Error(data.error || "No se pudo cargar");
+      setInfo(old => ({ ...data, order: old?.order, recent: [...(old?.recent ?? []), ...(data.recent ?? []).filter(r => !old?.recent?.some(o => o.id === r.id))] }));
+      setPage(p => p + 1);
+    } catch (e) { setHistoryError(e instanceof Error ? e.message : "No se pudo cargar"); }
+    finally { setLoadingMore(false); }
+  }
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [historyType, setHistoryType] = useState("all");
   const [historyQuery, setHistoryQuery] = useState("");
@@ -227,7 +241,7 @@ export default function FacturasClient({ tenant, initialOrder, initialTicket }: 
           <button type="button" className="min-h-11 rounded-full border px-4 text-sm" onClick={() => setSelectedIds(history.every(r => selectedIds.includes(r.id)) ? [] : history.map(r => r.id))}>{history.length > 0 && history.every(r => selectedIds.includes(r.id)) ? "Deseleccionar" : "Seleccionar visibles"}</button>
           <button type="button" disabled={!selected.length} onClick={() => printSummary(selected)} className="min-h-11 rounded-full bg-[var(--p-brand)] px-4 text-sm text-white disabled:opacity-40">Imprimir resumen ({selected.length})</button>
         </div>
-        <p className="px-4 pb-2 text-xs text-[var(--p-muted)] sm:px-5">{history.length} documentos encontrados · Últimos 100 documentos emitidos</p>
+        <p className="px-4 pb-2 text-xs text-[var(--p-muted)] sm:px-5">{history.length} documentos encontrados · {info?.recent?.length ?? 0} documentos cargados</p>
         {!info ? (
           <p className="px-5 py-6 text-sm text-[var(--p-muted)]">Cargando…</p>
         ) : !history.length ? (
@@ -250,6 +264,8 @@ export default function FacturasClient({ tenant, initialOrder, initialTicket }: 
             ))}
           </ul>
         )}
+        {historyError && <p role="alert" className="px-4 py-2 text-sm">{historyError}</p>}
+        {info?.hasMore && <div className="p-4"><button type="button" disabled={loadingMore} onClick={loadMore} className="min-h-11 rounded-full border px-5 text-sm">{loadingMore ? "Cargando…" : "Cargar más documentos"}</button></div>}
       </section>
     </div>
   );
