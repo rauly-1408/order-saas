@@ -51,18 +51,14 @@ export default function ClientesClient({ tenant }: { tenant: string }) {
       <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Clientes</h1>
       <p className="mt-1 text-sm text-[var(--p-muted)]">Quién te pide, quién ha dejado de hacerlo y cómo hacer que vuelva</p>
 
-      <nav className="mt-6 mb-6 flex w-fit max-w-full flex-wrap gap-1 rounded-[22px] bg-black/[0.05] p-1">
+      <nav aria-label="Secciones de clientes" className="mt-6 mb-6 grid w-full grid-cols-2 gap-2 sm:flex sm:w-fit sm:max-w-full sm:flex-wrap sm:gap-1 sm:rounded-[22px] sm:bg-black/[0.05] sm:p-1">
         {TABS.map((t) => (
           <button
             key={t.key}
-            onClick={(e) => {
-              setTab(t.key);
-              // En móvil la barra se desplaza: que la pestaña elegida quede a la vista.
-              e.currentTarget.scrollIntoView({ inline: "nearest", block: "nearest", behavior: "smooth" });
-            }}
-            className={`p-press shrink-0 rounded-full px-4 py-1.5 text-sm font-medium transition-colors duration-300 ${
-              tab === t.key ? "bg-[var(--p-surface)] text-[var(--p-ink)] shadow-[0_1px_3px_rgba(0,0,0,0.12)]" : "text-[var(--p-muted)] hover:text-[var(--p-ink)]"
-            }`}
+            type="button"
+            aria-pressed={tab === t.key}
+            onClick={() => setTab(t.key)}
+            className={`p-press min-h-12 w-full rounded-full px-3 text-center text-[13px] font-semibold leading-snug transition-colors duration-200 sm:min-h-0 sm:w-auto sm:shrink-0 sm:px-4 sm:py-1.5 sm:text-sm sm:font-medium ${tab === t.key ? "bg-[var(--p-brand)] text-white sm:bg-[var(--p-surface)] sm:text-[var(--p-ink)] sm:shadow-[0_1px_3px_rgba(0,0,0,0.12)]" : "bg-black/[0.05] text-[var(--p-ink)] sm:bg-transparent sm:text-[var(--p-muted)] hover:text-[var(--p-ink)]"}` }
           >
             {t.label}
           </button>
