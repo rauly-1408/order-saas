@@ -1,0 +1,21 @@
+@media (prefers-reduced-motion: no-preference) {
+  :global(.is-in) .line {
+    transform-origin: left center;
+    animation: draw-line 300ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  :global(.is-in) .favicon {
+    transform-origin: left center;
+    animation: grow-favicon 180ms ease-out 300ms both;
+  }
+}
+
+@keyframes draw-line {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+
+@keyframes grow-favicon {
+  from { transform: scale(0); }
+  to { transform: scale(1); }
+}

@@ -28,6 +28,7 @@ import DeliveryPartners, { type PartnerLink } from "./DeliveryPartners";
 import DeliveryChooser from "./DeliveryChooser";
 import WelcomePromo from "./WelcomePromo";
 import BlackFridayMarquee from "./BlackFridayMarquee";
+import categoryDivider from "./CategoryDivider.module.css";
 import type { ChoiceProduct, ComboSlotDef } from "@/app/lib/combos";
 
 type MenuProduct = {
@@ -791,7 +792,18 @@ export default function MenuClient({ tenant, tenantName, categories: initialCate
           return (
             <section key={cat.slug} ref={(el) => { sectionRefs.current[cat.slug] = el; }} className="mb-10 scroll-mt-36">
               <div data-reveal className="mb-4">
-                <h2 className="text-[28px] sm:text-[38px]" style={{ ...heading, color: cssVars["--heading-color"] }}>{cat.name}</h2>
+                <div className="flex items-center gap-3 sm:gap-4" style={{ color: cssVars["--heading-color"] }}>
+                  <h2 className="min-w-0 break-words text-[28px] sm:text-[38px]" style={heading}>{cat.name}</h2>
+                  <div aria-hidden className={`flex flex-1 items-center ${t.faviconUrl ? "min-w-12 sm:min-w-14" : "min-w-4"}`}>
+                    <span className={`${categoryDivider.line} h-0.5 flex-1 bg-current`} />
+                    {t.faviconUrl && (
+                      <span className={`${categoryDivider.favicon} flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-current sm:h-10 sm:w-10`}>
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img src={t.faviconUrl} alt="" loading="lazy" className="h-full w-full object-contain p-0.5" />
+                      </span>
+                    )}
+                  </div>
+                </div>
                 {cat.description && <p className="mt-2 text-[14px]" style={{ color: cssVars["--text-secondary"] }}>{cat.description}</p>}
               </div>
               {/* Menús: carrusel (2 en el móvil; en ordenador los que elija el dueño en Marca). Productos: filas en el móvil (ingredientes y foto) y 2 / 3 / 4 columnas desde tableta. */}
