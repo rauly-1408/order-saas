@@ -279,13 +279,17 @@ export default function MenuClient({ tenant, tenantName, categories: initialCate
     ? items.filter((item) => (secondUnitPromo.productIds ?? []).includes(item.productId)).reduce((sum, item) => sum + item.quantity, 0)
     : 0;
   const [secondUnitModalOpen, setSecondUnitModalOpen] = useState(false);
-  const previousEligibleQuantity = useRef(0);
+  const secondUnitSeen = useRef(false);
   useEffect(() => {
-    if (eligiblePromoQuantity > 0 && previousEligibleQuantity.current === 0) {
-      setSecondUnitModalOpen(true);
-    }
-    previousEligibleQuantity.current = eligiblePromoQuantity;
-  }, [eligiblePromoQuantity]);
+    if (!secondUnitPromo || eligiblePromoQuantity <= 0 || secondUnitSeen.current) return;
+    const key = `pedir-second-unit-seen:${tenant}`;
+    secondUnitSeen.current = true;
+    try {
+      if (sessionStorage.getItem(key)) return;
+      sessionStorage.setItem(key, "1");
+    } catch {}
+    setSecondUnitModalOpen(true);
+  }, [eligiblePromoQuantity, secondUnitPromo, tenant]);
   const canSchedule = !!store?.slots && (store.slots.TAKEAWAY.length > 0 || store.slots.DELIVERY.length > 0);
   const firstSlug = categories[0]?.slug;
   async function selectOwnDelivery() {
@@ -338,10 +342,7 @@ export default function MenuClient({ tenant, tenantName, categories: initialCate
           const baseResponse = await fetch(`/api/menu/${tenant}`, { cache: "no-store" });
           const baseMenu = await baseResponse.json();
           if (cancelled || sessionStorage.getItem("pedir-price-channel") !== "DELIVERY" || !baseResponse.ok || !Array.isArray(baseMenu.categories)) return;
-          const basePrices = Object.fromEntries(baseMenu.categories.flatMap((category: { products: { id: string; basePriceCents: number }[] }) => category.products.map((product) => [product.id, product.basePriceCents] as [string, number])));
-          const deliveryPrices = Object.fromEntries(menu.categories.flatMap((category: { products: { id: string; basePriceCents: number }[] }) => category.products.map((product) => [product.id, product.basePriceCents] as [string, number])));
-          const hidden = Object.keys(basePrices).filter((id) => !Object.prototype.hasOwnProperty.call(deliveryPrices, id));
-          reprice(deliveryPrices, basePrices, hidden);
+          // El carrito persistido ya tiene precios delivery; volver a la carta no debe sumar otra vez la diferencia.
           setCategories(menu.categories);
           setDeliveryLoadError("");
         })
