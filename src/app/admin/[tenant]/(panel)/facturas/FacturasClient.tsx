@@ -36,7 +36,7 @@ export default function FacturasClient({ tenant, initialOrder, initialTicket }: 
   async function loadMore() {
     setLoadingMore(true); setHistoryError("");
     try {
-      const res = await fetch(`${api}?page=${page + 1}`, { cache: "no-store" });
+      const res = await fetch(`${api}?${historyParams}&page=${page + 1}`, { cache: "no-store" });
       const data = await res.json() as Lookup;
       if (!res.ok) throw new Error(data.error || "No se pudo cargar");
       setInfo(old => ({ ...data, order: old?.order, recent: [...(old?.recent ?? []), ...(data.recent ?? []).filter(r => !old?.recent?.some(o => o.id === r.id))] }));
@@ -48,7 +48,20 @@ export default function FacturasClient({ tenant, initialOrder, initialTicket }: 
   const [historyType, setHistoryType] = useState("all");
   const [historyQuery, setHistoryQuery] = useState("");
   const [historyDate, setHistoryDate] = useState("");
-  const history = (info?.recent ?? []).filter(r => (historyType === "all" || (historyType === "R" ? r.invoiceType?.startsWith("R") : historyType === "F1" ? ["F1", "F3"].includes(r.invoiceType) : r.invoiceType === historyType)) && (!historyDate || String(r.issueDate).slice(0, 10) === historyDate) && `${r.numSerie} ${r.recipientName ?? ""} ${r.recipientNif ?? ""} ${r.order.orderNumber ?? ""} ${euros(r.totalCents)}`.toLowerCase().includes(historyQuery.trim().toLowerCase()));
+  const history = info?.recent ?? [];
+  const historyParams = new URLSearchParams({ type: historyType, search: historyQuery, date: historyDate }).toString();
+  useEffect(() => {
+    const controller = new AbortController();
+    const timer = setTimeout(async () => {
+      try {
+        const res = await fetch(`${api}?${historyParams}`, { cache: "no-store", signal: controller.signal });
+        const data = await res.json() as Lookup;
+        if (!res.ok) throw new Error(data.error || "No se pudo cargar");
+        if (!controller.signal.aborted) { setInfo(old => ({ ...data, order: old?.order })); setPage(1); setSelectedIds([]); setHistoryError(""); }
+      } catch (e) { if (!controller.signal.aborted) setHistoryError(e instanceof Error ? e.message : "No se pudo cargar"); }
+    }, 250);
+    return () => { clearTimeout(timer); controller.abort(); };
+  }, [api, historyParams]);
   const selected = history.filter(r => selectedIds.includes(r.id));
   function printSummary(rows: Recent[]) {
     const win = window.open("", "_blank");
@@ -87,7 +100,7 @@ export default function FacturasClient({ tenant, initialOrder, initialTicket }: 
         const res = await fetch(`${api}?${params}`, { cache: "no-store" });
         const data = (await res.json()) as Lookup;
         if (!res.ok) throw new Error(data.error ?? "No se pudo buscar");
-        setInfo((i) => ({ ...i, ...data, recent: i?.recent }));
+        setInfo((i) => ({ ...i, ...data, recent: i?.recent, hasMore: i?.hasMore }));
         setOrder(data.order ?? null);
         if (!data.order) setSearchError(data.error ?? "No encontramos ese ticket");
       } catch (e) {
@@ -100,10 +113,6 @@ export default function FacturasClient({ tenant, initialOrder, initialTicket }: 
   );
 
   useEffect(() => {
-    fetch(api, { cache: "no-store" })
-      .then((r) => r.json())
-      .then((d: Lookup) => setInfo((i) => ({ ...d, order: i?.order })))
-      .catch(() => setInfo({ enabled: false, email: false, recent: [], error: "No se pudo cargar" }));
     if (initialOrder) lookup(`pedido=${encodeURIComponent(initialOrder)}`);
     else if (initialTicket) lookup(`buscar=${encodeURIComponent(initialTicket)}`);
   }, [api, initialOrder, initialTicket, lookup]);
