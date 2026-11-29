@@ -122,12 +122,10 @@ export default function ReservarClient(p: Props) {
 
             <section aria-labelledby="b-people" className="rounded-2xl bg-[var(--surface-0)] p-4 sm:p-5">
               <h2 id="b-people" className="mb-3 flex items-center gap-2 text-[17px] font-bold"><span aria-hidden className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[var(--brand-accent)] text-xs text-[var(--on-accent)]">1</span>{T.bookPeople}</h2>
-              <div className="grid grid-cols-4 gap-2 sm:grid-cols-8">
-                {Array.from({ length: p.maxGuests }, (_, i) => i + 1).map((n) => (
-                  <button key={n} type="button" onClick={() => setGuests(n)} aria-pressed={guests === n} className={`${pill(guests === n)} min-w-0 px-0`}>
-                    {n}
-                  </button>
-                ))}
+              <div className="flex items-center justify-between gap-4 py-2">
+                <button type="button" aria-label={p.lang === "en" ? "Remove guest" : "Quitar persona"} disabled={guests <= 1} onClick={() => setGuests(n => Math.max(1, n - 1))} className="p-press flex h-14 w-14 shrink-0 items-center justify-center rounded-full border-2 border-[var(--brand-accent)] text-3xl font-semibold text-[var(--brand-accent)] disabled:opacity-30">−</button>
+                <div className="text-center" aria-live="polite"><div className="text-3xl font-bold tabular-nums">{guests}</div><div className="text-sm text-[var(--text-secondary)]">{p.lang === "en" ? (guests === 1 ? "Guest" : "Guests") : (guests === 1 ? "Persona" : "Personas")}</div></div>
+                <button type="button" aria-label={p.lang === "en" ? "Add guest" : "Añadir persona"} disabled={guests >= p.maxGuests} onClick={() => setGuests(n => Math.min(p.maxGuests, n + 1))} className="p-press flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-[var(--brand-accent)] text-3xl font-semibold text-[var(--on-accent)] disabled:opacity-30">+</button>
               </div>
               {p.phone && <p className="mt-2 text-[13px] text-[var(--text-secondary)]">{T.bookMore(p.maxGuests)}: <a className="font-semibold underline" href={`tel:${p.phone.replace(/[^+\\d]/g, "")}`}>{p.phone}</a></p>}
             </section>
