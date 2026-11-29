@@ -46,6 +46,8 @@ export default function Assistant({ tenant }: { tenant: string }) {
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [resetting, setResetting] = useState(false);
+  const [resetError, setResetError] = useState("");
   const [listening, setListening] = useState(false);
   const [acts, setActs] = useState<Record<string, ActionState>>({});
   const [votes, setVotes] = useState<Record<string, Vote>>({});
@@ -133,6 +135,28 @@ export default function Assistant({ tenant }: { tenant: string }) {
     void fetch(`/api/admin/${tenant}/assistant/valorar`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ questionId, helpful: v === "up" }) }).catch(() => {});
   }
 
+  async function resetBusiness() {
+    if (resetting || !window.confirm("¿Borrar definitivamente la caja y los pedidos de este restaurante? Las estadísticas de ventas volverán a cero.")) return;
+    setResetting(true);
+    setResetError("");
+    try {
+      const res = await fetch(`/api/admin/${tenant}/reiniciar`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ confirm: tenant }),
+      });
+      if (res.ok) {
+        window.location.reload();
+        return;
+      }
+      const data = await res.json().catch(() => null);
+      setResetError(data?.error ?? "No se ha podido reiniciar el restaurante.");
+    } catch {
+      setResetError("Se perdió la conexión. Revisa el panel para comprobar si terminó el reinicio.");
+    }
+    setResetting(false);
+  }
+
   function toggleMic() {
     if (listening) return rec.current?.stop();
     const Ctor = speechCtor();
@@ -214,6 +238,17 @@ export default function Assistant({ tenant }: { tenant: string }) {
             </button>
           </div>
         </div>
+
+        <details className="shrink-0 border-t border-[var(--p-line)] px-5 text-sm">
+          <summary className="cursor-pointer py-2.5 font-medium text-[var(--p-muted)]">Reiniciar caja, pedidos y estadísticas</summary>
+          <div className="pb-3">
+            <p className="mb-2 text-xs text-[var(--p-muted)]">Se borrarán los pedidos y el historial de caja de todos los locales de este restaurante.</p>
+            <button type="button" onClick={() => void resetBusiness()} disabled={resetting} className="min-h-11 rounded-xl bg-red-700 px-3 py-2 text-sm font-semibold text-white disabled:opacity-60">
+              {resetting ? "Reiniciando…" : "Borrar y empezar de cero"}
+            </button>
+            {resetError && <p role="alert" className="mt-2 text-sm text-red-700">{resetError}</p>}
+          </div>
+        </details>
 
         <div ref={list} className="min-h-0 flex-1 space-y-3 overflow-y-auto bg-[var(--p-bg)] px-4 py-4" aria-live="polite">
           {turns.length === 0 && !busy && (
