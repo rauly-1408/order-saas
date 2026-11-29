@@ -93,6 +93,8 @@ Cada función de Vercel abre su propia conexión. Con la URL directa, en un pico
 
 ## 11. Empezar de cero antes de abrir (borrar pedidos de prueba)
 
+En el panel, abre **Configuración → Negocio → Reiniciar caja, pedidos y estadísticas**. El reinicio borra los pedidos, las facturas del entorno de pruebas pendientes y sin respuesta registrada de Hacienda, y el historial de caja de todos los locales del restaurante. Las estadísticas de ventas vuelven a cero. Si hay facturas de producción o con trámite de Hacienda registrado, se conserva todo el historial.
+
 `scripts/empezar-de-cero.mjs` deja un restaurante sin datos de prueba para el día de la apertura.
 
 **Qué hace:**
