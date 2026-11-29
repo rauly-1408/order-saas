@@ -138,11 +138,11 @@ export default function Promociones({ data, api, onSaved }: { data: Overview; ap
           <h3 className="mb-4 text-[17px] font-semibold">{form.id ? "Editar promoción" : "Nueva promoción"}</h3>
           <PromotionFields form={form} products={data.products} categories={data.categories} onChange={setForm} />
           {error && <p className="mt-3 text-sm text-[var(--p-accent)]">{error}</p>}
-          <div className="mt-5 flex flex-wrap gap-2">
-            <button onClick={save} disabled={saving} className={primaryBtn}>
+          <div className="mt-5 grid gap-2 border-t border-[var(--p-line)] pt-4 sm:flex sm:justify-end">
+            <button onClick={save} disabled={saving} className={`${primaryBtn} min-h-12 justify-center`}>
               {saving ? "Guardando…" : form.id ? "Guardar cambios" : "Crear promoción"}
             </button>
-            <button onClick={() => setForm(null)} className={ghostBtn}>
+            <button onClick={() => setForm(null)} className={`${ghostBtn} min-h-12 justify-center`}>
               Cancelar
             </button>
           </div>
@@ -191,7 +191,7 @@ export default function Promociones({ data, api, onSaved }: { data: Overview; ap
 
 function PromotionFields({ form, products, categories, onChange }: { form: Form; products: Overview["products"]; categories: Overview["categories"]; onChange: (f: Form) => void }) {
   const toggleDay = (d: number) => onChange({ ...form, weekdays: form.weekdays.includes(d) ? form.weekdays.filter((x) => x !== d) : [...form.weekdays, d] });
-  const [pickerView, setPickerView] = useState<"category" | "list" | null>(null);
+  const [pickerView, setPickerView] = useState<"category" | "list" | null>("category");
   const [activeCategoryId, setActiveCategoryId] = useState<string | null>(null);
   const availableCategories = categories.filter((category) => products.some((product) => product.categoryId === category.id && product.active));
   const selectedCategory = availableCategories.find((category) => category.id === activeCategoryId) ?? availableCategories[0] ?? null;
@@ -206,13 +206,15 @@ function PromotionFields({ form, products, categories, onChange }: { form: Form;
     onChange({ ...form, productIds: checked ? [...new Set([...form.productIds, productId])] : form.productIds.filter((id) => id !== productId) });
   };
   return (
-    <div className="grid gap-4 sm:grid-cols-2">
+    <div className="space-y-5">
+      <section className="grid gap-4 rounded-2xl border border-[var(--p-line)] p-4 sm:grid-cols-2 sm:p-5">
+      <div className="sm:col-span-2"><h4 className="font-semibold">1. Define el beneficio</h4><p className="text-sm text-[var(--p-muted)]">Elige qué recibirá el cliente y cómo se anunciará.</p></div>
       <div>
         <label className={label}>Nombre (lo verán tus clientes)</label>
         <input value={form.name} onChange={(e) => onChange({ ...form, name: e.target.value })} placeholder="Martes de recogida" maxLength={60} className={input} />
       </div>
       <div>
-        <label className={label}>Qué se lleva el cliente</label>
+        <label className={label}>Tipo de promoción</label>
         <div role="group" aria-label="Tipo de beneficio" className="grid grid-cols-2 gap-2 sm:max-w-2xl">
           {KINDS.map((k) => {
             const selected = form.kind === k.key;
@@ -224,7 +226,7 @@ function PromotionFields({ form, products, categories, onChange }: { form: Form;
                 onClick={() => onChange({ ...form, kind: k.key, value: k.key === "SECOND_UNIT_PERCENT" && form.kind !== "SECOND_UNIT_PERCENT" ? "50" : form.value })}
                 className={`p-press flex min-h-12 w-full items-center justify-center rounded-xl border px-3 py-2 text-center text-sm font-medium leading-tight transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--p-brand)] focus-visible:ring-offset-2 ${selected ? "border-[var(--p-brand)] bg-[var(--p-brand)] text-white shadow-sm" : "border-[var(--p-line)] bg-[var(--p-surface)] text-[var(--p-muted)] hover:border-[var(--p-brand)] hover:text-[var(--p-brand)]"}`}
               >
-                {k.label}
+                <span>{k.label}<span className="mt-1 block text-xs font-normal opacity-80">{k.key === "ORDER_PERCENT" ? "Porcentaje sobre el pedido" : k.key === "ORDER_FIXED" ? "Importe fijo sobre el pedido" : k.key === "FREE_DELIVERY" ? "Sin coste de envío" : "Descuento por cada pareja de productos"}</span></span>
               </button>
             );
           })}
@@ -236,15 +238,16 @@ function PromotionFields({ form, products, categories, onChange }: { form: Form;
           <input value={form.value} onChange={(e) => onChange({ ...form, value: e.target.value })} inputMode="decimal" className={input} />
         </div>
       )}
+      </section>
       {form.kind === "SECOND_UNIT_PERCENT" && (
-        <div className="sm:col-span-2 rounded-xl border border-[var(--p-line)] p-3">
-          <label className={label}>Productos incluidos</label>
+        <section className="rounded-2xl border border-[var(--p-line)] p-4 sm:p-5">
+          <h4 className="font-semibold">2. Productos incluidos</h4>
           <p className="mb-2 text-xs text-[var(--p-muted)]">Se descuenta el porcentaje indicado en la segunda unidad y en cada pareja adicional (4.ª, 6.ª…).</p>
           <div className="overflow-hidden rounded-xl border border-[var(--p-line)]">
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--p-line)] p-3 sm:p-4">
               <div>
-                <h4 className="text-sm font-semibold">¿Cómo querés seleccionar los productos?</h4>
-                <p className="mt-1 text-xs text-[var(--p-muted)]">Elegí una opción para desplegar sus productos. Podés cambiar cuando quieras.</p>
+                <h4 className="text-sm font-semibold">Selecciona los productos de la promoción</h4>
+                <p className="mt-1 text-xs text-[var(--p-muted)]">Puedes cambiar de vista sin perder tu selección.</p>
               </div>
               <span className="rounded-full bg-black/[0.04] px-2.5 py-1 text-xs font-medium text-[var(--p-muted)]">{form.productIds.length} seleccionados</span>
             </div>
@@ -315,14 +318,17 @@ function PromotionFields({ form, products, categories, onChange }: { form: Form;
               </div>
             ) : null}
           </div>
-        </div>
+        </section>
       )}
+      <section className="grid gap-4 rounded-2xl border border-[var(--p-line)] p-4 sm:grid-cols-2 sm:p-5">
+      <div className="sm:col-span-2"><h4 className="font-semibold">{form.kind === "SECOND_UNIT_PERCENT" ? "3" : "2"}. Condiciones y disponibilidad</h4><p className="text-sm text-[var(--p-muted)]">Define quién puede aprovechar la oferta y cuándo.</p></div>
       <div>
         <label className={label}>Pedido mínimo (€, opcional)</label>
         <input value={form.minOrder} onChange={(e) => onChange({ ...form, minOrder: e.target.value })} inputMode="decimal" placeholder="0" className={input} />
       </div>
       <div className="sm:col-span-2">
-        <label className={label}>Días (si no marcas ninguno, todos)</label>
+        <label className={label}>Días de la semana</label>
+        <p className="mb-2 text-xs text-[var(--p-muted)]">{form.weekdays.length === 0 ? "Disponible todos los días" : "Disponible los días seleccionados"}</p>
         <div className="flex flex-wrap gap-1.5">
           {WEEKDAY_SHORT.map((d, i) => (
             <button
@@ -350,25 +356,39 @@ function PromotionFields({ form, products, categories, onChange }: { form: Form;
         )}
       </div>
       <div>
-        <label className={label}>Para</label>
+        <label className={label}>Modalidad del pedido</label>
         <select value={form.channel} onChange={(e) => onChange({ ...form, channel: e.target.value as Form["channel"] })} className={input}>
           <option value="">Domicilio y recogida</option>
           <option value="DELIVERY">Solo a domicilio</option>
           <option value="TAKEAWAY">Solo para recoger</option>
         </select>
       </div>
-      <label className="flex items-center gap-2 self-end pb-2 text-sm">
+      <label className="flex items-center gap-2 self-end rounded-xl bg-black/[0.035] p-3 text-sm">
         <input type="checkbox" checked={form.firstOrderOnly} onChange={(e) => onChange({ ...form, firstOrderOnly: e.target.checked })} className="h-4 w-4 accent-[var(--p-brand)]" />
         Solo en el primer pedido del cliente
       </label>
       <div>
-        <label className={label}>Desde (opcional)</label>
+        <label className={label}>Fecha de inicio (opcional)</label>
         <input type="date" value={form.startsAt} onChange={(e) => onChange({ ...form, startsAt: e.target.value })} className={input} />
       </div>
       <div>
-        <label className={label}>Hasta (opcional)</label>
+        <label className={label}>Fecha de finalización (opcional)</label>
         <input type="date" value={form.endsAt} onChange={(e) => onChange({ ...form, endsAt: e.target.value })} className={input} />
       </div>
+      </section>
+      <section className="rounded-2xl border border-[var(--p-line)] bg-black/[0.025] p-4 sm:p-5" aria-live="polite">
+        <h4 className="font-semibold">Resumen de la promoción</h4>
+        <p className="mt-2 text-lg font-semibold">{form.name || "Tu nueva promoción"}</p>
+        <p className="mt-1 text-sm">{form.kind === "FREE_DELIVERY" ? "Envío gratis" : form.kind === "SECOND_UNIT_PERCENT" ? form.value + " % de descuento en la segunda unidad de cada pareja de productos incluidos" : form.kind === "ORDER_FIXED" ? form.value + " € de descuento sobre el pedido" : form.value + " % de descuento sobre el pedido"}</p>
+        <div className="mt-3 space-y-1 text-sm text-[var(--p-muted)]">
+          {form.kind === "SECOND_UNIT_PERCENT" && <p>{form.productIds.length} productos seleccionados</p>}
+          <p>{form.firstOrderOnly ? "Solo para el primer pedido del cliente" : "Para todos los clientes"}</p>
+          <p>{form.channel === "DELIVERY" ? "Solo a domicilio" : form.channel === "TAKEAWAY" ? "Solo recogida" : "Domicilio y recogida"}</p>
+          <p>{Number(form.minOrder.replace(",", ".")) > 0 ? "Pedido mínimo: " + form.minOrder + " €" : "Sin pedido mínimo"}</p>
+          <p>{form.weekdays.length ? WEEKDAY_SHORT.filter((_, i) => form.weekdays.includes(i + 1)).join(", ") : "Todos los días"} · {form.allDay ? "Todo el día" : form.startTime + " – " + form.endTime}</p>
+          <p>{form.startsAt || "Sin fecha de inicio"} → {form.endsAt || "Sin fecha de finalización"}</p>
+        </div>
+      </section>
     </div>
   );
 }
