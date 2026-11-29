@@ -79,7 +79,9 @@ const euros = (cents: number) =>
 export default function MenuClient({ tenant, tenantName, categories: initialCategories, theme, settings, store, perks, online, deliveryPartners = [], business, hours, lang = "es", languages = ["es"], stores = [], storeId = null, reservations = false }: MenuClientProps) {
   const T = ui(lang);
   const router = useRouter();
-  const [categories, setCategories] = useState(initialCategories);
+  const [allCategories, setCategories] = useState(initialCategories);
+  // La carta pública solo muestra categorías con productos disponibles en el canal activo.
+  const categories = useMemo(() => allCategories.filter((category) => category.products.length > 0), [allCategories]);
   // router.refresh() actualiza las props del servidor, pero useState conserva
   // el catálogo anterior. Sincronizamos las categorías cuando cambia el idioma.
   // Si el cliente está en la carta de delivery, volvemos a pedir esa variante
@@ -118,6 +120,11 @@ export default function MenuClient({ tenant, tenantName, categories: initialCate
   }
   const { items, addItem, inc, dec, remove, reprice } = useCart();
   const [activeCategory, setActiveCategory] = useState(categories[0]?.slug ?? "");
+  useEffect(() => {
+    if (!categories.some((category) => category.slug === activeCategory)) {
+      setActiveCategory(categories[0]?.slug ?? "");
+    }
+  }, [categories, activeCategory]);
   // Producto cuyo selector de opciones (pan, guarnición, extras) está abierto.
   const [optionsFor, setOptionsFor] = useState<MenuProduct | null>(null);
   // Combo cuyo selector de pasos está abierto, y lo que se puede elegir dentro.
@@ -293,7 +300,8 @@ export default function MenuClient({ tenant, tenantName, categories: initialCate
       setDeliveryLoadError("");
       try { sessionStorage.setItem("pedir-channel", "DELIVERY"); sessionStorage.setItem("pedir-price-channel", "DELIVERY"); } catch {}
       setChooser(false);
-      if (menu.categories[0]?.slug) scrollToCategory(menu.categories[0].slug);
+      const firstAvailable = (menu.categories as MenuCategory[]).find((category) => category.products.length > 0);
+      if (firstAvailable) scrollToCategory(firstAvailable.slug);
     } catch (error) {
       console.error("[menu] no se pudo cargar la carta delivery", error);
       setDeliveryLoadError(error instanceof Error ? error.message : "No se pudo cargar la carta a domicilio. Inténtalo de nuevo.");
