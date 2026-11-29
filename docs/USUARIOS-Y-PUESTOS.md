@@ -40,3 +40,10 @@ Se configura en **Configuración → Usuarios**. El cambio vale al momento, porq
   - las APIs (`denyUnlessArea`, `lib/tableActions.ts`, `api/orders/status`);
   - el filtro de líneas de `GET /api/orders/[tenant]`.
 - Una petición sin permiso responde **403** con el texto «Tu puesto no tiene acceso a esto. Pídeselo al gerente.».
+## PIN en un terminal de Caja compartido
+
+1. En **Equipo**, abre el empleado y asígnale un **PIN de Caja** de seis cifras.
+2. En el dispositivo compartido, entra como gerente, abre **Caja → Terminal compartido** y habilítalo para su local. La sesión del gerente se cierra en ese dispositivo.
+3. Cada empleado elige su nombre e introduce su PIN. **Atendiendo** muestra quién opera. Para pasar el terminal a otra persona, pulsa **Cambiar empleado**.
+
+La caja vuelve a pedir el PIN tras cinco minutos sin pulsaciones ni uso del teclado. El terminal funciona con conexión y caduca a los 30 días. El gerente puede entrar con correo y contraseña y deshabilitarlo desde Caja. Los puestos, permisos y límites por local del empleado siguen aplicándose.

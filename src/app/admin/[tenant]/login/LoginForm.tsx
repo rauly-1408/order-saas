@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { playTicketSound, unlockAudio } from "@/app/lib/norappSound";
 import NorappSplash from "../NorappSplash";
+import { notifyTerminalIdentity } from "../CashTerminalClient";
 
 // La primera vez que se entra al panel en este dispositivo sale la pantalla de
 // NorApp con sonido (1,8 s). El audio se desbloquea dentro del clic en «Entrar»,
@@ -41,6 +42,7 @@ export default function LoginForm({ tenant, tenantName, norapp = true }: { tenan
         setLoading(false);
         return;
       }
+      if (new URLSearchParams(window.location.search).get("acceso") === "cuenta") notifyTerminalIdentity(tenant);
       // Respeta ?next= si vino del middleware; si no, al panel del tenant.
       const params = new URLSearchParams(window.location.search);
       const go = () => (window.location.href = params.get("next") ?? `/admin/${tenant}`);

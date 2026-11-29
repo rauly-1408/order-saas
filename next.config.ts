@@ -19,7 +19,14 @@ const SECURITY_HEADERS = [
 
 const nextConfig: NextConfig = {
   async headers() {
-    return [{ source: "/:path*", headers: SECURITY_HEADERS }];
+    return [
+      { source: "/:path*", headers: SECURITY_HEADERS },
+      {
+        source: "/admin/:path*",
+        has: [{ type: "cookie", key: "cash_terminal" }],
+        headers: [{ key: "X-NorApp-Terminal", value: "shared" }, { key: "Cache-Control", value: "private, no-store" }],
+      },
+    ];
   },
   // La letra del ticket (lib/receiptImage.tsx) se lee del disco al imprimir, y
   // el manual (docs/manual, lib/manual.ts) lo leen la página Ayuda y NORA.

@@ -20,6 +20,10 @@ export type SessionPayload = {
   cajaCloseDay?: boolean; // con la caja prestada, también el cierre del día
   stationCategoryIds?: string[]; // cocina y barra: sus secciones de la carta (se lee de la base de datos)
   issuedAt?: number; // segundos (iat): las sesiones anteriores a un cambio de contraseña no valen
+  terminalId?: string;
+  terminalNonce?: string;
+  terminalPinVersion?: string;
+  terminalIdleUntil?: string;
 };
 
 function getSecret(): Uint8Array {
@@ -37,6 +41,7 @@ export async function createSessionToken(payload: SessionPayload): Promise<strin
     email: payload.email,
     role: payload.role,
     tenantId: payload.tenantId,
+    ...(payload.terminalId && { terminalId: payload.terminalId, terminalNonce: payload.terminalNonce, terminalPinVersion: payload.terminalPinVersion }),
   })
     .setProtectedHeader({ alg: ALG })
     .setSubject(payload.userId)
@@ -55,6 +60,9 @@ export async function verifySessionToken(token: string): Promise<SessionPayload 
       role: typeof payload.role === "string" ? payload.role : "",
       tenantId: typeof payload.tenantId === "string" ? payload.tenantId : null,
       issuedAt: typeof payload.iat === "number" ? payload.iat : undefined,
+      terminalId: typeof payload.terminalId === "string" ? payload.terminalId : undefined,
+      terminalNonce: typeof payload.terminalNonce === "string" ? payload.terminalNonce : undefined,
+      terminalPinVersion: typeof payload.terminalPinVersion === "string" ? payload.terminalPinVersion : undefined,
     };
   } catch {
     return null;

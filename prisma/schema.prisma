@@ -164,6 +164,8 @@ model User {
   lastLoginAt        DateTime?
   // Al cambiar la contraseña se cierran las sesiones abiertas antes (lib/auth.ts → fresh)
   passwordChangedAt  DateTime?
+  cashPinHash        String?
+  cashPinChangedAt   DateTime?
   passwordResets     PasswordReset[]
 
   tenantId String?
@@ -171,6 +173,22 @@ model User {
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+}
+
+model CashTerminal {
+  id             String   @id @default(cuid())
+  tokenHash      String   @unique
+  tenantId       String
+  storeId        String
+  managerId      String
+  currentUserId  String?
+  sessionNonce   String?
+  idleUntil      DateTime?
+  expiresAt      DateTime
+  attempts       Int      @default(0)
+  attemptResetAt DateTime?
+
+  @@index([tenantId, expiresAt])
 }
 
 // ─────────────────────────────────────────────

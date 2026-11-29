@@ -30,7 +30,8 @@ async function panelPage(request) {
   try {
     const res = await Promise.race([fetch(request), new Promise((_, no) => setTimeout(() => no(new Error("timeout")), NETWORK_TIMEOUT_MS))]);
     // Solo se guardan las páginas de verdad (no la redirección al login).
-    if (res.ok && !res.redirected) cache.put(key.href, res.clone());
+    if (res.headers.get("X-NorApp-Terminal") === "shared") await cache.delete(key.href);
+    else if (res.ok && !res.redirected) cache.put(key.href, res.clone());
     return res;
   } catch {
     return (await cache.match(key.href)) ?? offlinePage(key.pathname.replace(/^(\/admin\/[^/]+).*/, "$1"));
@@ -81,7 +82,7 @@ async function warm(urls) {
   for (const u of urls) {
     try {
       const res = await fetch(u, { credentials: "same-origin" });
-      if (!res.ok || res.redirected) continue;
+      if (!res.ok || res.redirected || res.headers.get("X-NorApp-Terminal") === "shared") continue;
       const html = await res.clone().text();
       await pages.put(new URL(u, self.location.origin).href, res);
       const assets = [...new Set(html.match(/\/_next\/static\/[^"'\\\s)]+/g) ?? [])];

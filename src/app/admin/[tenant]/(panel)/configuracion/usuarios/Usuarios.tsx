@@ -18,6 +18,7 @@ type User = {
   storeId: string | null;
   seesTakings: boolean;
   lastLoginAt: string | null;
+  hasCashPin: boolean;
   me: boolean;
 };
 type Store = { id: string; name: string };
@@ -224,6 +225,27 @@ export default function Usuarios({ tenant, overview = false }: { tenant: string;
                           <p className="mb-2 text-xs text-[var(--p-muted)]">Secciones de la carta que {puesto === "COCINA" ? "cocina" : "barra"} ve en Pedidos:</p>
                           <Sections categories={categories} value={u.stationCategoryIds} disabled={!!busy} onChange={(ids) => call(`sec-${u.id}`, "PATCH", { id: u.id, stationCategoryIds: ids })} />
                         </div>
+                      )}
+                      {u.role === "STORE_MANAGER" && (
+                        <form className="mt-4 space-y-2" onSubmit={async (event) => {
+                          event.preventDefault();
+                          const form = event.currentTarget;
+                          const cashPin = new FormData(form).get("cashPin");
+                          if (await call(`pin-${u.id}`, "PATCH", { id: u.id, cashPin })) {
+                            form.reset();
+                            toast("PIN de Caja guardado", true);
+                          }
+                        }}>
+                          <label className="block text-sm font-semibold">PIN de Caja
+                            <input name="cashPin" type="password" inputMode="numeric" autoComplete="new-password" pattern="[0-9]{6}" maxLength={6} placeholder="Seis cifras" required className={`${input} mt-1 max-w-48`} />
+                          </label>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <button type="submit" disabled={!!busy} className={`${ghostBtn} !min-h-10 !px-4 !py-0 text-sm`}>{u.hasCashPin ? "Cambiar PIN" : "Asignar PIN"}</button>
+                            {u.hasCashPin && <button type="button" disabled={!!busy} onClick={async () => {
+                              if (await ask("¿Quitar el PIN de Caja de este empleado?")) await call(`pin-${u.id}`, "PATCH", { id: u.id, cashPin: null });
+                            }} className="min-h-10 px-3 text-sm text-red-700">Quitar PIN</button>}
+                          </div>
+                        </form>
                       )}
                       <div className="mt-4 flex flex-wrap gap-2 border-t border-[var(--p-line)] pt-3">
                         <button type="button" disabled={!!busy} onClick={async () => (await ask(`¿Crear una contraseña nueva para ${u.email}?`)) && call(`pw-${u.id}`, "PATCH", { id: u.id, resetPassword: true }, u.email)} className={`${ghostBtn} !min-h-10 !px-4 !py-0 text-sm`}>

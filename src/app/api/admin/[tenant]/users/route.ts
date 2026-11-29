@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/app/lib/prisma";
 import { denyUnlessTenantAdmin, getSessionFromRequest } from "@/app/lib/auth";
 import { hashPassword } from "@/app/lib/password";
+import { CASH_PIN, pinSecret } from "@/app/lib/cashTerminal";
 import { emailConfigured, sendEmail, tempPasswordEmail } from "@/app/lib/email";
 import { asPosition, defaultStationCategories, type Puesto } from "@/app/lib/roles";
 
@@ -64,9 +65,9 @@ async function list(tenantId: string, me: string) {
   const users = await prisma.user.findMany({
     where: { tenantId },
     orderBy: [{ role: "asc" }, { createdAt: "asc" }],
-    select: { id: true, email: true, name: true, role: true, position: true, canCharge: true, stationCategoryIds: true, active: true, storeId: true, seesTakings: true, lastLoginAt: true },
+    select: { id: true, email: true, name: true, role: true, position: true, canCharge: true, stationCategoryIds: true, active: true, storeId: true, seesTakings: true, lastLoginAt: true, cashPinHash: true },
   });
-  return users.map((u) => ({ ...u, me: u.id === me }));
+  return users.map(({ cashPinHash, ...u }) => ({ ...u, hasCashPin: Boolean(cashPinHash), me: u.id === me }));
 }
 
 export async function GET(req: NextRequest) {
@@ -118,6 +119,11 @@ export async function PATCH(req: NextRequest) {
   const chosen = changing ? readPuesto(b) : { role: user.role as (typeof ROLES)[number], position: user.position };
   if (!chosen) return NextResponse.json({ error: "Puesto no válido" }, { status: 400 });
   const { role, position } = chosen;
+  if (b.cashPin !== undefined && b.cashPin !== null && (role !== "STORE_MANAGER" || typeof b.cashPin !== "string" || !CASH_PIN.test(b.cashPin))) {
+    return NextResponse.json({ error: "El PIN del empleado debe tener seis cifras." }, { status: 400 });
+  }
+  const pinChanged = b.cashPin !== undefined || role !== "STORE_MANAGER" && Boolean(user.cashPinHash);
+  const cashPinHash = typeof b.cashPin === "string" ? await hashPassword(pinSecret(user.id, b.cashPin)) : null;
   const active = typeof b.active === "boolean" ? b.active : user.active;
   if (user.id === c.me && (!active || role !== user.role || position !== user.position)) return NextResponse.json({ error: "No puedes quitarte el acceso ni cambiar tu propio puesto" }, { status: 400 });
   // Siempre tiene que quedar un gerente activo.
@@ -139,6 +145,7 @@ export async function PATCH(req: NextRequest) {
       stationCategoryIds,
       active,
       storeId,
+      ...(pinChanged && { cashPinHash, cashPinChangedAt: cashPinHash ? new Date() : null }),
       ...(typeof b.canCharge === "boolean" && { canCharge: b.canCharge }),
       ...(typeof b.seesTakings === "boolean" && { seesTakings: b.seesTakings }),
       ...(typeof b.name === "string" && { name: b.name.trim().slice(0, 80) || null }),

@@ -3,6 +3,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { redirect } from "next/navigation";
 import { accessOf, canManageTenant, type Access } from "@/app/lib/roles";
 import { prisma } from "@/app/lib/prisma";
+import { CASH_TERMINAL_COOKIE, canUseCashPin, terminalEnabled, terminalTokenHash } from "@/app/lib/cashTerminal";
 import {
   SESSION_COOKIE,
   SESSION_MAX_AGE,
@@ -34,18 +35,31 @@ export async function clearSessionCookie(): Promise<void> {
 // La firma del token no basta: se comprueba en la base de datos que el usuario
 // sigue activo y se toman su rol y su local actuales. Así, desactivar a un
 // empleado o cambiarle el permiso (Configuración → Usuarios) vale al momento.
-async function fresh(payload: SessionPayload | null): Promise<SessionPayload | null> {
+async function fresh(payload: SessionPayload | null, terminalToken?: string): Promise<SessionPayload | null> {
   if (!payload) return null;
-  const user = await prisma.user.findUnique({ where: { id: payload.userId }, select: { active: true, role: true, tenantId: true, storeId: true, email: true, seesTakings: true, passwordChangedAt: true, position: true, canCharge: true, stationCategoryIds: true, cajaUntil: true, cajaCloseDay: true } });
+  const user = await prisma.user.findUnique({ where: { id: payload.userId }, select: { active: true, role: true, tenantId: true, storeId: true, email: true, seesTakings: true, passwordChangedAt: true, position: true, canCharge: true, stationCategoryIds: true, cajaUntil: true, cajaCloseDay: true, cashPinHash: true, cashPinChangedAt: true } });
   if (!user || !user.active) return null;
   // Tras cambiar la contraseña, las sesiones abiertas antes (otros móviles) se cierran.
   if (user.passwordChangedAt && (payload.issuedAt ?? 0) < Math.floor(user.passwordChangedAt.getTime() / 1000)) return null;
+  let storeId = user.storeId;
+  let terminalIdleUntil: string | undefined;
+  if (payload.terminalId) {
+    if (!terminalToken || !payload.terminalNonce || !user.cashPinChangedAt || user.cashPinChangedAt.toISOString() !== payload.terminalPinVersion) return null;
+    const now = new Date();
+    const terminal = await prisma.cashTerminal.findFirst({
+      where: { id: payload.terminalId, tokenHash: terminalTokenHash(terminalToken), tenantId: user.tenantId ?? "", currentUserId: payload.userId, sessionNonce: payload.terminalNonce, idleUntil: { gt: now }, expiresAt: { gt: now } },
+    });
+    if (!terminal || !canUseCashPin(user, terminal.storeId) || !(await terminalEnabled(terminal))) return null;
+    storeId = terminal.storeId;
+    terminalIdleUntil = terminal.idleUntil?.toISOString();
+  }
   return {
     ...payload,
     email: user.email,
     role: user.role,
     tenantId: user.tenantId,
-    storeId: user.storeId,
+    storeId,
+    terminalIdleUntil,
     seesTakings: user.role === "SUPERADMIN" || user.seesTakings,
     position: user.position,
     canCharge: user.canCharge,
@@ -60,7 +74,7 @@ export async function getSession(): Promise<SessionPayload | null> {
   const jar = await cookies();
   const token = jar.get(SESSION_COOKIE)?.value;
   if (!token) return null;
-  return fresh(await verifySessionToken(token));
+  return fresh(await verifySessionToken(token), jar.get(CASH_TERMINAL_COOKIE)?.value);
 }
 
 // Para Route Handlers (tienen acceso a req.cookies).
@@ -69,7 +83,7 @@ export async function getSessionFromRequest(
 ): Promise<SessionPayload | null> {
   const token = req.cookies.get(SESSION_COOKIE)?.value;
   if (!token) return null;
-  return fresh(await verifySessionToken(token));
+  return fresh(await verifySessionToken(token), req.cookies.get(CASH_TERMINAL_COOKIE)?.value);
 }
 
 export type { SessionPayload };

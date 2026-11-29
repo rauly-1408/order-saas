@@ -12,6 +12,7 @@ const KEY = "panel-outbox-v1";
 export const OUTBOX_SENT = "panel-outbox-sent"; // evento de window al vaciar parte de la cola
 const listeners = new Set<() => void>();
 let flushing: Promise<number> | null = null;
+const sharedTerminal = () => typeof document !== "undefined" && Boolean(document.querySelector("[data-shared-terminal]"));
 
 function read(): Pending[] {
   try {
@@ -69,6 +70,7 @@ export async function sendOrQueue<T>(url: string, body: Record<string, unknown>,
   const behind = read().some((p) => !p.error);
   const res = navigator.onLine === false || behind ? null : await attempt(url, withId);
   if (unreachable(res)) {
+    if (sharedTerminal()) throw new Error("El terminal compartido necesita conexión para registrar esta operación.");
     write([...read(), { id, url, body: withId, label, at: Date.now() }]);
     void flush();
     return { queued: true, id };
@@ -113,6 +115,7 @@ async function flushOnce(): Promise<number> {
 
 // Copia local de datos que hacen falta sin conexión (la carta, el plano).
 export function saveLocal(key: string, data: unknown) {
+  if (sharedTerminal()) return;
   try {
     localStorage.setItem(`panel-cache:${key}`, JSON.stringify(data));
   } catch {
@@ -120,6 +123,7 @@ export function saveLocal(key: string, data: unknown) {
   }
 }
 export function loadLocal<T>(key: string): T | undefined {
+  if (sharedTerminal()) return;
   try {
     const v = localStorage.getItem(`panel-cache:${key}`);
     return v ? (JSON.parse(v) as T) : undefined;

@@ -4,9 +4,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const store = new Map<string, string>();
 const net = { online: true };
+let terminalCompartido = false;
 vi.stubGlobal("localStorage", { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v), removeItem: (k: string) => void store.delete(k) });
 vi.stubGlobal("navigator", { get onLine() { return net.online; } });
 vi.stubGlobal("window", { addEventListener() {}, removeEventListener() {} });
+vi.stubGlobal("document", { querySelector: () => terminalCompartido ? {} : null });
 
 const { sendOrQueue, flush, pendingList } = await import("@/app/admin/[tenant]/(panel)/outbox");
 
@@ -25,6 +27,7 @@ beforeEach(() => {
   store.clear();
   calls = [];
   net.online = true;
+  terminalCompartido = false;
   reply = () => Response.json({ round: 1 });
 });
 
@@ -53,6 +56,14 @@ describe("cola sin conexión", () => {
     expect((await sendOrQueue("/a", {}, "Caja")).queued).toBe(true);
     expect(calls).toHaveLength(0);
     expect(await flush()).toBe(0);
+  });
+
+  it("en un terminal compartido no se guarda una operación que podría reenviar otro empleado", async () => {
+    terminalCompartido = true;
+    net.online = false;
+    await expect(sendOrQueue("/a", {}, "Caja")).rejects.toThrow("necesita conexión");
+    expect(pendingList()).toHaveLength(0);
+    expect(calls).toHaveLength(0);
   });
 
   it("con envíos en cola, el nuevo va detrás y salen en orden", async () => {
