@@ -190,7 +190,7 @@ export default function Promociones({ data, api, onSaved }: { data: Overview; ap
                     <button onClick={() => { openForm(toForm(p)); }} className="p-press min-h-10 rounded-lg border border-[var(--p-line)] bg-[var(--p-surface)] px-4 py-2 text-sm font-medium text-[var(--p-text)] transition-colors hover:border-[var(--p-brand)] hover:text-[var(--p-brand)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--p-brand)]">
                       Editar
                     </button>
-                    <button onClick={() => toggle(p)} className="p-press min-h-10 rounded-lg border border-[var(--p-brand)]/30 bg-[var(--p-brand)]/[0.06] px-4 py-2 text-sm font-semibold text-[var(--p-brand)] transition-colors hover:bg-[var(--p-brand)]/[0.12] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--p-brand)]">
+                    <button onClick={() => toggle(p)} className="p-press min-h-10 rounded-lg border border-[var(--p-line)] bg-[var(--p-brand-soft)] px-4 py-2 text-sm font-semibold text-[var(--p-brand)] transition-colors hover:border-[var(--p-brand)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--p-brand)]">
                       {p.active ? "Pausar" : "Activar"}
                     </button>
                   </div>
