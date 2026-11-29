@@ -323,9 +323,9 @@ export default function CartaClient({ tenant }: { tenant: string; embedded?: boo
       {addingCategory && (
         <div className="mt-3 flex flex-col gap-2 rounded-2xl border border-[var(--p-line)] bg-[var(--p-surface)] p-3 sm:flex-row sm:items-center">
           <input autoFocus value={newCategoryName} onChange={(e) => setNewCategoryName(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") createCategory(); if (e.key === "Escape") setAddingCategory(false); }} placeholder="Nombre de la nueva categoría" aria-label="Nombre de la nueva categoría" maxLength={60} className="min-w-0 flex-1 rounded-xl border border-[var(--p-line)] bg-transparent px-3 py-2.5 text-sm outline-none focus:border-[var(--p-brand)]" />
-          <div className="flex gap-2">
-            <button type="button" onClick={() => setAddingCategory(false)} disabled={creatingCategory} className="min-h-10 flex-1 rounded-full border border-[var(--p-line)] px-4 text-sm font-medium disabled:opacity-50">Cancelar</button>
-            <button type="button" onClick={createCategory} disabled={creatingCategory || !newCategoryName.trim()} className="p-press min-h-10 flex-1 rounded-full bg-[var(--p-brand)] px-4 text-sm font-semibold text-white disabled:opacity-50">{creatingCategory ? "Creando…" : "Crear categoría"}</button>
+          <div className="flex shrink-0 flex-wrap gap-2 sm:flex-nowrap">
+            <button type="button" onClick={() => setAddingCategory(false)} disabled={creatingCategory} className="min-h-10 flex-1 whitespace-nowrap rounded-full border border-[var(--p-line)] px-4 text-sm font-medium disabled:opacity-50">Cancelar</button>
+            <button type="button" onClick={createCategory} disabled={creatingCategory || !newCategoryName.trim()} className="p-press min-h-10 flex-1 whitespace-nowrap rounded-full bg-[var(--p-brand)] px-5 text-sm font-semibold text-white disabled:opacity-50">{creatingCategory ? "Creando…" : "Crear categoría"}</button>
           </div>
         </div>
       )}
