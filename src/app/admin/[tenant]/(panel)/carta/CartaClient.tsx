@@ -89,6 +89,9 @@ export default function CartaClient({ tenant }: { tenant: string; embedded?: boo
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState("");
   const [renaming, setRenaming] = useState<{ id: string; name: string } | null>(null);
+  const [addingCategory, setAddingCategory] = useState(false);
+  const [newCategoryName, setNewCategoryName] = useState("");
+  const [creatingCategory, setCreatingCategory] = useState(false);
   const [busy, setBusy] = useState<string | null>(null); // producto con un cambio rápido en curso
   const [portal, setPortal] = useState<HTMLElement | null>(null);
   useEffect(() => {
@@ -241,6 +244,28 @@ export default function CartaClient({ tenant }: { tenant: string; embedded?: boo
     fetchData();
   }
 
+  async function createCategory() {
+    const name = newCategoryName.trim();
+    if (!name) return flash(false, "Escribe el nombre de la categoría.");
+    setCreatingCategory(true);
+    try {
+      const res = await fetch(`/api/admin/${tenant}/categories`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name, sortOrder: categories.length }),
+      });
+      const data = (await res.json().catch(() => ({}))) as { error?: string };
+      if (!res.ok) throw new Error(data.error ?? "No se pudo crear la categoría");
+      setNewCategoryName("");
+      setAddingCategory(false);
+      flash(true, `Categoría «${name}» creada`);
+      await fetchData();
+    } catch (e) {
+      flash(false, e instanceof Error ? e.message : "No se pudo crear la categoría");
+    } finally {
+      setCreatingCategory(false);
+    }
+  }
   const q = search.trim().toLowerCase();
   const groups = q
     ? [{ id: "search", name: `Resultados para «${search.trim()}»`, products: categories.flatMap((c) => c.products.filter((p) => p.name.toLowerCase().includes(q)).map((p) => ({ ...p, _cat: c }))) }]
@@ -258,10 +283,24 @@ export default function CartaClient({ tenant }: { tenant: string; embedded?: boo
       {/* Barra: buscar y añadir, siempre arriba */}
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
         <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Buscar producto…" aria-label="Buscar producto" className="min-w-0 flex-1 rounded-full border border-[var(--p-line)] bg-[var(--p-surface)] px-4 py-2.5 text-sm outline-none focus:border-[var(--p-brand)]" />
-        <button type="button" onClick={() => categories[0] && openNew(categories[0].id)} disabled={!categories.length} className="p-press shrink-0 rounded-full bg-[var(--p-brand)] px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-50">
-          + Añadir producto
-        </button>
+        <div className="flex shrink-0 flex-col gap-2 sm:flex-row">
+          <button type="button" onClick={() => categories[0] && openNew(categories[0].id)} disabled={!categories.length} className="p-press min-h-11 rounded-full bg-[var(--p-brand)] px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-50">
+            + Añadir producto
+          </button>
+          <button type="button" onClick={() => { setAddingCategory((v) => !v); setNewCategoryName(""); }} className="p-press min-h-11 rounded-full border border-[var(--p-line)] bg-[var(--p-surface)] px-5 py-2.5 text-sm font-semibold text-[var(--p-brand)] hover:bg-[var(--p-brand-soft)]">
+            + Añadir categoría
+          </button>
+        </div>
       </div>
+      {addingCategory && (
+        <div className="mt-3 flex flex-col gap-2 rounded-2xl border border-[var(--p-line)] bg-[var(--p-surface)] p-3 sm:flex-row sm:items-center">
+          <input autoFocus value={newCategoryName} onChange={(e) => setNewCategoryName(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") createCategory(); if (e.key === "Escape") setAddingCategory(false); }} placeholder="Nombre de la nueva categoría" aria-label="Nombre de la nueva categoría" maxLength={60} className="min-w-0 flex-1 rounded-xl border border-[var(--p-line)] bg-transparent px-3 py-2.5 text-sm outline-none focus:border-[var(--p-brand)]" />
+          <div className="flex gap-2">
+            <button type="button" onClick={() => setAddingCategory(false)} disabled={creatingCategory} className="min-h-10 flex-1 rounded-full border border-[var(--p-line)] px-4 text-sm font-medium disabled:opacity-50">Cancelar</button>
+            <button type="button" onClick={createCategory} disabled={creatingCategory || !newCategoryName.trim()} className="p-press min-h-10 flex-1 rounded-full bg-[var(--p-brand)] px-4 text-sm font-semibold text-white disabled:opacity-50">{creatingCategory ? "Creando…" : "Crear categoría"}</button>
+          </div>
+        </div>
+      )}
       <p className="mt-2 flex flex-wrap items-center gap-x-3 text-xs text-[var(--p-muted)]">
         <span>
           {total} productos{soldOut > 0 && ` · ${soldOut} ${soldOut === 1 ? "agotado" : "agotados"}`} · toca un producto para editarlo
