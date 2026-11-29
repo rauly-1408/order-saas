@@ -67,13 +67,15 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ ...base, order });
     }
 
+    const page = Math.max(1, Math.min(100000, Math.floor(Number(url.searchParams.get("page")) || 1)));
     const recent = await prisma.invoice.findMany({
       where: { tenantId: c.tenant.id, ...store },
       orderBy: { chainIndex: "desc" },
-      take: 100,
+      skip: (page - 1) * 100,
+      take: 101,
       select: { id: true, invoiceType: true, aeatStatus: true, numSerie: true, issueDate: true, totalCents: true, recipientName: true, recipientNif: true, order: { select: { orderNumber: true } } },
     });
-    return NextResponse.json({ ...base, recent });
+    return NextResponse.json({ ...base, recent: recent.slice(0, 100), hasMore: recent.length > 100 });
   } catch (err) {
     console.error("[GET /api/admin/facturas]", err);
     return NextResponse.json({ error: "Error interno" }, { status: 500 });
