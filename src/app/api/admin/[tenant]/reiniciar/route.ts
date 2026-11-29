@@ -20,11 +20,14 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ ten
   }
 
   const scope = { tenantId: tenant.id };
+  const testInvoice = { environment: "PRUEBAS", aeatStatus: "PENDIENTE_ENVIO", aeatResponse: { equals: Prisma.DbNull } };
   try {
     const reset = await prisma.$transaction(async (tx) => {
-      // Las facturas son inalterables y necesitan conservar su pedido.
-      if (await tx.invoice.findFirst({ where: scope, select: { id: true } })) return false;
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${"verifactu:" + tenant.id}))`;
+      if (await tx.invoice.findFirst({ where: { ...scope, NOT: testInvoice }, select: { id: true } })) return false;
 
+      await tx.$executeRaw`SELECT set_config('norapp.reset_test_tenant', ${tenant.id}, true)`;
+      await tx.invoice.deleteMany({ where: { ...scope, ...testInvoice } });
       await tx.printJob.deleteMany({
         where: { ...scope, OR: [{ orderId: { not: null } }, { kind: "CLOSING" }] },
       });
@@ -40,7 +43,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ ten
     }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable, timeout: 45_000 });
 
     if (!reset) {
-      return NextResponse.json({ error: "El restaurante tiene facturas vinculadas a los pedidos. Se ha conservado todo el historial." }, { status: 409 });
+      return NextResponse.json({ error: "Hay facturas de producción o con trámite de Hacienda registrado. Se ha conservado todo el historial." }, { status: 409 });
     }
     return NextResponse.json({ ok: true });
   } catch (err) {

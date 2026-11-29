@@ -11,7 +11,7 @@ El gerente pregunta en lenguaje normal, escribiendo o con el micro, y la IA resp
 - **Qué puede cambiar:** nada por su cuenta. Para agotar o volver a poner a la venta un producto lo **propone** y el panel enseña un botón; el cambio se guarda solo al tocarlo (mismo endpoint que Carta).
 - **Permisos:** las ventas solo se enseñan si el usuario tiene «Ve lo recaudado».
 - **Voz:** reconocimiento de voz del navegador (es-ES). Si el navegador no lo tiene, el micro no aparece.
-- **Empezar de cero:** abre «Reiniciar caja, pedidos y estadísticas» y confirma «Borrar y empezar de cero». Se eliminan los pedidos y el historial de caja del restaurante, y se ponen a cero sus estadísticas de ventas. Si existen facturas vinculadas, se conserva todo el historial.
+- **Empezar de cero:** abre «Reiniciar caja, pedidos y estadísticas» y confirma «Borrar y empezar de cero». Se eliminan los pedidos, las facturas del entorno de pruebas pendientes y sin respuesta registrada de Hacienda, y el historial de caja del restaurante. Las estadísticas de ventas vuelven a cero. Si hay facturas de producción o con trámite de Hacienda registrado, se conserva todo el historial.
 
 ## Técnica
 

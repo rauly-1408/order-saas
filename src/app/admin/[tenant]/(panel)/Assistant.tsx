@@ -136,7 +136,7 @@ export default function Assistant({ tenant }: { tenant: string }) {
   }
 
   async function resetBusiness() {
-    if (resetting || !window.confirm("¿Borrar definitivamente la caja y los pedidos de este restaurante? Las estadísticas de ventas volverán a cero.")) return;
+    if (resetting || !window.confirm("¿Borrar definitivamente la caja, los pedidos y sus facturas de prueba pendientes de este restaurante? Las estadísticas de ventas volverán a cero.")) return;
     setResetting(true);
     setResetError("");
     try {
@@ -242,7 +242,7 @@ export default function Assistant({ tenant }: { tenant: string }) {
         <details className="shrink-0 border-t border-[var(--p-line)] px-5 text-sm">
           <summary className="cursor-pointer py-2.5 font-medium text-[var(--p-muted)]">Reiniciar caja, pedidos y estadísticas</summary>
           <div className="pb-3">
-            <p className="mb-2 text-xs text-[var(--p-muted)]">Se borrarán los pedidos y el historial de caja de todos los locales de este restaurante.</p>
+            <p className="mb-2 text-xs text-[var(--p-muted)]">Se borrarán los pedidos, sus facturas de prueba pendientes y el historial de caja de todos los locales de este restaurante.</p>
             <button type="button" onClick={() => void resetBusiness()} disabled={resetting} className="min-h-11 rounded-xl bg-red-700 px-3 py-2 text-sm font-semibold text-white disabled:opacity-60">
               {resetting ? "Reiniciando…" : "Borrar y empezar de cero"}
             </button>
