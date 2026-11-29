@@ -147,6 +147,7 @@ export default function SalaView({
   onAction: (t: Table, a: QuickAction) => void;
 }) {
   const [filter, setFilter] = useState<Filter>("all");
+  const [layout, setLayout] = useState<"auto" | "plan" | "list">("auto");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [sheetFor, setSheetFor] = useState<string | null>(null); // ficha en el móvil
 
@@ -189,27 +190,49 @@ export default function SalaView({
   return (
     <div className="mt-4">
       {/* Resumen de la sala */}
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
+      <div className="flex flex-wrap gap-x-4 gap-y-3 rounded-2xl bg-[var(--p-surface)] p-3 sm:p-4">
         {kpis.map((k) => (
-          <div key={k.label} className="min-w-0 rounded-2xl bg-[var(--p-surface)] px-4 py-2.5 shadow-[0_1px_2px_rgba(0,0,0,0.04)] sm:min-w-0">
-            <p className="text-[11px] font-medium uppercase tracking-wide text-[var(--p-muted)]">{k.label}</p>
+          <div key={k.label} className="min-w-[27%] flex-1 sm:min-w-0">
+            <p className="text-xs font-medium text-[var(--p-muted)]">{k.label}</p>
             <p className={`mt-0.5 truncate text-lg font-semibold tabular-nums ${k.tone ?? ""}`}>{k.value}</p>
           </div>
         ))}
       </div>
 
       {/* Filtros */}
-      <div className="mt-3 flex flex-wrap gap-1.5" role="radiogroup" aria-label="Mostrar">
+      <div className="mt-4 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap" role="radiogroup" aria-label="Mostrar">
         {FILTERS.map(([k, label, n]) => (
-          <button key={k} type="button" role="radio" aria-checked={filter === k} onClick={() => setFilter(k)} className={`p-press shrink-0 rounded-full px-3.5 py-1.5 text-sm font-medium ${filter === k ? "bg-[var(--p-ink)] text-white" : "bg-[var(--p-surface)] text-[var(--p-muted)] shadow-[0_1px_2px_rgba(0,0,0,0.05)]"}`}>
+          <button key={k} type="button" role="radio" aria-checked={filter === k} onClick={() => setFilter(k)} className={`p-press min-h-11 rounded-full px-3 text-sm font-semibold ${filter === k ? "bg-[var(--p-brand)] text-white" : "bg-black/[0.05] text-[var(--p-ink)]"}`}>
             {label} <span className="tabular-nums opacity-70">{n}</span>
           </button>
         ))}
       </div>
 
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
+        <h2 className="font-semibold">Mesas de la zona</h2>
+        <div className="flex gap-2" aria-label="Vista de mesas">
+          <button type="button" onClick={() => setLayout("plan")} aria-pressed={layout === "plan"} className={`min-h-11 rounded-full px-4 text-sm font-semibold ${layout === "plan" ? "bg-[var(--p-brand)] text-white" : "bg-[var(--p-surface)]"}`}>Plano</button>
+          <button type="button" onClick={() => setLayout("list")} aria-pressed={layout === "list"} className={`min-h-11 rounded-full px-4 text-sm font-semibold ${layout === "list" ? "bg-[var(--p-brand)] text-white" : "bg-[var(--p-surface)]"}`}>Listado</button>
+        </div>
+      </div>
       <div className="mt-3 flex flex-col gap-4 xl:flex-row xl:items-start">
         {/* Plano */}
         <div className="min-w-0 flex-1">
+          <div className={layout === "plan" ? "hidden" : layout === "auto" ? "sm:hidden" : ""}>
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+              {tables.filter(matches).map(t => (
+                <button key={t.id} type="button" onClick={() => tap(t)} className={`min-h-24 rounded-2xl p-3 text-left ${t.open?.billRequested ? "bg-amber-100 text-amber-950" : t.open ? "bg-[var(--p-brand)] text-white" : "bg-[var(--p-surface)]"}`}>
+                  <span className="block text-lg font-bold">Mesa {t.name}</span>
+                  <span className="block text-sm">{t.open?.billRequested ? "Pide la cuenta" : t.open ? "Ocupada" : "Libre"}</span>
+                  <span className="block text-xs opacity-80">{t.open ? `${t.open.guests ?? "?"} pax · ${minutesSince(t.open.openedAt, now)}` : `${t.seats} plazas`}</span>
+                  {!t.open && t.reservation && <span className="block text-xs">Reserva · {hhmm(t.reservation.at)}</span>}
+                </button>
+              ))}
+            </div>
+            {!tables.some(matches) && <p className="rounded-2xl bg-[var(--p-surface)] p-5 text-center text-sm text-[var(--p-muted)]">No hay mesas con este estado.</p>}
+          </div>
+          <div className={layout === "list" ? "hidden" : layout === "auto" ? "hidden sm:block" : ""}>
+          <p className="mb-2 text-xs text-[var(--p-muted)] sm:hidden">Desliza horizontalmente para recorrer el plano completo.</p>
           {placed.length > 0 || fixtures.length > 0 ? (
             <div className="-mx-4 overflow-x-auto px-4 pb-2 sm:mx-0 sm:px-0">
               <div className="relative mx-auto aspect-[4/3] w-full min-w-[600px] overflow-hidden rounded-3xl bg-[linear-gradient(180deg,#fbfaf7,#f1eee6)] shadow-[0_1px_2px_rgba(0,0,0,0.04),inset_0_0_0_1px_rgba(0,0,0,0.05)] [background-size:100%_100%] lg:max-w-[calc((100vh-19rem)*4/3)]">
@@ -238,6 +261,7 @@ export default function SalaView({
             <span className="flex items-center gap-1.5"><span className="h-3 w-3 rounded bg-amber-300 ring-1 ring-amber-500" /> Pide la cuenta</span>
             <span className="flex items-center gap-1.5"><span className="h-3 w-5 rounded-full bg-emerald-500" /><span className="h-3 w-5 rounded-full bg-amber-400" /><span className="h-3 w-5 rounded-full bg-red-500" /> Tiempo: menos de 45 min, hasta 90, más</span>
           </p>
+          </div>
         </div>
 
         {/* Panel de sala: mesas abiertas y ficha de la elegida */}
