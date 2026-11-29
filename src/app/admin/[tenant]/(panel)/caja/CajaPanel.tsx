@@ -166,9 +166,9 @@ export default function CajaPanel({ tenant, canSeeTakings, newOrder }: { tenant:
         </button>
       </header>
 
-      <div className="grid gap-4 lg:grid-cols-5">
+      <div className="grid gap-4 lg:grid-cols-2">
         {/* 1. Tu caja */}
-        <section aria-label="Estado de la caja" className={`${CARD} lg:col-span-2 bg-[var(--p-surface)] ring-[var(--p-line)]`}>
+        <section aria-label="Estado de la caja" className={`${CARD} min-w-0 bg-[var(--p-surface)] ring-[var(--p-line)]`}>
           {!cash ? (
             <p className="py-8 text-center text-sm text-[var(--p-muted)]">{cashError ? "No se ha podido cargar la caja. Revisa la conexión." : "Cargando…"}</p>
           ) : !open ? (
@@ -279,7 +279,7 @@ export default function CajaPanel({ tenant, canSeeTakings, newOrder }: { tenant:
         </section>
 
         {/* 2. Lo vendido */}
-        <section aria-label="Lo vendido" className={`${CARD} bg-[var(--p-surface)] ring-[var(--p-line)] lg:col-span-3`}>
+        <section aria-label="Lo vendido" className={`${CARD} bg-[var(--p-surface)] ring-[var(--p-line)] min-w-0`}>
           {!canSeeTakings ? (
             <p className="text-sm text-[var(--p-muted)]">Lo vendido solo lo ve quien tiene el permiso «Ve lo recaudado».</p>
           ) : !day ? (
