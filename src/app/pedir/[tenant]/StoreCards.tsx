@@ -178,7 +178,7 @@ export function ProductCard({
           {/* Cuadrada: las fotos de producto suelen serlo y así se ven enteras, sin recortar el bocadillo. */}
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={imageUrl} alt={name} loading="lazy" className="aspect-square w-full object-cover transition-transform duration-700 group-hover:scale-105" />
-          {/* Sellos de dieta sobre la foto: arriba a la izquierda en el móvil (lejos del «+»);
+          {/* Sellos de dieta sobre la foto: arriba a la izquierda en el móvil;
               desde tableta, abajo, porque arriba va «Recomendado» */}
           <DietBadges tags={dietTags} lang={lang} size={24} className="absolute top-1.5 left-1.5 sm:top-auto sm:bottom-2 sm:left-2" />
         </div>
@@ -215,14 +215,10 @@ export function ProductCard({
         ) : (
           allergens && allergens.length > 0 && <p className="mt-1 line-clamp-1 text-[11px] text-[var(--text-secondary)]">{T.allergens}: {allergens.join(", ")}</p>
         )}
-        {/* Móvil: el precio va bajo los ingredientes; el «+» flota sobre la esquina de la foto */}
-        <span className="mt-2 pb-3 text-[16px] font-bold tabular-nums text-[var(--brand-secondary)] sm:hidden">{euros(priceCents)}</span>
       </div>
       </button>
-      <div
-        className={`absolute right-3 flex items-center justify-end gap-2 sm:static sm:justify-between sm:px-4 sm:pt-2.5 sm:pb-4 ${imageUrl ? "top-[100px]" : "bottom-3"} ${stepper ? "sm:flex-wrap" : ""}`}
-      >
-        <span className="hidden text-[17px] font-bold tabular-nums text-[var(--brand-secondary)] sm:inline">{euros(priceCents)}</span>
+      <div className={`flex items-center justify-between gap-2 px-3 pt-2 pb-3 sm:px-4 sm:pt-2.5 sm:pb-4 ${stepper ? "sm:flex-wrap" : ""}`}>
+        <span className="text-[16px] font-bold tabular-nums text-[var(--brand-secondary)] sm:text-[17px]">{euros(priceCents)}</span>
         {stepper ? (
           <div className="flex w-28 items-center shadow-[0_8px_18px_-10px_rgba(0,0,0,0.5)] sm:w-full sm:shadow-none justify-between rounded-full bg-[var(--brand-accent)] p-1 text-[var(--on-accent)]">
             <button onClick={onDec} aria-label={T.removeOne(name)} className="p-press flex h-9 w-9 items-center justify-center rounded-full text-xl font-bold hover:bg-white/15">
