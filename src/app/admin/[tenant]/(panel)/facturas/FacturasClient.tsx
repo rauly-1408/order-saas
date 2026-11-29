@@ -30,10 +30,33 @@ export default function FacturasClient({ tenant, initialOrder, initialTicket }: 
   const api = `/api/admin/${tenant}/facturas`;
   const router = useRouter();
   const [info, setInfo] = useState<Lookup | null>(null);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [historyType, setHistoryType] = useState("all");
   const [historyQuery, setHistoryQuery] = useState("");
   const [historyDate, setHistoryDate] = useState("");
   const history = (info?.recent ?? []).filter(r => (historyType === "all" || (historyType === "R" ? r.invoiceType?.startsWith("R") : historyType === "F1" ? ["F1", "F3"].includes(r.invoiceType) : r.invoiceType === historyType)) && (!historyDate || String(r.issueDate).slice(0, 10) === historyDate) && `${r.numSerie} ${r.recipientName ?? ""} ${r.recipientNif ?? ""} ${r.order.orderNumber ?? ""} ${euros(r.totalCents)}`.toLowerCase().includes(historyQuery.trim().toLowerCase()));
+  const selected = history.filter(r => selectedIds.includes(r.id));
+  function printSummary(rows: Recent[]) {
+    const win = window.open("", "_blank");
+    if (!win) { window.alert("Permite las ventanas emergentes para imprimir."); return; }
+    const doc = win.document;
+    doc.title = "Resumen interno de documentos";
+    const heading = doc.createElement("h1");
+    heading.textContent = "Resumen interno · No es una factura";
+    doc.body.append(heading);
+    const table = doc.createElement("table");
+    table.style.cssText = "width:100%;border-collapse:collapse;font:14px sans-serif";
+    for (const values of [["Documento", "Fecha", "Tipo", "Importe"], ...rows.map(r => [r.numSerie, String(r.issueDate).slice(0,10), r.invoiceType, euros(r.totalCents)])]) {
+      const tr = table.insertRow();
+      for (const value of values) { const td = tr.insertCell(); td.textContent = value; td.style.cssText = "padding:8px;border-bottom:1px solid #ccc"; }
+    }
+    doc.body.append(table);
+    const note = doc.createElement("p");
+    note.textContent = rows.length + " documentos. Los tickets sustituidos y las rectificativas pueden corresponder a una misma venta; este listado no representa la recaudación.";
+    doc.body.append(note);
+    win.focus();
+    win.print();
+  }
   const [query, setQuery] = useState(initialTicket ?? "");
   const [order, setOrder] = useState<OrderInfo | null>(null);
   const [searchError, setSearchError] = useState<string | null>(null);
@@ -200,6 +223,10 @@ export default function FacturasClient({ tenant, initialOrder, initialTicket }: 
           <select aria-label="Tipo de documento" value={historyType} onChange={e => setHistoryType(e.target.value)} className={FIELD}><option value="all">Todos los documentos</option><option value="F2">Tickets</option><option value="F1">Facturas</option><option value="R">Rectificativas</option></select>
           <input aria-label="Fecha de emisión" type="date" value={historyDate} onChange={e => setHistoryDate(e.target.value)} className={FIELD} />
         </div>
+        <div className="flex flex-wrap items-center gap-2 px-4 pb-3 sm:px-5">
+          <button type="button" className="min-h-11 rounded-full border px-4 text-sm" onClick={() => setSelectedIds(history.every(r => selectedIds.includes(r.id)) ? [] : history.map(r => r.id))}>{history.length > 0 && history.every(r => selectedIds.includes(r.id)) ? "Deseleccionar" : "Seleccionar visibles"}</button>
+          <button type="button" disabled={!selected.length} onClick={() => printSummary(selected)} className="min-h-11 rounded-full bg-[var(--p-brand)] px-4 text-sm text-white disabled:opacity-40">Imprimir resumen ({selected.length})</button>
+        </div>
         <p className="px-4 pb-2 text-xs text-[var(--p-muted)] sm:px-5">{history.length} documentos encontrados · Últimos 100 documentos emitidos</p>
         {!info ? (
           <p className="px-5 py-6 text-sm text-[var(--p-muted)]">Cargando…</p>
@@ -208,8 +235,9 @@ export default function FacturasClient({ tenant, initialOrder, initialTicket }: 
         ) : (
           <ul className="mt-2 divide-y divide-[var(--p-line)] border-t border-[var(--p-line)]">
             {history.map((r) => (
-              <li key={r.id}>
-                <Link href={`/admin/${tenant}/factura/${r.id}`} className="flex min-h-14 items-center gap-3 px-4 py-2.5 hover:bg-black/[0.02] sm:px-5">
+              <li key={r.id} className="flex items-center pl-4">
+                <input type="checkbox" className="h-5 w-5 shrink-0" aria-label={`Seleccionar ${r.numSerie}`} checked={selectedIds.includes(r.id)} onChange={e => setSelectedIds(old => e.target.checked ? [...old, r.id] : old.filter(id => id !== r.id))} />
+                <Link href={`/admin/${tenant}/factura/${r.id}`} className="flex min-w-0 flex-1 min-h-14 items-center gap-3 px-4 py-2.5 hover:bg-black/[0.02] sm:px-5">
                   <span className="min-w-0 flex-1">
                     <span className="block truncate font-semibold">{r.recipientName || (r.invoiceType === "F2" ? "Ticket" : "Documento fiscal")}</span>
                     <span className="block truncate text-xs text-[var(--p-muted)]">
