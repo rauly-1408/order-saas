@@ -220,6 +220,7 @@ function buildNav(tenant: string): NavItem[] {
     { label: "Colaboradores", href: `${base}/colaboradores`, icon: "partners", managerOnly: true, group: "Marketing" },
     { label: "NoraLinks", href: `${base}/noralinks`, icon: "links", managerOnly: true, group: "Marketing" },
     { label: "Tarjetas regalo", href: `${base}/tarjetas-regalo`, icon: "gift", managerOnly: true, group: "Marketing" },
+    { label: "Equipo", href: `${base}/equipo`, icon: "users", managerOnly: true, group: "Gestión" },
     // Los números del negocio
     { label: "Informes", href: `${base}/informes`, icon: "chart", managerOnly: true, takingsOnly: true, group: "Números" },
     { label: "Costes", href: `${base}/costes`, icon: "costs", managerOnly: true, group: "Números" },
