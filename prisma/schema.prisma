@@ -1121,6 +1121,7 @@ enum BrandAssetKind {
   LOGO_MONO // blanco y negro, para tickets impresos
   LOGO_SQUARE // cuadrado 1:1: icono de la app, perfiles
   HERO // imagen de cabecera de la carta
+  WELCOME_PROMO
 }
 
 model BrandAsset {

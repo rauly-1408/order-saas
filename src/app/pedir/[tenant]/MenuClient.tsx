@@ -26,6 +26,7 @@ import { rememberLang, storeMessage, ui, whenText, type Lang } from "@/app/lib/i
 import { rememberStore } from "@/app/lib/shopStore";
 import DeliveryPartners, { type PartnerLink } from "./DeliveryPartners";
 import DeliveryChooser from "./DeliveryChooser";
+import WelcomePromo from "./WelcomePromo";
 import type { ChoiceProduct, ComboSlotDef } from "@/app/lib/combos";
 
 type MenuProduct = {
@@ -348,6 +349,8 @@ export default function MenuClient({ tenant, tenantName, categories: initialCate
   }, [tenant, reprice]);
   // La primera visita empieza eligiendo cómo recibir el pedido. La elección se conserva en esta sesión.
   const [startChoice, setStartChoice] = useState(false);
+  const [promoContinue, setPromoContinue] = useState<(() => void) | null>(null);
+  const promoSeen = useRef(false);
   const hasDelivery = Boolean(settings?.deliveryEnabled || deliveryPartners.length);
   const hasPickup = settings?.takeawayEnabled !== false;
   const showPickup = hasPickup && (orderChannel === "TAKEAWAY" || !hasDelivery);
@@ -379,6 +382,15 @@ export default function MenuClient({ tenant, tenantName, categories: initialCate
     } else if (deliveryPartners.length > 0) {
       setChooser(true);
     }
+  }
+  function afterChoosing(continueOrder: () => void) {
+    if (!t.welcomePromoImageUrl || promoSeen.current) {
+      continueOrder();
+      return;
+    }
+    promoSeen.current = true;
+    setStartChoice(false);
+    setPromoContinue(() => continueOrder);
   }
   // «A domicilio» puede abrir el selector de plataformas o cargar la carta delivery propia.
   const [chooser, setChooser] = useState(false);
@@ -428,21 +440,25 @@ export default function MenuClient({ tenant, tenantName, categories: initialCate
             </div>
             <div className="flex flex-col gap-3 sm:flex-row">
               {hasPickup && (
-                <button type="button" onClick={selectPickup} className="p-5 text-left cursor-pointer transition-transform hover:-translate-y-0.5 sm:flex-1 rounded-2xl" style={{ backgroundColor: cssVars["--brand-accent"], color: "var(--on-accent)" }}>
+                <button type="button" onClick={() => afterChoosing(selectPickup)} className="p-5 text-left cursor-pointer transition-transform hover:-translate-y-0.5 sm:flex-1 rounded-2xl" style={{ backgroundColor: cssVars["--brand-accent"], color: "var(--on-accent)" }}>
                   <span className="mb-3 block text-2xl" aria-hidden>🛍️</span>
                   <span className="block text-lg font-extrabold">{T.pickupMode}</span>
                   <span className="mt-1 block text-sm opacity-85">Haz tu pedido y recógelo en el local.</span>
                 </button>
               )}
               {hasDelivery && (
-                <button type="button" onClick={selectDelivery} className="p-5 text-left cursor-pointer transition-transform hover:-translate-y-0.5 sm:flex-1 rounded-2xl" style={{ backgroundColor: cssVars["--brand-secondary"], color: "var(--on-secondary)" }}>
+                <button type="button" onClick={() => afterChoosing(selectDelivery)} className="p-5 text-left cursor-pointer transition-transform hover:-translate-y-0.5 sm:flex-1 rounded-2xl" style={{ backgroundColor: cssVars["--brand-secondary"], color: "var(--on-secondary)" }}>
                   <span className="mb-3 block text-2xl" aria-hidden>🛵</span>
                   <span className="block text-lg font-extrabold">{T.delivery}</span>
                   <span className="mt-1 block text-sm opacity-85">Te lo llevamos a casa.</span>
                 </button>
               )}
               {reservations && (
-                <a href={`/pedir/${tenant}/reservar`} className="p-5 text-left cursor-pointer no-underline transition-transform hover:-translate-y-0.5 sm:flex-1 rounded-2xl" style={{ border: `1px solid ${cssVars["--border"]}`, color: cssVars["--text-primary"] }}>
+                <a href={`/pedir/${tenant}/reservar`} onClick={(event) => {
+                  if (!t.welcomePromoImageUrl || promoSeen.current || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+                  event.preventDefault();
+                  afterChoosing(() => router.push(`/pedir/${tenant}/reservar`));
+                }} className="p-5 text-left cursor-pointer no-underline transition-transform hover:-translate-y-0.5 sm:flex-1 rounded-2xl" style={{ border: `1px solid ${cssVars["--border"]}`, color: cssVars["--text-primary"] }}>
                   <span className="mb-3 block text-2xl" aria-hidden>📅</span>
                   <span className="block text-lg font-extrabold">Reservar mesa</span>
                   <span className="mt-1 block text-sm" style={{ color: cssVars["--text-secondary"] }}>Elige día y hora para venir.</span>
@@ -451,6 +467,12 @@ export default function MenuClient({ tenant, tenantName, categories: initialCate
             </div>
           </div>
         </div>
+      )}
+      {promoContinue && t.welcomePromoImageUrl && (
+        <WelcomePromo imageUrl={t.welcomePromoImageUrl} tenantName={tenantName} lang={lang} onContinue={() => {
+          setPromoContinue(null);
+          promoContinue();
+        }} />
       )}
       {chooser && (
         <DeliveryChooser

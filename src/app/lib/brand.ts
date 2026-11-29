@@ -3,7 +3,7 @@
 // Ver docs/PERSONALIZACION.md
 
 // ── Imágenes ────────────────────────────────────────────────────────────
-export type AssetKind = "FAVICON" | "LOGO" | "LOGO_MONO" | "LOGO_SQUARE" | "HERO";
+export type AssetKind = "FAVICON" | "LOGO" | "LOGO_MONO" | "LOGO_SQUARE" | "HERO" | "WELCOME_PROMO";
 
 export const ASSETS: Record<AssetKind, { slug: string; brandingKey: string; title: string; help: string; maxSide: number; keepAlpha: boolean }> = {
   FAVICON: { slug: "favicon", brandingKey: "faviconUrl", title: "Favicon", help: "El icono pequeño de la pestaña del navegador. Cuadrado.", maxSide: 128, keepAlpha: true },
@@ -11,6 +11,7 @@ export const ASSETS: Record<AssetKind, { slug: string; brandingKey: string; titl
   LOGO_MONO: { slug: "logo-mono", brandingKey: "logoMonoUrl", title: "Logotipo en blanco y negro", help: "Para imprimir tickets y recibos. PNG con fondo transparente.", maxSide: 1200, keepAlpha: true },
   LOGO_SQUARE: { slug: "logo-square", brandingKey: "logoSquareUrl", title: "Logotipo cuadrado", help: "Icono de la app del panel y perfiles (1:1). PNG o JPG con color de fondo.", maxSide: 512, keepAlpha: true },
   HERO: { slug: "hero", brandingKey: "heroImageUrl", title: "Imagen de cabecera", help: "Foto de portada de la carta. Horizontal; se recorta en móvil.", maxSide: 1800, keepAlpha: false },
+  WELCOME_PROMO: { slug: "welcome-promo", brandingKey: "welcomePromoImageUrl", title: "Cartel promocional", help: "Se muestra en un modal después de elegir cómo hacer el pedido. Quita la imagen para ocultarlo.", maxSide: 1800, keepAlpha: false },
 };
 
 export const ASSET_KINDS = Object.keys(ASSETS) as AssetKind[];

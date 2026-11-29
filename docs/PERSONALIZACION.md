@@ -12,6 +12,7 @@ Panel → **Configuración → Marca** (antes «Personalización»). Solo gerent
 | Logotipo cuadrado | Icono de la barra lateral del panel y de la app instalada (PWA) |
 | Logotipo en blanco y negro | Se guarda para imprimir tickets (cuando haya impresora) |
 | Imagen de cabecera | Foto de portada de la carta (con velo oscuro para leer el nombre) y la imagen al compartir el enlace |
+| Cartel promocional | Modal después de elegir recogida, domicilio o reserva, con «Lo quiero ya» debajo de la imagen |
 | Paleta | Acento (botones), Títulos, Barra superior, Fondo y «Más colores» (avisos, tarjetas, texto, texto secundario, bordes) |
 | Fuentes | 13 fuentes de Google para títulos y texto, títulos en mayúsculas opcional |
 | Redondeo | Esquinas de las tarjetas (0–28 px) |

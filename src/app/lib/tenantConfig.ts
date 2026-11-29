@@ -56,6 +56,7 @@ export type TenantTheme = {
   logoSquareUrl: string | null;
   faviconUrl: string | null;
   heroImageUrl: string | null;
+  welcomePromoImageUrl: string | null;
 };
 
 export type StoreSettings = {
@@ -111,6 +112,7 @@ export const SYSTEM_DEFAULT_THEME: TenantTheme = {
   logoSquareUrl: null,
   faviconUrl:   null,
   heroImageUrl: null,
+  welcomePromoImageUrl: null,
 };
 
 export const SYSTEM_DEFAULT_SETTINGS: StoreSettings = {

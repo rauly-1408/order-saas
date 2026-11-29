@@ -1,0 +1,1 @@
+ALTER TYPE "BrandAssetKind" ADD VALUE 'WELCOME_PROMO';
