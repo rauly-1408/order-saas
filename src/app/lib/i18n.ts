@@ -63,7 +63,7 @@ const es = {
   courierText: "Te llevamos a nuestra tienda en esa app, donde haces el pedido y el pago. Para recoger, pide aquí.",
   // promociones y sellos
   promotions: "Promociones",
-  favorites: "Nuestros favoritos",
+  favorites: "Los favoritos de la semana",
   badgeFeatured: "Recomendado",
   badgeBestSeller: "Lo más pedido",
   freeDelivery: "Envío gratis",
@@ -373,7 +373,7 @@ const en: UiText = {
   alsoInYourAppText: "If you prefer, order from us in your usual app.",
   courierText: "We'll take you to our store in that app, where you order and pay. For pickup, order here.",
   promotions: "Offers",
-  favorites: "Our favourites",
+  favorites: "This week’s favourites",
   badgeFeatured: "Recommended",
   badgeBestSeller: "Most ordered",
   freeDelivery: "Free delivery",
