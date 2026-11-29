@@ -73,6 +73,18 @@ export default function Promociones({ data, api, onSaved }: { data: Overview; ap
   const [form, setForm] = useState<Form | null>(null);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
+  const [step, setStep] = useState("benefit");
+  const [filter, setFilter] = useState("Todas");
+  const [search, setSearch] = useState("");
+  const steps = form?.kind === "SECOND_UNIT_PERCENT" ? ["benefit","products","conditions","review"] : ["benefit","conditions","review"];
+  const names: Record<string,string> = {benefit:"Beneficio",products:"Productos",conditions:"Condiciones",review:"Revisión"};
+  const index = steps.indexOf(step);
+  function openForm(next: Form) { setError(""); setStep("benefit"); setForm(next); window.scrollTo({top:0}); }
+  function closeForm() { if (saving) return; if (form && JSON.stringify(form) !== JSON.stringify(form.id ? (data.promotions.find(p=>p.id===form.id) ? toForm(data.promotions.find(p=>p.id===form.id)!) : EMPTY) : EMPTY) && !window.confirm("¿Salir sin guardar los cambios?")) return; setForm(null); setError(""); }
+  function advance() {
+    if (step === "benefit" && (!form?.name.trim() || (form.kind !== "FREE_DELIVERY" && (!(Number(form.value.replace(",", ".")) > 0) || (form.kind !== "ORDER_FIXED" && Number(form.value) > 100))))) { setError("Introduce un nombre y un descuento válido."); return; }
+    setError(""); setStep(steps[index+1]); window.scrollTo({top:0});
+  }
 
   async function save() {
     if (!form) return;
@@ -115,18 +127,18 @@ export default function Promociones({ data, api, onSaved }: { data: Overview; ap
 
   return (
     <div className="space-y-4">
-      <p className="text-sm text-[var(--p-muted)]">
+      {!form && <p className="text-sm text-[var(--p-muted)]">
         Se aplican solas al pedir, sin código, y se anuncian en tu carta. No se acumulan: si hay varias o el cliente mete un cupón, se aplica la que más ahorra.
-      </p>
+      </p>}
 
       {!form && (
         <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
-          <button onClick={() => { setError(""); setForm(EMPTY); }} className={`${primaryBtn} min-h-11 w-full justify-center sm:w-auto`}>
+          <button onClick={() => { openForm(EMPTY); }} className={`${primaryBtn} min-h-11 w-full justify-center sm:w-auto`}>
             + Nueva promoción
           </button>
           {data.promotions.length === 0 &&
             IDEAS.map((idea) => (
-              <button key={idea.title} onClick={() => { setError(""); setForm({ ...EMPTY, ...idea.form }); }} className="p-press rounded-full border border-[var(--p-line)] px-3 py-1.5 text-xs font-medium hover:bg-black/[0.04]">
+              <button key={idea.title} onClick={() => { openForm({ ...EMPTY, ...idea.form }); }} className="p-press rounded-full border border-[var(--p-line)] px-3 py-1.5 text-xs font-medium hover:bg-black/[0.04]">
                 {idea.title}
               </button>
             ))}
@@ -135,25 +147,27 @@ export default function Promociones({ data, api, onSaved }: { data: Overview; ap
 
       {form && (
         <div className={`${card} p-4 sm:p-6`}>
-          <h3 className="mb-4 text-[17px] font-semibold">{form.id ? "Editar promoción" : "Nueva promoción"}</h3>
-          <PromotionFields form={form} products={data.products} categories={data.categories} onChange={setForm} />
+          <button onClick={closeForm} disabled={saving} className="mb-4 text-sm font-semibold text-[var(--p-brand)]">← Volver a promociones</button>
+          <h3 className="mb-4 text-2xl font-semibold">{form.id ? "Editar promoción" : "Nueva promoción"}</h3>
+          <nav aria-label="Pasos de la promoción" className="mb-5 grid gap-2" style={{gridTemplateColumns:"repeat("+steps.length+", minmax(0,1fr))"}}>{steps.map((s,i)=><button key={s} disabled={saving || i>index} onClick={()=>{setStep(s);setError("");}} aria-current={s===step?"step":undefined} className={"border-t-4 pt-2 text-xs font-semibold sm:text-sm "+(i<=index?"border-[var(--p-brand)] text-[var(--p-brand)]":"border-[var(--p-line)] text-[var(--p-muted)]")}>{i+1}. {names[s]}</button>)}</nav>
+          <PromotionFields step={step} form={form} products={data.products} categories={data.categories} onChange={setForm} />
           {error && <p className="mt-3 text-sm text-[var(--p-accent)]">{error}</p>}
-          <div className="mt-5 grid gap-2 border-t border-[var(--p-line)] pt-4 sm:flex sm:justify-end">
-            <button onClick={save} disabled={saving} className={`${primaryBtn} min-h-12 justify-center`}>
-              {saving ? "Guardando…" : form.id ? "Guardar cambios" : "Crear promoción"}
+          <div className="sticky bottom-0 z-10 mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--p-line)] bg-[var(--p-surface)] py-4">
+            <button onClick={closeForm} disabled={saving} className={ghostBtn}>Cancelar</button>{index>0 && <button disabled={saving} onClick={()=>{setStep(steps[index-1]);setError("");}} className={ghostBtn}>Anterior</button>}
+            <button onClick={step==="review"?save:advance} disabled={saving} className={`${primaryBtn} min-h-12 justify-center`}>
+              {saving ? "Guardando…" : step!=="review" ? "Siguiente →" : form.id ? "Guardar cambios" : "Crear promoción"}
             </button>
-            <button onClick={() => setForm(null)} className={`${ghostBtn} min-h-12 justify-center`}>
-              Cancelar
-            </button>
+
           </div>
         </div>
       )}
 
-      {data.promotions.length === 0
+      {!form && data.promotions.length>0 && <><div className="grid grid-cols-2 gap-3 sm:grid-cols-4">{[{n:"Activas",v:data.promotions.filter(p=>status(p).text==="Activa").length},{n:"Terminadas",v:data.promotions.filter(p=>status(p).text==="Terminada").length},{n:"Usos totales",v:data.promotions.reduce((a,p)=>a+p.uses,0)},{n:"Descuentos aplicados",v:euros(data.promotions.reduce((a,p)=>a+p.discountCents,0))}].map(k=><div key={k.n} className={card+" p-4"}><p className="text-xs text-[var(--p-muted)]">{k.n}</p><p className="mt-1 text-xl font-semibold">{k.v}</p></div>)}</div><input aria-label="Buscar promoción" placeholder="Buscar promoción…" value={search} onChange={e=>setSearch(e.target.value)} className={input}/><div className="flex flex-wrap gap-2">{["Todas","Activa","Programada","Pausada","Terminada"].map(s=><button key={s} aria-pressed={filter===s} onClick={()=>setFilter(s)} className={"rounded-full px-4 py-2 text-sm "+(filter===s?"bg-[var(--p-brand)] text-white":"bg-black/[0.05]")}>{s}</button>)}</div></>}
+      {!form && (data.promotions.length === 0
         ? !form && <p className={`${card} p-10 text-center text-sm text-[var(--p-muted)]`}>Aún no tienes promociones. Empieza con una de las ideas de arriba.</p>
         : (
           <ul className={`${card} divide-y divide-[var(--p-line)] overflow-hidden`}>
-            {data.promotions.map((p) => {
+            {data.promotions.filter(p=>(filter==="Todas"||status(p).text===filter)&&p.name.toLowerCase().includes(search.toLowerCase())).map((p) => {
               const st = status(p);
               const cond = promotionConditions(p as PromotionRule);
               return (
@@ -173,7 +187,7 @@ export default function Promociones({ data, api, onSaved }: { data: Overview; ap
                     <span className={`rounded-full px-2.5 py-1 text-xs font-medium ${st.cls}`}>{st.text}</span>
                   </div>
                   <div className="grid w-full grid-cols-2 gap-2 sm:w-auto sm:flex sm:shrink-0 sm:items-center">
-                    <button onClick={() => { setError(""); setForm(toForm(p)); }} className="p-press min-h-10 rounded-lg border border-[var(--p-line)] bg-[var(--p-surface)] px-4 py-2 text-sm font-medium text-[var(--p-text)] transition-colors hover:border-[var(--p-brand)] hover:text-[var(--p-brand)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--p-brand)]">
+                    <button onClick={() => { openForm(toForm(p)); }} className="p-press min-h-10 rounded-lg border border-[var(--p-line)] bg-[var(--p-surface)] px-4 py-2 text-sm font-medium text-[var(--p-text)] transition-colors hover:border-[var(--p-brand)] hover:text-[var(--p-brand)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--p-brand)]">
                       Editar
                     </button>
                     <button onClick={() => toggle(p)} className="p-press min-h-10 rounded-lg border border-[var(--p-brand)]/30 bg-[var(--p-brand)]/[0.06] px-4 py-2 text-sm font-semibold text-[var(--p-brand)] transition-colors hover:bg-[var(--p-brand)]/[0.12] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--p-brand)]">
@@ -184,14 +198,14 @@ export default function Promociones({ data, api, onSaved }: { data: Overview; ap
               );
             })}
           </ul>
-        )}
+        ))}
     </div>
   );
 }
 
-function PromotionFields({ form, products, categories, onChange }: { form: Form; products: Overview["products"]; categories: Overview["categories"]; onChange: (f: Form) => void }) {
+function PromotionFields({ step, form, products, categories, onChange }: { step: string; form: Form; products: Overview["products"]; categories: Overview["categories"]; onChange: (f: Form) => void }) {
   const toggleDay = (d: number) => onChange({ ...form, weekdays: form.weekdays.includes(d) ? form.weekdays.filter((x) => x !== d) : [...form.weekdays, d] });
-  const [pickerView, setPickerView] = useState<"category" | "list" | null>("category");
+  const [pickerView, setPickerView] = useState<"category" | "list" | null>(null);
   const [activeCategoryId, setActiveCategoryId] = useState<string | null>(null);
   const availableCategories = categories.filter((category) => products.some((product) => product.categoryId === category.id && product.active));
   const selectedCategory = availableCategories.find((category) => category.id === activeCategoryId) ?? availableCategories[0] ?? null;
@@ -207,7 +221,7 @@ function PromotionFields({ form, products, categories, onChange }: { form: Form;
   };
   return (
     <div className="space-y-5">
-      <section className="grid gap-4 rounded-2xl border border-[var(--p-line)] p-4 sm:grid-cols-2 sm:p-5">
+      <section hidden={step!=="benefit"} className="gap-4 rounded-2xl border border-[var(--p-line)] p-4 sm:p-5" style={{display:step==="benefit"?"grid":"none"}}>
       <div className="sm:col-span-2"><h4 className="font-semibold">1. Define el beneficio</h4><p className="text-sm text-[var(--p-muted)]">Elige qué recibirá el cliente y cómo se anunciará.</p></div>
       <div>
         <label className={label}>Nombre (lo verán tus clientes)</label>
@@ -239,7 +253,7 @@ function PromotionFields({ form, products, categories, onChange }: { form: Form;
         </div>
       )}
       </section>
-      {form.kind === "SECOND_UNIT_PERCENT" && (
+      {step==="products" && form.kind === "SECOND_UNIT_PERCENT" && (
         <section className="rounded-2xl border border-[var(--p-line)] p-4 sm:p-5">
           <h4 className="font-semibold">2. Productos incluidos</h4>
           <p className="mb-2 text-xs text-[var(--p-muted)]">Se descuenta el porcentaje indicado en la segunda unidad y en cada pareja adicional (4.ª, 6.ª…).</p>
@@ -320,7 +334,7 @@ function PromotionFields({ form, products, categories, onChange }: { form: Form;
           </div>
         </section>
       )}
-      <section className="grid gap-4 rounded-2xl border border-[var(--p-line)] p-4 sm:grid-cols-2 sm:p-5">
+      <section className="gap-4 rounded-2xl border border-[var(--p-line)] p-4 sm:grid-cols-2 sm:p-5" style={{display:step==="conditions"?"grid":"none"}}>
       <div className="sm:col-span-2"><h4 className="font-semibold">{form.kind === "SECOND_UNIT_PERCENT" ? "3" : "2"}. Condiciones y disponibilidad</h4><p className="text-sm text-[var(--p-muted)]">Define quién puede aprovechar la oferta y cuándo.</p></div>
       <div>
         <label className={label}>Pedido mínimo (€, opcional)</label>
@@ -376,7 +390,7 @@ function PromotionFields({ form, products, categories, onChange }: { form: Form;
         <input type="date" value={form.endsAt} onChange={(e) => onChange({ ...form, endsAt: e.target.value })} className={input} />
       </div>
       </section>
-      <section className="rounded-2xl border border-[var(--p-line)] bg-black/[0.025] p-4 sm:p-5" aria-live="polite">
+      <section hidden={step!=="review"} className="rounded-2xl border border-[var(--p-line)] bg-black/[0.025] p-4 sm:p-5" aria-live="polite">
         <h4 className="font-semibold">Resumen de la promoción</h4>
         <p className="mt-2 text-lg font-semibold">{form.name || "Tu nueva promoción"}</p>
         <p className="mt-1 text-sm">{form.kind === "FREE_DELIVERY" ? "Envío gratis" : form.kind === "SECOND_UNIT_PERCENT" ? form.value + " % de descuento en la segunda unidad de cada pareja de productos incluidos" : form.kind === "ORDER_FIXED" ? form.value + " € de descuento sobre el pedido" : form.value + " % de descuento sobre el pedido"}</p>
