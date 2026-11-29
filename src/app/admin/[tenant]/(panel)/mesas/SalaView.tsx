@@ -219,7 +219,7 @@ export default function SalaView({
               <span>{mode === "plan" ? "Plano" : "Listado"}</span>
             </button>
           ))}
-        </div>>
+        </div>
       </div>
       <div className="mt-3 flex flex-col gap-4 xl:flex-row xl:items-start">
         {/* Plano */}
