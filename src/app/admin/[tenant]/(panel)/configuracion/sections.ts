@@ -16,7 +16,6 @@ export const CONFIG_SECTIONS: { slug: string; label: string; icon: IconName; des
   { slug: "sucursales", label: "Sucursales", icon: "pin", description: "Tus locales: cada uno con su horario y sus zonas de reparto." },
   { slug: "reservas", label: "Reservas", icon: "calendar", description: "Reservas de mesa desde tu tienda: horas, aforo, duración y avisos." },
   { slug: "horario", label: "Horario y zonas", icon: "clock", description: "Horario semanal, cierres puntuales y zonas de reparto de cada local." },
-  { slug: "tarjetas-regalo", label: "Tarjetas regalo", icon: "gift", description: "Crea tarjetas con saldo que tus clientes canjean al pedir." },
   { slug: "dominios", label: "Dominios", icon: "globe", description: "La dirección web de tu tienda y tu dominio propio." },
   { slug: "marca", label: "Marca", icon: "brush", description: "Logotipos, colores, fuentes y cómo apareces en Google y en redes." },
   { slug: "notificaciones", label: "Notificaciones", icon: "bell", description: "Cómo te avisamos de los pedidos y cómo avisamos a tus clientes." },
