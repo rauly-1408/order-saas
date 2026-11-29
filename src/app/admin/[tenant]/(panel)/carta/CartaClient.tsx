@@ -244,6 +244,31 @@ export default function CartaClient({ tenant }: { tenant: string; embedded?: boo
     fetchData();
   }
 
+  async function deleteCategory(category: Category) {
+    if (category.products.length > 0) {
+      return flash(false, "Esta categoría tiene productos. Mueve o elimina primero sus productos.");
+    }
+    if (!(await ask(`¿Eliminar la categoría «${category.name}»? Esta acción no se puede deshacer.`))) return;
+    setBusy(`category:${category.id}`);
+    try {
+      const res = await fetch(`/api/admin/${tenant}/categories/${category.id}`, { method: "DELETE" });
+      const data = (await res.json().catch(() => ({}))) as { error?: string };
+      if (!res.ok) throw new Error(data.error ?? "No se pudo eliminar la categoría");
+      setCollapsed((current) => {
+        if (!current) return current;
+        const next = new Set(current);
+        next.delete(category.id);
+        return next;
+      });
+      flash(true, `Categoría «${category.name}» eliminada`);
+      await fetchData();
+    } catch (e) {
+      flash(false, e instanceof Error ? e.message : "No se pudo eliminar la categoría");
+    } finally {
+      setBusy(null);
+    }
+  }
+
   async function createCategory() {
     const name = newCategoryName.trim();
     if (!name) return flash(false, "Escribe el nombre de la categoría.");
@@ -385,6 +410,9 @@ export default function CartaClient({ tenant }: { tenant: string; embedded?: boo
                   <>
                     <button type="button" onClick={() => setRenaming({ id: g.id, name: g.name })} className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sm text-[var(--p-muted)] transition-opacity hover:bg-black/[0.05] hover:text-[var(--p-ink)] focus:opacity-100 sm:opacity-0 sm:group-hover/cat:opacity-100" title="Cambiar el nombre de la categoría" aria-label={`Renombrar ${g.name}`}>
                       ✎
+                    </button>
+                    <button type="button" onClick={() => deleteCategory(categories.find((c) => c.id === g.id)!)} disabled={busy === `category:${g.id}`} className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sm text-[var(--p-accent)] transition-opacity hover:bg-[var(--p-accent-soft)] disabled:opacity-40 focus:opacity-100 sm:opacity-0 sm:group-hover/cat:opacity-100" title={g.products.length ? "Vacía la categoría para poder eliminarla" : "Eliminar categoría"} aria-label={`Eliminar categoría ${g.name}`}>
+                      ×
                     </button>
                     <button type="button" onClick={() => openNew(g.id)} className="shrink-0 whitespace-nowrap rounded-full border border-[var(--p-line)] px-3 py-1.5 text-xs font-semibold text-[var(--p-brand)] hover:border-transparent hover:bg-[var(--p-brand-soft)]" aria-label={`Añadir producto en ${g.name}`}>
                       + Añadir
