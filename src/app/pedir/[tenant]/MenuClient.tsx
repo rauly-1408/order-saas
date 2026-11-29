@@ -592,25 +592,25 @@ export default function MenuClient({ tenant, tenantName, categories: initialCate
         )}
         <div aria-hidden className="absolute inset-0" style={{ background: t.heroImageUrl ? "linear-gradient(90deg, rgba(0,0,0,0.72) 0%, rgba(0,0,0,0.35) 55%, rgba(0,0,0,0.1) 100%)" : "radial-gradient(circle at 85% 20%, rgba(255,255,255,0.18) 0, transparent 45%)" }} />
         <div className={`${wrap} relative flex min-h-[240px] flex-col justify-end py-7 sm:min-h-[440px] sm:py-16`}>
-          <p className="s-up text-[13px] font-semibold uppercase tracking-[0.14em] opacity-85" style={{ ["--i" as any]: 0 }}>{deliveryLabel}</p>
-          <h1 className="s-up mt-3 max-w-3xl text-[44px] [text-wrap:balance] sm:text-[88px]" style={{ ...heading, ["--i" as any]: 1, color: t.heroImageUrl ? "#ffffff" : cssVars["--bg-base"] }}>
-            {tenantName}
+          {tenant !== "estafeten" && <p className="s-up text-[13px] font-semibold uppercase tracking-[0.14em] opacity-85" style={{ ["--i" as any]: 0 }}>{deliveryLabel}</p>}
+          <h1 className={`s-up mt-3 max-w-3xl ${tenant === "estafeten" ? "text-[36px] sm:text-[64px]" : "text-[44px] sm:text-[88px]"} [text-wrap:balance]`} style={{ ...heading, ["--i" as any]: 1, color: t.heroImageUrl ? "#ffffff" : cssVars["--bg-base"] }}>
+            {tenant === "estafeten" ? (lang === "en" ? "What are you craving today?" : "¿Qué te apetece hoy?") : tenantName}
           </h1>
-          <p className="s-up mt-4 max-w-md text-[16px] opacity-90" style={{ ["--i" as any]: 2 }}>{T.tagline}</p>
-          <div className="s-up mt-7 flex flex-wrap gap-3" style={{ ["--i" as any]: 3 }}>
+          <p className="s-up mt-4 max-w-md text-[16px] opacity-90" style={{ ["--i" as any]: 2 }}>{tenant === "estafeten" ? (lang === "en" ? "Soft and fluffy molletes." : "Molletes tiernos y esponjosos.") : T.tagline}</p>
+          <div className={tenant === "estafeten" ? "s-up mt-5 grid w-full max-w-md grid-cols-2 gap-2" : "s-up mt-7 flex flex-wrap gap-3"} style={{ ["--i" as any]: 3 }}>
             {firstSlug && (
-              <button onClick={() => scrollToCategory(firstSlug)} className="p-press cursor-pointer rounded-full px-6 py-3.5 text-[15px] font-bold shadow-[0_12px_28px_-12px_rgba(0,0,0,0.6)]" style={{ backgroundColor: cssVars["--brand-secondary"], color: "var(--on-secondary)" }}>
+              <button onClick={() => scrollToCategory(firstSlug)} className={`p-press cursor-pointer rounded-full px-6 py-3.5 text-[15px] font-bold shadow-[0_12px_28px_-12px_rgba(0,0,0,0.6)] ${tenant === "estafeten" ? "col-span-2" : ""}`} style={{ backgroundColor: cssVars["--brand-secondary"], color: "var(--on-secondary)" }}>
                 {T.seeMenu}
               </button>
             )}
             {(settings?.deliveryEnabled || deliveryPartners.length > 0) && (
-              <button type="button" onClick={selectDelivery} className="p-press cursor-pointer rounded-full border-2 bg-transparent px-6 py-3 text-[15px] font-bold" style={{ borderColor: "currentColor", color: "inherit" }}>
-                🛵 {T.delivery}
+              <button type="button" onClick={selectDelivery} className={`p-press cursor-pointer rounded-full bg-transparent font-bold ${tenant === "estafeten" ? "flex min-h-11 items-center justify-center gap-2 border px-2 py-2 text-sm" : "border-2 px-6 py-3 text-[15px]"}`} style={{ borderColor: "currentColor", color: "inherit" }}>
+                {tenant === "estafeten" ? <svg aria-hidden width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><circle cx="5" cy="17" r="3"/><circle cx="19" cy="17" r="3"/><path d="m5 17 5-9 5 9H5m10 0 4-9h-3M8 8h4"/></svg> : "🛵"} {T.delivery}
               </button>
             )}
             {reservations && (
-              <a href={`/pedir/${tenant}/reservar`} className="p-press cursor-pointer rounded-full border-2 px-6 py-3 text-[15px] font-bold no-underline" style={{ borderColor: "currentColor", color: "inherit" }}>
-                📅 {T.bookTable}
+              <a href={`/pedir/${tenant}/reservar`} className={`p-press cursor-pointer rounded-full font-bold no-underline ${tenant === "estafeten" ? "flex min-h-11 items-center justify-center gap-2 border px-2 py-2 text-sm" : "border-2 px-6 py-3 text-[15px]"}`} style={{ borderColor: "currentColor", color: "inherit" }}>
+                {tenant === "estafeten" ? <svg aria-hidden width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18"/></svg> : "📅"} {T.bookTable}
               </a>
             )}
           </div>
