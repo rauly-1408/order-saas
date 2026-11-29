@@ -27,6 +27,7 @@ import { rememberStore } from "@/app/lib/shopStore";
 import DeliveryPartners, { type PartnerLink } from "./DeliveryPartners";
 import DeliveryChooser from "./DeliveryChooser";
 import WelcomePromo from "./WelcomePromo";
+import BlackFridayMarquee from "./BlackFridayMarquee";
 import type { ChoiceProduct, ComboSlotDef } from "@/app/lib/combos";
 
 type MenuProduct = {
@@ -512,6 +513,10 @@ export default function MenuClient({ tenant, tenantName, categories: initialCate
             </select>
           </label>
         </div>
+      )}
+
+      {tenant === "estafeten" && t.welcomePromoImageUrl === "/api/brand/estafeten/welcome-promo?v=1795984161215" && (
+        <BlackFridayMarquee lang={lang} />
       )}
 
       {/* Cabecera: logo a la izquierda; estado, a domicilio y carrito a la derecha */}
