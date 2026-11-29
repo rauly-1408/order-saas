@@ -64,7 +64,7 @@ function Sections({ categories, value, onChange, disabled }: { categories: Categ
 
 // Usuarios y permisos: cada persona con su puesto (gerente, encargado, caja,
 // camarero, cocina o barra), de un local o de todos. Ver docs/USUARIOS-Y-PUESTOS.md
-export default function Usuarios({ tenant }: { tenant: string }) {
+export default function Usuarios({ tenant, overview = false }: { tenant: string; overview?: boolean }) {
   const api = `/api/admin/${tenant}/users`;
   const [users, setUsers] = useState<User[] | null>(null);
   const [stores, setStores] = useState<Store[]>([]);
@@ -130,7 +130,7 @@ export default function Usuarios({ tenant }: { tenant: string }) {
           aunque estés abajo en la lista. Solo se enseña esta vez. */}
       {secret && <SecretDialog secret={secret} onClose={() => setSecret(null)} />}
 
-      <Card title="Empleados" description="Cada persona entra con su puesto y solo ve lo suyo. Ventas, informes y lo recaudado solo los ve quien tenga activado «Ve lo recaudado».">
+      <Card title={overview ? "Empleados" : "Usuarios y permisos"} description={overview ? "Consulta los miembros del equipo y su estado." : "Cada persona entra con su puesto y solo ve lo suyo. Ventas, informes y lo recaudado solo los ve quien tenga activado «Ve lo recaudado»."}>
         {users && (
           <div className="mb-4 space-y-3">
             <div className="grid grid-cols-3 gap-2">
@@ -176,7 +176,7 @@ export default function Usuarios({ tenant }: { tenant: string }) {
                       <p className="truncate text-xs text-[var(--p-muted)]">{u.email}</p>
                       <p className="line-clamp-2 text-xs text-[var(--p-muted)]">{meta.join(" · ")}</p>
                     </div>
-                    {u.me ? (
+                    {overview ? null : u.me ? (
                       <a href="#mi-contrasena" className="shrink-0 text-xs font-semibold text-[var(--p-muted)] hover:text-[var(--p-ink)]">
                         Mi contraseña
                       </a>
@@ -187,7 +187,7 @@ export default function Usuarios({ tenant }: { tenant: string }) {
                     )}
                   </div>
 
-                  {editing && (
+                  {!overview && editing && (
                     <div className="mt-3 rounded-2xl bg-[var(--p-bg)] p-4 sm:ml-[52px]">
                       <div className="grid gap-3 sm:grid-cols-2">
                         <label className="text-xs text-[var(--p-muted)]">
@@ -248,7 +248,7 @@ export default function Usuarios({ tenant }: { tenant: string }) {
         <Msg msg={msg} />
 
         {/* Añadir: plegado, como en Shopify */}
-        {!adding ? (
+        {overview ? null : !adding ? (
           <button type="button" onClick={() => setAdding(true)} className={`${primaryBtn} mt-4`}>
             + Añadir empleado
           </button>
@@ -333,7 +333,7 @@ export default function Usuarios({ tenant }: { tenant: string }) {
         )}
       </Card>
 
-      <Card title="Qué ve cada puesto" description="Así se reparten las tareas. El gerente puede cambiar el puesto de cualquiera cuando quiera, y vale al momento.">
+      {!overview && <><Card title="Qué ve cada puesto" description="Así se reparten las tareas. El gerente puede cambiar el puesto de cualquiera cuando quiera, y vale al momento.">
         <button type="button" onClick={() => setShowMatrix((v) => !v)} aria-expanded={showMatrix} className={`${ghostBtn} !min-h-10 !px-4 !py-0 text-sm`}>
           {showMatrix ? "Ocultar la tabla" : "Ver la tabla de permisos"}
         </button>
@@ -388,7 +388,7 @@ export default function Usuarios({ tenant }: { tenant: string }) {
           </button>
         </div>
       </Card>
-      </div>
+      </div></>}
     </div>
   );
 }
