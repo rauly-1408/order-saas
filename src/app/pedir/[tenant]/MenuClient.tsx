@@ -398,7 +398,7 @@ export default function MenuClient({ tenant, tenantName, categories: initialCate
               {settings?.takeawayEnabled !== false && (
                 <button type="button" onClick={selectPickup} className="p-5 text-left cursor-pointer transition-transform hover:-translate-y-0.5 sm:flex-1 rounded-2xl" style={{ backgroundColor: cssVars["--brand-accent"], color: "var(--on-accent)" }}>
                   <span className="mb-3 block text-2xl" aria-hidden>🛍️</span>
-                  <span className="block text-lg font-extrabold">Para retirar</span>
+                  <span className="block text-lg font-extrabold">Para recoger</span>
                   <span className="mt-1 block text-sm opacity-85">Haz tu pedido y recógelo en el local.</span>
                 </button>
               )}
