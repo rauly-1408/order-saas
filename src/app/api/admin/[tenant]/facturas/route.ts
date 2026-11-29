@@ -68,10 +68,10 @@ export async function GET(req: NextRequest) {
     }
 
     const recent = await prisma.invoice.findMany({
-      where: { tenantId: c.tenant.id, invoiceType: { in: ["F1", "F3"] }, ...store },
+      where: { tenantId: c.tenant.id, ...store },
       orderBy: { chainIndex: "desc" },
-      take: 30,
-      select: { id: true, numSerie: true, issueDate: true, totalCents: true, recipientName: true, recipientNif: true, order: { select: { orderNumber: true } } },
+      take: 100,
+      select: { id: true, invoiceType: true, aeatStatus: true, numSerie: true, issueDate: true, totalCents: true, recipientName: true, recipientNif: true, order: { select: { orderNumber: true } } },
     });
     return NextResponse.json({ ...base, recent });
   } catch (err) {
