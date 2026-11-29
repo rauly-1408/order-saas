@@ -19,7 +19,7 @@ type OrderInfo = {
   items: { quantity: number; productName: string }[];
   invoices: { id: string; invoiceType: string; numSerie: string; recipientName: string | null }[];
 };
-type Recent = { id: string; numSerie: string; issueDate: string; totalCents: number; recipientName: string | null; recipientNif: string | null; order: { orderNumber: number | null } };
+type Recent = { id: string; invoiceType: string; aeatStatus: string | null; numSerie: string; issueDate: string; totalCents: number; recipientName: string | null; recipientNif: string | null; order: { orderNumber: number | null } };
 type Lookup = { enabled: boolean; email: boolean; order?: OrderInfo | null; recent?: Recent[]; error?: string };
 
 const euros = (c: number) => new Intl.NumberFormat("es-ES", { style: "currency", currency: "EUR" }).format(c / 100);
@@ -30,6 +30,10 @@ export default function FacturasClient({ tenant, initialOrder, initialTicket }: 
   const api = `/api/admin/${tenant}/facturas`;
   const router = useRouter();
   const [info, setInfo] = useState<Lookup | null>(null);
+  const [historyType, setHistoryType] = useState("all");
+  const [historyQuery, setHistoryQuery] = useState("");
+  const [historyDate, setHistoryDate] = useState("");
+  const history = (info?.recent ?? []).filter(r => (historyType === "all" || (historyType === "R" ? r.invoiceType?.startsWith("R") : historyType === "F1" ? ["F1", "F3"].includes(r.invoiceType) : r.invoiceType === historyType)) && (!historyDate || String(r.issueDate).slice(0, 10) === historyDate) && `${r.numSerie} ${r.recipientName ?? ""} ${r.recipientNif ?? ""} ${r.order.orderNumber ?? ""} ${euros(r.totalCents)}`.toLowerCase().includes(historyQuery.trim().toLowerCase()));
   const [query, setQuery] = useState(initialTicket ?? "");
   const [order, setOrder] = useState<OrderInfo | null>(null);
   const [searchError, setSearchError] = useState<string | null>(null);
@@ -91,7 +95,7 @@ export default function FacturasClient({ tenant, initialOrder, initialTicket }: 
     <div className="space-y-6">
       <div>
         <h1 className="text-[28px] font-bold tracking-tight sm:text-[34px]">Facturas</h1>
-        <p className="text-sm text-[var(--p-muted)]">Factura a nombre del cliente (empresa o autónomo) a partir de su ticket.</p>
+        <p className="text-sm text-[var(--p-muted)]">Consulta tus documentos fiscales o emite una factura a partir de un ticket.</p>
       </div>
 
       {info && !info.enabled && (
@@ -190,20 +194,26 @@ export default function FacturasClient({ tenant, initialOrder, initialTicket }: 
 
       {/* Las últimas hechas */}
       <section className="rounded-2xl bg-[var(--p-surface)] shadow-[0_1px_2px_rgba(0,0,0,0.04)]">
-        <h2 className="px-4 pt-4 text-[17px] font-semibold sm:px-5">Facturas hechas</h2>
+        <h2 className="px-4 pt-4 text-[17px] font-semibold sm:px-5">Histórico de documentos</h2>
+        <div className="grid gap-2 px-4 py-3 sm:grid-cols-3 sm:px-5">
+          <input aria-label="Buscar documentos" placeholder="Número, cliente, NIF o importe" value={historyQuery} onChange={e => setHistoryQuery(e.target.value)} className={FIELD} />
+          <select aria-label="Tipo de documento" value={historyType} onChange={e => setHistoryType(e.target.value)} className={FIELD}><option value="all">Todos los documentos</option><option value="F2">Tickets</option><option value="F1">Facturas</option><option value="R">Rectificativas</option></select>
+          <input aria-label="Fecha de emisión" type="date" value={historyDate} onChange={e => setHistoryDate(e.target.value)} className={FIELD} />
+        </div>
+        <p className="px-4 pb-2 text-xs text-[var(--p-muted)] sm:px-5">{history.length} documentos encontrados · Últimos 100 documentos emitidos</p>
         {!info ? (
           <p className="px-5 py-6 text-sm text-[var(--p-muted)]">Cargando…</p>
-        ) : !info.recent?.length ? (
-          <p className="px-4 py-6 text-sm text-[var(--p-muted)] sm:px-5">Todavía no has hecho ninguna factura a nombre de un cliente.</p>
+        ) : !history.length ? (
+          <p className="px-4 py-6 text-sm text-[var(--p-muted)] sm:px-5">No hay documentos que coincidan con los filtros.</p>
         ) : (
           <ul className="mt-2 divide-y divide-[var(--p-line)] border-t border-[var(--p-line)]">
-            {info.recent.map((r) => (
+            {history.map((r) => (
               <li key={r.id}>
                 <Link href={`/admin/${tenant}/factura/${r.id}`} className="flex min-h-14 items-center gap-3 px-4 py-2.5 hover:bg-black/[0.02] sm:px-5">
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate font-semibold">{r.recipientName}</span>
+                    <span className="block truncate font-semibold">{r.recipientName || (r.invoiceType === "F2" ? "Ticket" : "Documento fiscal")}</span>
                     <span className="block truncate text-xs text-[var(--p-muted)]">
-                      {r.numSerie} · {r.issueDate} · NIF {r.recipientNif}
+                      {r.numSerie} · {r.invoiceType} · {String(r.issueDate).slice(0, 10)}{r.recipientNif ? ` · NIF ${r.recipientNif}` : ""}{r.aeatStatus ? ` · ${r.aeatStatus}` : ""}
                     </span>
                   </span>
                   <span className="shrink-0 font-semibold tabular-nums">{euros(r.totalCents)}</span>
