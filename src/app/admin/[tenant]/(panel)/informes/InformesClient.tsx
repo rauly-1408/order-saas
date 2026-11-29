@@ -6,6 +6,7 @@ import type { Report, Totals } from "@/app/lib/reports";
 import { changePct } from "@/app/lib/reports";
 import { addDays, daysBetween } from "@/app/lib/time";
 import { readPanelCache, writePanelCache } from "../panelCache";
+import { BTN } from "../buttons";
 
 // Informes de ventas: cifras clave frente al periodo anterior, ventas por día,
 // lo más vendido, horas punta, canal, cupones y exportación a Excel (CSV).
@@ -117,15 +118,14 @@ export default function InformesClient({ tenant, today }: { tenant: string; toda
         </a>
       </div>
 
-      <nav className="mt-5 flex w-fit max-w-full flex-wrap gap-1 rounded-[22px] bg-black/[0.05] p-1" aria-label="Periodo">
+      <nav className="mt-6 grid w-full grid-cols-2 gap-2 sm:flex sm:w-fit sm:flex-wrap" aria-label="Periodo">
         {PRESETS.map((p) => (
           <button
             key={p.key}
+            type="button"
             onClick={() => choose(p.key)}
             aria-pressed={preset === p.key}
-            className={`p-press shrink-0 rounded-full px-3.5 py-1.5 text-sm font-medium transition-colors duration-300 ${
-              preset === p.key ? "bg-[var(--p-surface)] text-[var(--p-ink)] shadow-[0_1px_3px_rgba(0,0,0,0.12)]" : "text-[var(--p-muted)] hover:text-[var(--p-ink)]"
-            }`}
+            className={`${preset === p.key ? BTN.primary : BTN.secondary} min-h-12 w-full px-3 text-center text-[13px] leading-snug transition-colors duration-200 hover:brightness-[0.98] sm:w-auto sm:px-5 sm:text-sm`}
           >
             {p.label}
           </button>
