@@ -45,3 +45,33 @@ export async function PATCH(req: NextRequest) {
     return NextResponse.json({ error: "Error interno" }, { status: 500 });
   }
 }
+
+
+// DELETE /api/admin/[tenant]/categories/[categoryId] → eliminar una categoría vacía
+export async function DELETE(req: NextRequest) {
+  try {
+    const { tenantSlug, categoryId } = getParams(req);
+    const tenant = await prisma.tenant.findUnique({ where: { slug: tenantSlug } });
+    if (!tenant) return NextResponse.json({ error: "Restaurante no encontrado" }, { status: 404 });
+    const denied = await denyUnlessTenantAdmin(req, tenant.id);
+    if (denied) return denied;
+
+    const category = await prisma.category.findFirst({
+      where: { id: categoryId, tenantId: tenant.id },
+      include: { _count: { select: { products: true } } },
+    });
+    if (!category) return NextResponse.json({ error: "Categoría no encontrada" }, { status: 404 });
+    if (category._count.products > 0) {
+      return NextResponse.json(
+        { error: "No se puede eliminar porque contiene productos. Mueve o elimina primero sus productos." },
+        { status: 409 },
+      );
+    }
+
+    await prisma.category.delete({ where: { id: categoryId } });
+    after(() => revalidateMenu(tenant.id));
+    return NextResponse.json({ ok: true });
+  } catch {
+    return NextResponse.json({ error: "No se pudo eliminar la categoría" }, { status: 500 });
+  }
+}
