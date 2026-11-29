@@ -92,6 +92,8 @@ export default function CartaClient({ tenant }: { tenant: string; embedded?: boo
   const [addingCategory, setAddingCategory] = useState(false);
   const [newCategoryName, setNewCategoryName] = useState("");
   const [creatingCategory, setCreatingCategory] = useState(false);
+  const [categoryToDelete, setCategoryToDelete] = useState<Category | null>(null);
+  const [deleteConfirmation, setDeleteConfirmation] = useState("");
   const [busy, setBusy] = useState<string | null>(null); // producto con un cambio rápido en curso
   const [portal, setPortal] = useState<HTMLElement | null>(null);
   useEffect(() => {
@@ -244,22 +246,23 @@ export default function CartaClient({ tenant }: { tenant: string; embedded?: boo
     fetchData();
   }
 
-  async function deleteCategory(category: Category) {
+  async function deleteCategory() {
+    const category = categoryToDelete;
+    if (!category || deleteConfirmation.trim().toLowerCase() !== "eliminar") return;
     if (category.products.length > 0) {
-      return flash(false, "Esta categoría tiene productos. Mueve o elimina primero sus productos.");
+      flash(false, "Esta categoría tiene productos. Mueve o elimina primero sus productos.");
+      setCategoryToDelete(null);
+      setDeleteConfirmation("");
+      return;
     }
-    if (!(await ask(`¿Eliminar la categoría «${category.name}»? Esta acción no se puede deshacer.`))) return;
-    setBusy(`category:${category.id}`);
+    setBusy("category:" + category.id);
     try {
       const res = await fetch(`/api/admin/${tenant}/categories/${category.id}`, { method: "DELETE" });
       const data = (await res.json().catch(() => ({}))) as { error?: string };
       if (!res.ok) throw new Error(data.error ?? "No se pudo eliminar la categoría");
-      setCollapsed((current) => {
-        if (!current) return current;
-        const next = new Set(current);
-        next.delete(category.id);
-        return next;
-      });
+      setCollapsed((current) => { if (!current) return current; const next = new Set(current); next.delete(category.id); return next; });
+      setCategoryToDelete(null);
+      setDeleteConfirmation("");
       flash(true, `Categoría «${category.name}» eliminada`);
       await fetchData();
     } catch (e) {
@@ -411,8 +414,8 @@ export default function CartaClient({ tenant }: { tenant: string; embedded?: boo
                     <button type="button" onClick={() => setRenaming({ id: g.id, name: g.name })} className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sm text-[var(--p-muted)] transition-opacity hover:bg-black/[0.05] hover:text-[var(--p-ink)] focus:opacity-100 sm:opacity-0 sm:group-hover/cat:opacity-100" title="Cambiar el nombre de la categoría" aria-label={`Renombrar ${g.name}`}>
                       ✎
                     </button>
-                    <button type="button" onClick={() => deleteCategory(categories.find((c) => c.id === g.id)!)} disabled={busy === `category:${g.id}`} className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sm text-[var(--p-accent)] transition-opacity hover:bg-[var(--p-accent-soft)] disabled:opacity-40 focus:opacity-100 sm:opacity-0 sm:group-hover/cat:opacity-100" title={g.products.length ? "Vacía la categoría para poder eliminarla" : "Eliminar categoría"} aria-label={`Eliminar categoría ${g.name}`}>
-                      ×
+                    <button type="button" onClick={() => { setCategoryToDelete(categories.find((c) => c.id === g.id)!); setDeleteConfirmation(""); }} disabled={busy === `category:${g.id}`} className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[var(--p-accent)] transition-colors hover:bg-[var(--p-accent-soft)] disabled:opacity-40 focus:opacity-100 sm:opacity-0 sm:group-hover/cat:opacity-100" title="Eliminar categoría" aria-label={`Eliminar categoría ${g.name}`}>
+                      <svg aria-hidden="true" viewBox="0 0 24 24" className="h-[17px] w-[17px]" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M3 6h18M8 6V4h8v2m3 0-.8 14H5.8L5 6m4 4v6m6-6v6"/></svg>
                     </button>
                     <button type="button" onClick={() => openNew(g.id)} className="shrink-0 whitespace-nowrap rounded-full border border-[var(--p-line)] px-3 py-1.5 text-xs font-semibold text-[var(--p-brand)] hover:border-transparent hover:bg-[var(--p-brand-soft)]" aria-label={`Añadir producto en ${g.name}`}>
                       + Añadir
@@ -496,6 +499,20 @@ export default function CartaClient({ tenant }: { tenant: string; embedded?: boo
         </div>
       )}
 
+      {categoryToDelete && (
+        <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/50 p-4" role="presentation" onMouseDown={(e) => { if (e.target === e.currentTarget) { setCategoryToDelete(null); setDeleteConfirmation(""); } }}>
+          <section role="dialog" aria-modal="true" aria-labelledby="delete-category-title" className="w-full max-w-md rounded-2xl bg-[var(--p-surface)] p-5 text-[var(--p-ink)] shadow-2xl sm:p-6">
+            <div className="mb-3 flex h-11 w-11 items-center justify-center rounded-full bg-[var(--p-accent-soft)] text-[var(--p-accent)]"><svg aria-hidden="true" viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M3 6h18M8 6V4h8v2m3 0-.8 14H5.8L5 6m4 4v6m6-6v6"/></svg></div>
+            <h2 id="delete-category-title" className="text-lg font-semibold">Eliminar categoría</h2>
+            <p className="mt-2 text-sm text-[var(--p-muted)]">¿Seguro que quieres eliminar «{categoryToDelete.name}»? Esta acción no se puede deshacer.</p>
+            {categoryToDelete.products.length > 0 ? <p className="mt-3 rounded-xl bg-[var(--p-accent-soft)] p-3 text-sm text-[var(--p-accent)]">Esta categoría contiene {categoryToDelete.products.length} productos. Antes de eliminarla, mueve o elimina esos productos.</p> : <label className="mt-4 block text-sm font-medium">Para confirmar, escribe <strong>eliminar</strong>:<input autoFocus value={deleteConfirmation} onChange={(e) => setDeleteConfirmation(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && deleteConfirmation.trim().toLowerCase() === "eliminar") deleteCategory(); if (e.key === "Escape") { setCategoryToDelete(null); setDeleteConfirmation(""); } }} placeholder="Escribe eliminar" className="mt-2 w-full rounded-xl border border-[var(--p-line)] bg-transparent px-3 py-3 text-sm outline-none focus:border-[var(--p-brand)]" /></label>}
+            <div className="mt-5 flex justify-end gap-2">
+              <button type="button" onClick={() => { setCategoryToDelete(null); setDeleteConfirmation(""); }} className="min-h-10 rounded-full border border-[var(--p-line)] px-4 text-sm font-medium">Cancelar</button>
+              {categoryToDelete.products.length === 0 && <button type="button" onClick={deleteCategory} disabled={deleteConfirmation.trim().toLowerCase() !== "eliminar" || busy === "category:" + categoryToDelete.id} className="min-h-10 rounded-full bg-[var(--p-accent)] px-4 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-40">{busy === "category:" + categoryToDelete.id ? "Eliminando…" : "Eliminar categoría"}</button>}
+            </div>
+          </section>
+        </div>
+      )}
       {/* Hoja de edición: encima de todo, esté donde esté el producto */}
       {portal &&
         editing &&
