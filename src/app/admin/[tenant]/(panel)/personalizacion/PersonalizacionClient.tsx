@@ -155,7 +155,7 @@ export default function PersonalizacionClient({ tenant, embedded = false }: { te
     () => loaded?.assets ?? null,
   );
   const [tab, setTab] = useState<"identidad" | "online">("identidad");
-  const [moreDesign, setMoreDesign] = useState(false);
+  const [moreDesign, setMoreDesign] = useState(true);
   // Dirección de la tienda para las vistas previas de Google y WhatsApp (tras montar: sin desajuste al hidratar).
   const [host, setHost] = useState("");
   useEffect(() => setHost(window.location.host), []);
@@ -288,7 +288,7 @@ export default function PersonalizacionClient({ tenant, embedded = false }: { te
         </>
       )}
 
-      <nav className="mt-6 mb-6 flex w-fit max-w-full flex-wrap gap-1 rounded-[22px] bg-black/[0.05] p-1">
+      <nav className="mt-6 mb-6 grid grid-cols-2 gap-2 sm:flex sm:w-fit">
         {(
           [
             ["identidad", "Identidad"],
@@ -298,7 +298,8 @@ export default function PersonalizacionClient({ tenant, embedded = false }: { te
           <button
             key={k}
             onClick={() => setTab(k)}
-            className={`p-press shrink-0 rounded-full px-4 py-1.5 text-sm font-medium transition-colors duration-300 ${tab === k ? "bg-[var(--p-surface)] text-[var(--p-ink)] shadow-[0_1px_3px_rgba(0,0,0,0.12)]" : "text-[var(--p-muted)] hover:text-[var(--p-ink)]"}`}
+            aria-pressed={tab === k}
+            className={`p-press min-h-12 rounded-full px-5 text-sm font-semibold transition-colors ${tab === k ? "bg-[var(--p-brand)] text-white" : "bg-black/[0.05] text-[var(--p-ink)]"}`}
           >
             {l}
           </button>
@@ -310,7 +311,7 @@ export default function PersonalizacionClient({ tenant, embedded = false }: { te
           {tab === "identidad" ? (
             <>
               <section className={card}>
-                <label className={labelCls} htmlFor="brand-name">
+                <h3 className="mb-3 text-base font-semibold">Identidad de marca</h3><label className={labelCls} htmlFor="brand-name">
                   Nombre de la marca
                 </label>
                 <input
@@ -328,9 +329,9 @@ export default function PersonalizacionClient({ tenant, embedded = false }: { te
 
               {/* Logotipos e imágenes en una lista compacta (antes, un bloque grande por imagen) */}
               <section className={card}>
-                <h3 className="text-[15px] font-semibold">Logotipos e imágenes</h3>
-                <p className="mt-0.5 text-xs text-[var(--p-muted)]">Toca la miniatura o «Subir» para cambiar cada una. También puedes elegirlas de tus Archivos.</p>
-                <div className="mt-1 divide-y divide-[var(--p-line)]">
+                <h3 className="text-[15px] font-semibold">Recursos gráficos</h3>
+                <p className="mt-0.5 text-xs text-[var(--p-muted)]">Gestiona los logotipos y las imágenes que identifican tu negocio. Los cambios de imágenes se guardan al subirlas.</p>
+                <div className="mt-3 divide-y divide-[var(--p-line)]">
                   {IMAGE_FIELDS.map((f) => (
                     <ImageField
                       key={f.kind}
@@ -347,17 +348,17 @@ export default function PersonalizacionClient({ tenant, embedded = false }: { te
               <section className={card}>
                 <h3 className="text-[15px] font-semibold">Paleta de colores</h3>
                 <p className="mt-0.5 text-xs text-[var(--p-muted)]">
-                  La vista previa se actualiza al instante. Si dejas un color en
-                  automático, usamos uno que se lea bien.
+                  Personaliza los colores de tu carta y comprueba el resultado en tiempo real.
                 </p>
-                <div className="mt-3 flex w-fit max-w-full flex-wrap gap-1 rounded-[22px] bg-black/[0.05] p-1">
+                <div className="mt-4 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
                   {[...MAIN_COLORS, "more" as const].map((k) => (
                     <button
                       key={k}
                       onClick={() => setColorTab(k)}
-                      className={`p-press shrink-0 rounded-full px-3 py-1 text-sm font-medium ${colorTab === k ? "bg-[var(--p-surface)] shadow-[0_1px_3px_rgba(0,0,0,0.12)]" : "text-[var(--p-muted)]"}`}
+                      aria-pressed={colorTab === k}
+                      className={`p-press flex min-h-11 items-center justify-center gap-2 rounded-full px-3 text-xs font-semibold ${colorTab === k ? "bg-[var(--p-brand)] text-white" : "bg-black/[0.05] text-[var(--p-ink)]"}`}
                     >
-                      {k === "more" ? "Más colores" : COLOR_INFO[k].label}
+                      {k !== "more" && <span aria-hidden className="h-4 w-4 shrink-0 rounded-full border border-black/10" style={{background: form.colors[k] || (k === "headingColor" ? theme.primaryColor : theme.surfaceColor)}}/>}{k === "more" ? "Más colores" : COLOR_INFO[k].label}
                     </button>
                   ))}
                 </div>
@@ -384,14 +385,14 @@ export default function PersonalizacionClient({ tenant, embedded = false }: { te
                     )}
                   </div>
                   {/* Vista previa en vivo de la carta con la marca editada */}
-                  <div className="min-w-0">
+                  <div className="min-w-0 rounded-2xl bg-[var(--p-bg)] p-3"><div className="mb-3 flex items-center justify-between gap-2"><h4 className="text-sm font-semibold">Vista previa de la tienda</h4><span className="text-xs text-[var(--p-muted)]">En directo</span></div>
                     <BrandPreview theme={theme} name={form.name} />
                     <a
                       href={`/pedir/${tenant}`}
                       target="_blank"
                       className="mt-2 inline-block text-xs font-medium text-[var(--p-brand)]"
                     >
-                      Abrir la carta real ↗
+                      Ver tienda publicada ↗
                     </a>
                   </div>
                 </div>
@@ -401,10 +402,10 @@ export default function PersonalizacionClient({ tenant, embedded = false }: { te
               <section className={card}>
                 <button type="button" onClick={() => setMoreDesign((v) => !v)} aria-expanded={moreDesign} className="flex w-full items-center gap-3 text-left">
                   <span className="min-w-0 flex-1">
-                    <span className="block text-[15px] font-semibold">Más ajustes de diseño</span>
+                    <span className="block text-[15px] font-semibold">Tipografía y diseño</span>
                     <span className="block text-xs text-[var(--p-muted)]">Fuentes, redondeo de las tarjetas y menús por fila</span>
                   </span>
-                  <span className="shrink-0 rounded-full bg-[var(--p-bg)] px-3 py-1.5 text-xs font-semibold">{moreDesign ? "Cerrar" : "Ver"}</span>
+                  <span className="shrink-0 rounded-full bg-[var(--p-bg)] px-3 py-1.5 text-xs font-semibold">{moreDesign ? "Ocultar" : "Mostrar"}</span>
                 </button>
               </section>
               {moreDesign && (
@@ -691,8 +692,8 @@ function ColorRow({
   const [draft, setDraft] = useState({ base: value, text: value });
   const shown = draft.base === value ? draft.text : value;
   return (
-    <div>
-      <p className="text-sm font-medium">{info.label}</p>
+    <div className="rounded-xl border border-[var(--p-line)] p-3">
+      <p className="text-sm font-semibold">{info.label}</p>
       <p className="mb-2 text-xs text-[var(--p-muted)]">{info.help}</p>
       <div className="flex flex-wrap items-center gap-2">
         <input
@@ -711,7 +712,7 @@ function ColorRow({
             setDraft({ base: valid ? v.toLowerCase() : value, text: v });
             if (valid) onChange(v.toLowerCase());
           }}
-          className="w-32 rounded-lg px-3 py-2 font-mono text-sm outline-none"
+          className="w-32 rounded-lg border border-[var(--p-line)] px-3 py-2 font-mono text-sm outline-none"
           aria-label={`Código del color ${info.label}`}
         />
         <button
