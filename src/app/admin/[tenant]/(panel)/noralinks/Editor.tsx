@@ -1,6 +1,17 @@
 "use client";
 import {useState} from "react";
 import type {NoraConfig,NoraLink} from "@/app/lib/noralinks";
+const COLOR_FIELDS = [{key:"background",label:"Fondo",description:"Fondo de tu página"},{key:"foreground",label:"Texto",description:"Nombre y descripción"},{key:"button",label:"Botones",description:"Fondo de los enlaces"},{key:"buttonText",label:"Texto de botones",description:"Texto de los enlaces"}] as const;
+const PALETTES = [
+ {name:"Verde natural",colors:["#0d3328","#ffffff","#ffffff","#0d3328"]},
+ {name:"Arena",colors:["#f1e3be","#30291e","#30291e","#ffffff"]},
+ {name:"Minimal",colors:["#ffffff","#191919","#191919","#ffffff"]},
+ {name:"Medianoche",colors:["#172033","#ffffff","#334155","#ffffff"]}
+];
+function ColorControl({label,description,value,onChange}:{label:string;description:string;value:string;onChange:(v:string)=>void}){
+ const [draft,setDraft]=useState<string|null>(null);
+ return <div className="min-w-0 rounded-2xl border border-[var(--p-line)] p-3"><p className="text-sm font-semibold">{label}</p><p className="mb-3 text-xs text-[var(--p-muted)]">{description}</p><div className="flex items-center gap-2"><label className="relative flex h-12 w-12 shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-xl border border-black/15" style={{background:value}}><input aria-label={"Elegir color de "+label} type="color" value={value} onChange={e=>{setDraft(null);onChange(e.target.value)}} className="absolute inset-0 h-full w-full cursor-pointer opacity-0"/><svg aria-hidden viewBox="0 0 24 24" className="pointer-events-none h-5 w-5 rounded-full bg-white/90 p-1 text-black" fill="none" stroke="currentColor" strokeWidth="2"><path d="m15 4 5 5M4 20l5-1L21 7l-4-4L5 15z"/></svg></label><input aria-label={"Código HEX de "+label} spellCheck={false} maxLength={7} value={draft??value.toUpperCase()} onChange={e=>{const v=e.target.value;setDraft(v);if(/^#[0-9a-f]{6}$/i.test(v))onChange(v)}} onBlur={()=>setDraft(null)} className="min-w-0 w-full rounded-xl bg-black/[0.04] px-2 py-3 font-mono text-xs uppercase"/></div></div>
+}
 export default function Editor({tenant,initial}:{tenant:string;initial:NoraConfig}){
  const [c,set]=useState(initial),[busy,setBusy]=useState(false),[message,msg]=useState(""),[published,pub]=useState(initial.published);
  const field="w-full min-w-0 rounded-xl border border-[var(--p-line)] bg-transparent px-3 py-2.5 text-sm";
@@ -19,7 +30,10 @@ export default function Editor({tenant,initial}:{tenant:string;initial:NoraConfi
  <label className="block text-sm">Nombre<input className={field} value={c.title} maxLength={80} onChange={e=>patch({title:e.target.value})}/></label>
  <label className="block text-sm">Descripción<textarea className={field} value={c.description} maxLength={300} onChange={e=>patch({description:e.target.value})}/></label>
  <label className="block text-sm">URL del logotipo<input className={field} value={c.logo} onChange={e=>patch({logo:e.target.value})}/></label>
- <div className="grid grid-cols-2 gap-3">{(["background","foreground","button","buttonText"] as const).map((k,i)=><label key={k} className="flex items-center gap-2 text-sm"><input type="color" value={c[k]} onChange={e=>patch({[k]:e.target.value})}/>{["Fondo","Texto","Botones","Texto de botones"][i]}</label>)}</div></section>
+ <div className="space-y-4 border-t border-[var(--p-line)] pt-4"><div><h3 className="font-semibold">Paleta de colores</h3><p className="mt-1 text-xs text-[var(--p-muted)]">Elige una combinación o personaliza cada color. La vista previa se actualiza al instante.</p></div>
+ <div className="grid grid-cols-2 gap-2">{PALETTES.map(p=><button type="button" key={p.name} aria-pressed={p.colors.every((v,i)=>v.toLowerCase()===c[COLOR_FIELDS[i].key].toLowerCase())} onClick={()=>patch({background:p.colors[0],foreground:p.colors[1],button:p.colors[2],buttonText:p.colors[3]})} className="rounded-xl border border-[var(--p-line)] p-3 text-left hover:bg-black/[0.03] aria-pressed:ring-2 aria-pressed:ring-[var(--p-brand)]"><span className="flex gap-1">{p.colors.map((v,i)=><span key={i} className="h-6 flex-1 rounded-md border border-black/10" style={{background:v}}/>)}</span><span className="mt-2 block text-xs font-semibold">{p.name}</span></button>)}</div>
+ <div className="grid gap-3 sm:grid-cols-2">{COLOR_FIELDS.map(f=><ColorControl key={f.key} label={f.label} description={f.description} value={c[f.key]} onChange={v=>patch({[f.key]:v})}/>)}</div>
+ <button type="button" className={btn} onClick={()=>patch({background:initial.background,foreground:initial.foreground,button:initial.button,buttonText:initial.buttonText})}>Restablecer colores guardados</button></div></section>
  <section className="space-y-3 rounded-2xl border border-[var(--p-line)] bg-[var(--p-surface)] p-4"><h2 className="text-lg font-semibold">Enlaces</h2>
  {c.links.map((l,i)=><div key={i} className="space-y-2 rounded-xl border border-[var(--p-line)] p-3"><input aria-label="Nombre del enlace" className={field} value={l.label} maxLength={80} onChange={e=>edit(i,{label:e.target.value})}/><input aria-label="URL del enlace" className={field} value={l.url} placeholder="https://..." onChange={e=>edit(i,{url:e.target.value})}/><div className="flex flex-wrap items-center gap-2"><label className="mr-auto text-sm"><input type="checkbox" checked={l.active} onChange={e=>edit(i,{active:e.target.checked})}/> Visible</label><button className={btn} disabled={i===0} onClick={()=>move(i,-1)} aria-label="Subir">↑</button><button className={btn} disabled={i===c.links.length-1} onClick={()=>move(i,1)} aria-label="Bajar">↓</button><button className={btn} onClick={()=>patch({links:c.links.filter((_,j)=>i!==j)})}>Eliminar</button></div></div>)}
  <button className={btn} disabled={c.links.length>=30} onClick={()=>patch({links:[...c.links,{label:"Nuevo enlace",url:"",active:true}]})}>+ Añadir enlace</button></section></div>
