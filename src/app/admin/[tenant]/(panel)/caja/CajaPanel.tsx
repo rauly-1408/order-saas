@@ -9,7 +9,6 @@ import Link from "next/link";
 import { usePrintPreview } from "../PrintPreview";
 import { howLabel } from "../pedidos/orderBoard";
 import NewOrder, { type NewOrderProps } from "../NewOrder";
-import { openAssistant, SparkIcon } from "../Assistant";
 
 // Caja (menú): el dinero del local, pensado para el día a día.
 // 1. Tu caja: cerrada → «Abrir caja»; abierta → el turno en curso y lo que hay
@@ -63,7 +62,7 @@ type Sheet = null | "main" | "shift" | "close" | "in" | "out" | "movimientos";
 const CARD = "rounded-3xl p-5 ring-1 shadow-[0_1px_2px_rgba(0,0,0,0.04)] lg:p-6";
 const BIG = "p-press flex min-h-14 items-center justify-center gap-2 rounded-2xl px-5 text-[15px] font-semibold";
 
-export default function CajaPanel({ tenant, canSeeTakings, canOpenNora, newOrder }: { tenant: string; canSeeTakings: boolean; canOpenNora: boolean; newOrder: NewOrderProps }) {
+export default function CajaPanel({ tenant, canSeeTakings, newOrder }: { tenant: string; canSeeTakings: boolean; newOrder: NewOrderProps }) {
   const [cash, setCash] = useState<CashState | null>(null);
   const [cashError, setCashError] = useState(false);
   const [sheet, setSheet] = useState<Sheet>(null);
@@ -162,17 +161,9 @@ export default function CajaPanel({ tenant, canSeeTakings, canOpenNora, newOrder
             </p>
           )}
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <button type="button" onClick={() => setComposer(true)} className="p-press flex min-h-12 items-center rounded-full bg-[var(--p-brand)] px-6 text-[15px] font-semibold text-[var(--p-on-brand)] shadow-sm">
-            ＋ Nuevo pedido
-          </button>
-          {canOpenNora && (
-            <button type="button" onClick={openAssistant} className="p-press flex min-h-12 items-center gap-2 rounded-full bg-[var(--p-surface)] px-4 text-sm font-semibold ring-1 ring-[var(--p-line)]">
-              <SparkIcon className="h-4 w-4" />
-              Abrir NORA
-            </button>
-          )}
-        </div>
+        <button type="button" onClick={() => setComposer(true)} className="p-press flex min-h-12 items-center rounded-full bg-[var(--p-brand)] px-6 text-[15px] font-semibold text-[var(--p-on-brand)] shadow-sm">
+          ＋ Nuevo pedido
+        </button>
       </header>
 
       <div className="grid gap-4 lg:grid-cols-2">

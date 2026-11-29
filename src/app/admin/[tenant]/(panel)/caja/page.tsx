@@ -10,5 +10,5 @@ export default async function CajaPage({ params }: { params: Promise<{ tenant: s
   const access = await requireAreaPage(tenant, "caja");
   const session = await getSession();
   const seesTakings = Boolean(session?.seesTakings);
-  return <CajaPanel tenant={tenant} canSeeTakings={seesTakings} canOpenNora={access.manager} newOrder={{ canSeeTakings: seesTakings, canDiscount: canManageTenant(session?.role ?? ""), canCounter: true, canPhone: access.pedidos }} />;
+  return <CajaPanel tenant={tenant} canSeeTakings={seesTakings} newOrder={{ canSeeTakings: seesTakings, canDiscount: canManageTenant(session?.role ?? ""), canCounter: true, canPhone: access.pedidos }} />;
 }
