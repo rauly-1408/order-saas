@@ -114,7 +114,7 @@ export default function CheckoutClient({ tenant, theme, settings, store, coupons
       alive = false;
     };
   }, [tenant]);
-  const [perkState, setPerkState] = useState<PerkState | null>(null);
+  const [perkState, setPerkState] = useState<{ phone: string; state: PerkState | null } | null>(null);
   // «A domicilio» con plataformas: abre «¿Con quién quieres tu pedido?» (como Burger King).
   const [chooser, setChooser] = useState(false);
   const takeawayOn = channel === "TAKEAWAY";
@@ -212,7 +212,7 @@ export default function CheckoutClient({ tenant, theme, settings, store, coupons
     const timer = setTimeout(() => {
       fetch(`/api/perks/${tenant}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ phone }) })
         .then((r) => (r.ok ? r.json() : null))
-        .then((d) => !cancelled && setPerkState(d as PerkState | null))
+        .then((d) => !cancelled && setPerkState({ phone, state: d as PerkState | null }))
         .catch(() => {});
     }, 400);
     return () => {
@@ -220,7 +220,7 @@ export default function CheckoutClient({ tenant, theme, settings, store, coupons
       clearTimeout(timer);
     };
   }, [tenant, phone, phoneOk, hasPerks]);
-  const perksFor = phoneOk ? perkState : null;
+  const perksFor = phoneOk && perkState?.phone === phone ? perkState.state : null;
 
   // Theme dinámico del tenant
   const t = theme ?? SYSTEM_DEFAULT_THEME;
@@ -263,6 +263,7 @@ export default function CheckoutClient({ tenant, theme, settings, store, coupons
   const loyaltyDiscount = reward?.discountCents ?? 0;
   const afterLoyalty = subtotal - loyaltyDiscount;
   const promo = perks ? bestPromotion(perks.promotions, { subtotalCents: afterLoyalty, feesCents: fee, channel, firstOrder: perksFor ? perksFor.firstOrder : null, lines: items.map((i) => ({ key: i.id, productId: i.productId, categoryId: activeProductInfo[i.productId]?.categoryId ?? null, unitBaseCents: activeProductInfo[i.productId]?.basePriceCents ?? 0, quantity: i.quantity })) }) : null;
+  const potentialPromo = perks && perksFor?.firstOrder == null ? bestPromotion(perks.promotions, { subtotalCents: afterLoyalty, feesCents: fee, channel, firstOrder: true, lines: items.map((i) => ({ key: i.id, productId: i.productId, categoryId: activeProductInfo[i.productId]?.categoryId ?? null, unitBaseCents: activeProductInfo[i.productId]?.basePriceCents ?? 0, quantity: i.quantity })) }) : null;
   // El descuento se recalcula al cambiar cantidades; bajo el mínimo no se aplica.
   const couponBelowMin = coupon ? subtotal < coupon.minOrderCents : false;
   const couponAmount = coupon && !couponBelowMin ? couponDiscount(coupon, afterLoyalty) : 0;
@@ -272,6 +273,7 @@ export default function CheckoutClient({ tenant, theme, settings, store, coupons
   const promoWins = winner === "promo" && !!promo;
   const discount = winner === "coupon" ? couponAmount : 0;
   const promoDiscount = promoWins ? promo.discountCents : 0;
+  const pendingPromo = potentialPromo?.promotion.firstOrderOnly && potentialPromo.discountCents > Math.max(promoDiscount, couponAmount, collabOffer) ? potentialPromo : null;
   const collabDiscount = winner === "collab" ? collabOffer : 0;
   // Propina sobre la comida (sin envío) y tarjeta regalo al final.
   const tip = tipPct ? Math.round((Math.max(subtotal - loyaltyDiscount - promoDiscount - discount - collabDiscount, 0) * tipPct) / 100) : 0;
@@ -507,6 +509,17 @@ export default function CheckoutClient({ tenant, theme, settings, store, coupons
                 <div style={{ display: "flex", justifyContent: "space-between", gap: "12px", fontSize: "13px", color: cssVars["--brand-secondary"], fontWeight: 600 }}>
                   <span>{T.rewardLine(joinLabels(reward.matched).toLowerCase())}</span>
                   <span>−{euros(loyaltyDiscount)}</span>
+                </div>
+              )}
+              {pendingPromo && (
+                <div role="status" style={{ border: `1px solid ${cssVars["--border"]}`, borderRadius: "12px", padding: "12px", display: "grid", gap: "6px", color: cssVars["--brand-accent"] }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", gap: "8px", fontSize: "14px", fontWeight: 700 }}>
+                    <span>🏷️ {pendingPromo.promotion.name}</span>
+                    <span>−{euros(pendingPromo.discountCents)}</span>
+                  </div>
+                  <span style={{ fontSize: "12px" }}>{lang === "en" ? "First-order offer. Your cart qualifies; customer eligibility must be confirmed before the discount is final." : "Oferta de primer pedido. Tu carrito cumple las condiciones; falta confirmar que sea tu primer pedido."}</span>
+                  <span style={{ fontSize: "13px", fontWeight: 600 }}>{lang === "en" ? "Estimated total with offer" : "Total estimado con promoción"}: {euros(Math.max(subtotal + fee - loyaltyDiscount - pendingPromo.discountCents, 0))}</span>
+                  <span style={{ fontSize: "12px" }}>{lang === "en" ? "Before tip or gift card, if applicable." : "Antes de propina o tarjeta regalo, si corresponde."}</span>
                 </div>
               )}
               {promoDiscount > 0 && promo && (
