@@ -75,7 +75,7 @@ export async function GET(req: NextRequest) {
     if (type === "F1") where.invoiceType = { in: ["F1", "F3"] };
     if (type === "R") where.invoiceType = { in: ["R1", "R5"] };
     const date = url.searchParams.get("date");
-    if (date && /^\d{4}-\d{2}-\d{2}$/.test(date)) where.issueDate = date;
+    if (date && /^\d{4}-\d{2}-\d{2}$/.test(date)) where.issueDate = date.split("-").reverse().join("-");
     const search = (url.searchParams.get("search") ?? "").trim().slice(0, 100);
     if (search) {
       where.OR = [
@@ -86,7 +86,7 @@ export async function GET(req: NextRequest) {
       ];
       if (/^\d{1,9}$/.test(search)) where.OR.push({ order: { orderNumber: Number(search) } });
       const amount = search.replace(/\s|€/g, "").replace(",", ".");
-      if (/^\d{1,8}(\.\d{1,2})?$/.test(amount)) where.OR.push({ totalCents: Math.round(Number(amount) * 100) });
+      if (/^-?\d{1,7}(\.\d{1,2})?$/.test(amount)) where.OR.push({ totalCents: Math.round(Number(amount) * 100) });
     }
     const recent = await prisma.invoice.findMany({
       where,
