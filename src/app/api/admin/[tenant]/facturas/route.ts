@@ -1,3 +1,4 @@
+import type { Prisma } from "@prisma/client";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/app/lib/prisma";
 import { denyUnlessArea, getSessionFromRequest } from "@/app/lib/auth";
@@ -68,8 +69,27 @@ export async function GET(req: NextRequest) {
     }
 
     const page = Math.max(1, Math.min(100000, Math.floor(Number(url.searchParams.get("page")) || 1)));
+    const where: Prisma.InvoiceWhereInput = { tenantId: c.tenant.id, ...store };
+    const type = url.searchParams.get("type");
+    if (type === "F2") where.invoiceType = "F2";
+    if (type === "F1") where.invoiceType = { in: ["F1", "F3"] };
+    if (type === "R") where.invoiceType = { in: ["R1", "R5"] };
+    const date = url.searchParams.get("date");
+    if (date && /^\d{4}-\d{2}-\d{2}$/.test(date)) where.issueDate = date;
+    const search = (url.searchParams.get("search") ?? "").trim().slice(0, 100);
+    if (search) {
+      where.OR = [
+        { numSerie: { contains: search, mode: "insensitive" } },
+        { recipientName: { contains: search, mode: "insensitive" } },
+        { recipientNif: { contains: search, mode: "insensitive" } },
+        { order: { customerName: { contains: search, mode: "insensitive" } } },
+      ];
+      if (/^\d{1,9}$/.test(search)) where.OR.push({ order: { orderNumber: Number(search) } });
+      const amount = search.replace(/\s|€/g, "").replace(",", ".");
+      if (/^\d{1,8}(\.\d{1,2})?$/.test(amount)) where.OR.push({ totalCents: Math.round(Number(amount) * 100) });
+    }
     const recent = await prisma.invoice.findMany({
-      where: { tenantId: c.tenant.id, ...store },
+      where,
       orderBy: { chainIndex: "desc" },
       skip: (page - 1) * 100,
       take: 101,
