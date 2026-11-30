@@ -222,7 +222,7 @@ export async function POST(req: NextRequest) {
       loyaltyDiscountCents = rewardDiscount(perks.loyalty, cartLines).discountCents;
     }
     const afterLoyalty = subtotalCents - loyaltyDiscountCents;
-    const promo = bestPromotion(perks.promotions, { subtotalCents: afterLoyalty, feesCents, channel, firstOrder: state.firstOrder, lines: cartLines });
+    const promo = bestPromotion(perks.promotions, { subtotalCents: afterLoyalty, feesCents, channel, salesChannel: channel === "DELIVERY" ? "WEB_DELIVERY" : "WEB_PICKUP", firstOrder: state.firstOrder, lines: cartLines });
 
     const code = couponCode ? normalizeCode(couponCode) : "";
     let coupon: { id: string; oncePerCustomer: boolean; maxRedemptions: number | null } | null = null;
