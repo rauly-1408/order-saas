@@ -96,6 +96,8 @@ export default function Usuarios({ tenant, overview = false }: { tenant: string;
   const [users, setUsers] = useState<User[] | null>(null);
   const [activity, setActivity] = useState<Activity[] | null>(null);
   const [activityError, setActivityError] = useState(false);
+  const [activityLoading, setActivityLoading] = useState(false);
+  const [activityUpdatedAt, setActivityUpdatedAt] = useState<Date | null>(null);
   const [stores, setStores] = useState<Store[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const empty = { email: "", name: "", puesto: "CAMARERO" as Puesto, storeId: "", canCharge: true, stationCategoryIds: null as string[] | null };
@@ -142,13 +144,22 @@ export default function Usuarios({ tenant, overview = false }: { tenant: string;
   }
 
   async function loadActivity() {
+    if (activityLoading) return;
+    setActivityLoading(true);
     setActivityError(false);
     try {
       const response = await fetch(`${api}?activity=recent`, { cache: "no-store" });
       if (!response.ok) throw new Error();
-      setActivity((await response.json()).activity);
+      const data = await response.json();
+      if (!Array.isArray(data.activity)) throw new Error();
+      setActivity(data.activity);
+      setActivityUpdatedAt(new Date());
+      toast("Actividad actualizada");
     } catch {
       setActivityError(true);
+      toast("No se pudo actualizar la actividad", false);
+    } finally {
+      setActivityLoading(false);
     }
   }
 
@@ -418,8 +429,8 @@ export default function Usuarios({ tenant, overview = false }: { tenant: string;
       </Card>
 
       {!overview && <><Card title="Qué ve cada puesto" description="Así se reparten las tareas. El gerente puede cambiar el puesto de cualquiera cuando quiera, y vale al momento.">
-        <button type="button" onClick={() => setShowMatrix((v) => !v)} aria-expanded={showMatrix} className={`${ghostBtn} !min-h-10 !px-4 !py-0 text-sm`}>
-          {showMatrix ? "Ocultar la tabla" : "Ver la tabla de permisos"}
+        <button type="button" onClick={() => setShowMatrix((v) => !v)} aria-expanded={showMatrix} className={`${primaryBtn} !min-h-11 !px-4 !py-0 text-sm inline-flex items-center gap-2 transition-transform active:scale-[0.97]`}>
+          {showMatrix ? "Ocultar la tabla" : "Ver la tabla de permisos"} <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className={`h-4 w-4 transition-transform ${showMatrix ? "rotate-180" : ""}`}><path d="m6 9 6 6 6-6"/></svg>
         </button>
         {showMatrix && (
         <>
@@ -455,7 +466,11 @@ export default function Usuarios({ tenant, overview = false }: { tenant: string;
       </Card>
 
       <Card title="Actividad del equipo" description="Últimas 50 operaciones del restaurante.">
-        <button type="button" className={`${ghostBtn} !min-h-10 !px-4 !py-0 text-sm`} onClick={loadActivity}>{activity ? "Actualizar actividad" : "Ver actividad"}</button>
+        <button type="button" disabled={activityLoading} aria-busy={activityLoading} className={`${primaryBtn} !min-h-11 !px-4 !py-0 text-sm inline-flex items-center gap-2 transition-transform active:scale-[0.97] disabled:opacity-60`} onClick={loadActivity}>
+          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className={`h-4 w-4 ${activityLoading ? "animate-spin" : ""}`}><path d="M20 7v5h-5M4 17v-5h5"/><path d="M6 8a7 7 0 0 1 12-2l2 6M4 12l2 6a7 7 0 0 0 12-2"/></svg>
+          {activityLoading ? "Actualizando…" : activity ? "Actualizar actividad" : "Ver actividad"}
+        </button>
+        <p role="status" className="mt-2 text-xs text-[var(--p-muted)]">{activityLoading ? "Consultando las últimas operaciones…" : activityUpdatedAt && !activityError ? `Actualizado a las ${activityUpdatedAt.toLocaleTimeString("es-ES")}` : ""}</p>
         {activityError && <p role="alert" className="mt-2 text-sm text-[var(--p-accent)]">No se pudo cargar la actividad.</p>}
         {activity?.length === 0 && <p className="mt-3 text-sm text-[var(--p-muted)]">Aún no hay operaciones registradas.</p>}
         {activity && activity.length > 0 && (
