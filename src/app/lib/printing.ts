@@ -59,7 +59,7 @@ export function readPrinting(settings: unknown): PrintingSettings {
     agentToken: typeof p?.agentToken === "string" ? p.agentToken : null,
     agentSeenAt: typeof p?.agentSeenAt === "string" ? p.agentSeenAt : null,
     autoKitchen: p?.autoKitchen !== false,
-    autoReceipt: p?.autoReceipt !== false,
+    autoReceipt: p?.autoReceipt === true,
     skipPreview: p?.skipPreview === true,
     printers: list.map(parsePrinter).filter((x): x is Printer => x !== null),
   };
@@ -523,7 +523,7 @@ export async function previewOrderPrint(orderId: string, kind: "KITCHEN" | "RECE
 // Al entrar un pedido (ya pagado si era online): comanda; y ticket si se cobró en la Caja.
 export async function printOnNewOrder(orderId: string, drawer = true): Promise<void> {
   try {
-    const o = await prisma.order.findUnique({ where: { id: orderId }, select: { status: true, source: true, paymentStatus: true, kitchenAt: true, tenant: { select: { settings: true } } } });
+    const o = await prisma.order.findUnique({ where: { id: orderId }, select: { status: true, source: true, paymentStatus: true, paymentMethod: true, cashPartCents: true, tenantId: true, storeId: true, kitchenAt: true, tenant: { select: { settings: true } } } });
     if (!o || o.status === "AWAITING_PAYMENT" || o.status === "CANCELLED") return;
     const cfg = readPrinting(o.tenant.settings);
     const kinds: ("KITCHEN" | "RECEIPT")[] = [];
@@ -533,7 +533,10 @@ export async function printOnNewOrder(orderId: string, drawer = true): Promise<v
       kinds.push("KITCHEN");
       if (o.kitchenAt) await prisma.order.update({ where: { id: orderId }, data: { kitchenPrintedAt: new Date() } });
     }
-    if (cfg.autoReceipt && o.source !== "ONLINE" && o.paymentStatus === "PAID") kinds.push("RECEIPT");
+    if (o.source !== "ONLINE" && o.paymentStatus === "PAID") {
+      if (cfg.autoReceipt) kinds.push("RECEIPT");
+      else if (drawer && o.storeId && (o.paymentMethod === "CASH" || o.cashPartCents > 0)) await enqueueCashDrawer(o.tenantId, o.storeId, prisma);
+    }
     if (kinds.length) await enqueueOrderPrints(orderId, kinds, { drawer });
   } catch (err) {
     console.error("[printOnNewOrder]", err instanceof Error ? err.message : err);
@@ -571,8 +574,10 @@ export async function enqueueTablePrint(orderId: string, what: { kind: "ROUND"; 
 // Mesas: al cobrar, el ticket (factura simplificada) si se imprime solo al cobrar.
 export async function printTablePayment(orderId: string, drawer = true): Promise<void> {
   try {
-    const o = await prisma.order.findUnique({ where: { id: orderId }, select: { tenant: { select: { settings: true } } } });
-    if (o && readPrinting(o.tenant.settings).autoReceipt) await enqueueOrderPrints(orderId, ["RECEIPT"], { drawer });
+    const o = await prisma.order.findUnique({ where: { id: orderId }, select: { tenantId: true, storeId: true, paymentMethod: true, cashPartCents: true, paymentStatus: true, tenant: { select: { settings: true } } } });
+    if (!o || o.paymentStatus !== "PAID") return;
+    if (readPrinting(o.tenant.settings).autoReceipt) await enqueueOrderPrints(orderId, ["RECEIPT"], { drawer });
+    else if (drawer && o.storeId && (o.paymentMethod === "CASH" || o.cashPartCents > 0)) await enqueueCashDrawer(o.tenantId, o.storeId, prisma);
   } catch (err) {
     console.error("[printTablePayment]", err instanceof Error ? err.message : err);
   }

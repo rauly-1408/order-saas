@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { coverage, linesForPrinter, parsePrinter, FREE_CATEGORY, type LineCategories, type Printer } from "../printing";
+import { coverage, linesForPrinter, parsePrinter, readPrinting, FREE_CATEGORY, type LineCategories, type Printer } from "../printing";
 
 const printer = (categories: string[] | null): Printer => ({ ...(parsePrinter({ host: "192.168.1.31", roles: ["kitchen"] }) as Printer), categories });
 const cats: LineCategories = {
@@ -79,5 +79,15 @@ describe("Impresión · comandas por categoría", () => {
   });
   it("si alguna impresora lo imprime todo, no hay nada sin impresora", () => {
     expect(coverage([printer(null), printer(["bebidas"])])).toBeNull();
+  });
+});
+
+describe("Ticket tras el cobro", () => {
+  it("por defecto pregunta y mantiene las comandas automáticas", () => {
+    expect(readPrinting({})).toMatchObject({ autoReceipt: false, autoKitchen: true });
+  });
+  it("respeta la elección explícita del restaurante", () => {
+    expect(readPrinting({ printing: { autoReceipt: true } }).autoReceipt).toBe(true);
+    expect(readPrinting({ printing: { autoReceipt: false } }).autoReceipt).toBe(false);
   });
 });

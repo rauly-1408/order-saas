@@ -6,6 +6,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { STORE_VARS } from "../storeVars";
 import RoundComposer from "./RoundComposer";
+import ReceiptChoice from "../ReceiptChoice";
 import { NameSheet, PAY_LABEL, Sheet, Stepper, euros, hhmm, minutesSince, parseEuros, post, usePortal, type Cuenta, type CuentaLine, type Table } from "./shared";
 import { loadLocal, saveLocal, sendOrQueue, type Sent } from "../outbox";
 import { cuentaKey, isOffline, isPendingLine, pendingRoundsAsCuenta, type TableOverlay } from "./offline";
@@ -440,6 +441,7 @@ export default function CuentaView({ tenant, table, overlay, offlineFreeTables, 
       )}
       {paying && (
         <PaySheet
+          tenant={tenant}
           data={data}
           send={async (body, label) => {
             const t = target(body);
@@ -599,9 +601,9 @@ function CollabRow({ order, busy, onApply }: { order: Cuenta["order"]; busy: boo
 }
 
 // Cobrar: todo, por productos (cada uno lo suyo) o a partes iguales.
-type PayResult = { closed: boolean; totalCents: number; changeCents: number | null; invoiceNumber: string | null };
+type PayResult = { paidOrderId: string; askReceipt: boolean; closed: boolean; totalCents: number; changeCents: number | null; invoiceNumber: string | null };
 
-function PaySheet({ data, send, onClose, onPaid }: { data: Cuenta; send: (body: Record<string, unknown>, label: string) => Promise<Sent<PayResult>>; onClose: () => void; onPaid: (r: { closed: boolean }) => void }) {
+function PaySheet({ tenant, data, send, onClose, onPaid }: { tenant: string; data: Cuenta; send: (body: Record<string, unknown>, label: string) => Promise<Sent<PayResult>>; onClose: () => void; onPaid: (r: { closed: boolean }) => void }) {
   const lines = useMemo(() => data.rounds.flatMap((r) => r.lines), [data]);
   const [split, setSplit] = useState<Split>("all");
   const [units, setUnits] = useState<Record<string, number>>({});
@@ -612,7 +614,7 @@ function PaySheet({ data, send, onClose, onPaid }: { data: Cuenta; send: (body: 
   const [cashPart, setCashPart] = useState("");
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
-  const [done, setDone] = useState<{ total: number; change: number | null; invoice: string | null; closed: boolean; queued: boolean } | null>(null);
+  const [done, setDone] = useState<{ orderId?: string; askReceipt?: boolean; total: number; change: number | null; invoice: string | null; closed: boolean; queued: boolean } | null>(null);
 
   const total = data.order.totalCents;
   const pickedGross = lines.reduce((a, l) => a + Math.round((l.totalCents * (units[l.id] ?? 0)) / l.quantity), 0);
@@ -647,7 +649,7 @@ function PaySheet({ data, send, onClose, onPaid }: { data: Cuenta; send: (body: 
       );
       // Sin conexión: el cobro queda guardado; el cambio se calcula aquí.
       if (r.queued) setDone({ total: amount, change: tenderedCents != null ? tenderedCents - amount : null, invoice: null, closed: !picked, queued: true });
-      else setDone({ total: r.data.totalCents, change: r.data.changeCents, invoice: r.data.invoiceNumber, closed: r.data.closed, queued: false });
+      else setDone({ orderId: r.data.paidOrderId, askReceipt: r.data.askReceipt, total: r.data.totalCents, change: r.data.changeCents, invoice: r.data.invoiceNumber, closed: r.data.closed, queued: false });
     } catch (e) {
       setError(e instanceof Error ? e.message : "No se pudo cobrar");
     } finally {
@@ -661,6 +663,7 @@ function PaySheet({ data, send, onClose, onPaid }: { data: Cuenta; send: (body: 
         title="Cobrado"
         onClose={() => onPaid({ closed: done.closed })}
         footer={
+          done.askReceipt && done.orderId ? <ReceiptChoice tenant={tenant} orderId={done.orderId} onContinue={() => onPaid({ closed: done.closed })} /> :
           <button type="button" onClick={() => onPaid({ closed: done.closed })} className="p-press w-full rounded-2xl bg-[var(--p-ink)] py-3.5 text-sm font-semibold text-white">
             {done.closed ? "Volver a mesas" : "Seguir con la mesa"}
           </button>
@@ -675,7 +678,7 @@ function PaySheet({ data, send, onClose, onPaid }: { data: Cuenta; send: (body: 
             </p>
           )}
           {done.invoice && <p className="mt-3 text-sm text-[var(--p-muted)]">Factura simplificada {done.invoice}</p>}
-          {done.queued && <p className="mt-3 rounded-2xl bg-amber-50 px-3 py-2 text-sm text-amber-900">Sin conexión: el cobro queda guardado y se registra (con su factura y su ticket) al volver internet.</p>}
+          {done.queued && <p className="mt-3 rounded-2xl bg-amber-50 px-3 py-2 text-sm text-amber-900">Sin conexión: el cobro queda guardado y se registra al volver internet. Podrás imprimir el ticket desde Caja.</p>}
           <p className="mt-2 text-sm text-[var(--p-muted)]">{done.closed ? "La mesa queda libre." : "El resto sigue en la mesa."}</p>
         </div>
       </Sheet>

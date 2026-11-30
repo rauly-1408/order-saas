@@ -59,7 +59,7 @@ export async function PUT(req: NextRequest) {
     ...prev,
     agentToken: typeof prev.agentToken === "string" ? prev.agentToken : newAgentToken(),
     autoKitchen: b.autoKitchen !== false,
-    autoReceipt: b.autoReceipt !== false,
+    autoReceipt: b.autoReceipt === true,
     skipPreview: b.skipPreview === true,
     printers,
   };

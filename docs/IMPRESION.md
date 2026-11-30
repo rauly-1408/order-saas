@@ -80,3 +80,7 @@ Cada local decide cómo sale su ticket, con **vista previa en directo** (el mism
 - **QR a la tienda online** para el próximo pedido.
 
 Se guarda en `settings.ticket` (`lib/ticketSettings.ts`, se limpia al guardar en `PATCH /api/admin/[tenant]`).
+
+### Ticket tras cobrar
+
+En Caja y Mesas, con impresión automática del ticket desactivada, el cobro ofrece «Imprimir ticket» o «No imprimir». La venta y factura se registran antes de elegir. Las comandas automáticas no cambian. Sin conexión, el ticket se puede recuperar desde Caja después de sincronizar. Los restaurantes pueden optar explícitamente por impresión automática en Configuración → Impresoras.

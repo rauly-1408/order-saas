@@ -1,6 +1,7 @@
 "use client";
 
 import PinFields from "../../../PinFields";
+import { attendanceDuration } from "@/app/lib/attendance";
 import { ask } from "@/app/lib/dialog";
 import { useEffect, useState } from "react";
 import { accessOf, canCancelOrder, EMPLOYEE_PERMISSIONS, PUESTOS, puestoOf, type EmployeePermission, type EmployeePermissions, type Puesto } from "@/app/lib/roles";
@@ -42,6 +43,7 @@ type User = {
   lastLoginAt: string | null;
   attendanceStatus: string;
   attendanceSince: string | null;
+  attendanceTotals?: { entry: string; work: number; breaks: number };
   hasCashPin: boolean;
   me: boolean;
 };
@@ -104,6 +106,7 @@ export default function Usuarios({ tenant, overview = false }: { tenant: string;
   const [adding, setAdding] = useState(false);
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState<"all" | keyof typeof workStates>("all");
+  const [storeFilter, setStoreFilter] = useState("");
   const [positionFilter, setPositionFilter] = useState<"all" | Puesto>("all");
   const [showMatrix, setShowMatrix] = useState(false); // la tabla de permisos, plegada
   const [secret, setSecret] = useState<{ email: string; password: string; emailed: boolean } | null>(null);
@@ -121,6 +124,29 @@ export default function Usuarios({ tenant, overview = false }: { tenant: string;
         setCategories(d.categories ?? []);
       })
       .catch(() => setMsg({ ok: false, text: "No se pudieron cargar los usuarios" }));
+  }, [api]);
+
+  useEffect(() => {
+    let stopped = false;
+    let pending = false;
+    const refresh = async () => {
+      if (pending || document.hidden) return;
+      pending = true;
+      try {
+        const response = await fetch(api, { cache: "no-store" });
+        if (!response.ok) return;
+        const data: { users: User[] } = await response.json();
+        if (!stopped) setUsers(current => current?.map(u => {
+          const fresh = data.users.find(v => v.id === u.id);
+          return fresh ? { ...u, attendanceStatus: fresh.attendanceStatus, attendanceSince: fresh.attendanceSince, attendanceTotals: fresh.attendanceTotals } : u;
+        }) ?? null);
+      } catch { /* Keep last known state until next refresh. */ }
+      finally { pending = false; }
+    };
+    const timer = setInterval(() => void refresh(), 15000);
+    const onVisible = () => { if (!document.hidden) void refresh(); };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => { stopped = true; clearInterval(timer); document.removeEventListener("visibilitychange", onVisible); };
   }, [api]);
 
   async function call(kind: string, method: string, body: unknown, email?: string) {
@@ -163,7 +189,7 @@ export default function Usuarios({ tenant, overview = false }: { tenant: string;
 
   const storeName = (id: string | null) => (id ? stores.find((s) => s.id === id)?.name ?? "—" : "Todos los locales");
   const sectionNames = (ids: string[]) => categories.filter((c) => ids.includes(c.id)).map((c) => c.name);
-  const visibleUsers = (users ?? []).filter((u) => (status === "all" || workState(u) === status) && (positionFilter === "all" || puestoOf(u) === positionFilter) && `${u.name ?? ""} ${u.email ?? ""} ${puestoName(puestoOf(u))}`.toLocaleLowerCase("es").includes(search.trim().toLocaleLowerCase("es")));
+  const visibleUsers = (users ?? []).filter((u) => (status === "all" || workState(u) === status) && (positionFilter === "all" || puestoOf(u) === positionFilter) && (!storeFilter || u.storeId === storeFilter) && `${u.name ?? ""} ${u.email ?? ""} ${puestoName(puestoOf(u))}`.toLocaleLowerCase("es").includes(search.trim().toLocaleLowerCase("es")));
   const formHint = PUESTOS.find((p) => p.key === form.puesto)!.hint;
 
   return (
@@ -183,6 +209,7 @@ export default function Usuarios({ tenant, overview = false }: { tenant: string;
             <div className="grid gap-2 sm:grid-cols-2">
               <input aria-label="Buscar empleados" placeholder="Buscar por nombre, email o puesto" value={search} onChange={(e) => setSearch(e.target.value)} className={input} />
               <select aria-label="Estado del empleado" value={status} onChange={(e) => setStatus(e.target.value as typeof status)} className={input}><option value="all">Todos los estados</option>{Object.entries(workStates).map(([key, state]) => <option key={key} value={key}>{state.label}</option>)}</select>
+              <select aria-label="Filtrar por local" className={input} value={storeFilter} onChange={e => setStoreFilter(e.target.value)}><option value="">Todos los locales</option>{stores.map(store => <option key={store.id} value={store.id}>{store.name}</option>)}</select>
               <select aria-label="Filtrar por puesto" value={positionFilter} onChange={e => setPositionFilter(e.target.value as typeof positionFilter)} className={input}><option value="all">Todos los puestos</option>{PUESTOS.map(p => <option key={p.key} value={p.key}>{p.label}</option>)}</select>
             </div>
             {visibleUsers.length === 0 && <p className="py-4 text-center text-sm text-[var(--p-muted)]">No hay empleados que coincidan con los filtros.</p>}
@@ -195,10 +222,10 @@ export default function Usuarios({ tenant, overview = false }: { tenant: string;
             {visibleUsers.map((u) => {
               const puesto = puestoOf(u);
               const editing = edit === u.id;
-              const state = workStates[workState(u)];
+              const state = workStates[u.attendanceStatus === "WORKING" || u.attendanceStatus === "ON_BREAK" ? u.attendanceStatus : "OFF_SHIFT"];
               const title = u.name || u.email?.split("@")[0] || "Empleado";
               const meta = [
-                u.role === "STORE_MANAGER" && stores.length > 1 ? storeName(u.storeId) : null,
+                storeName(u.storeId),
                 puesto === "CAMARERO" ? (accessOf(u).cobrar ? "Puede cobrar" : "No cobra") : null,
                 isStation(puesto) ? `Ve: ${sectionNames(u.stationCategoryIds).join(", ") || "ninguna sección"}` : null,
                 accessOf(u).takings ? "Ve lo recaudado" : null,
@@ -216,11 +243,13 @@ export default function Usuarios({ tenant, overview = false }: { tenant: string;
                         {u.me && <span className="text-sm font-normal text-[var(--p-muted)]">(tú)</span>}
                         <span className="rounded-full bg-black/[0.05] px-2 py-0.5 text-[11px] font-semibold text-[var(--p-ink)]">{puestoName(puesto)}</span>
                         <span className={`text-xs font-semibold ${state.color}`}>{state.label}</span>
+                        {!u.active && <span className="text-xs font-semibold text-red-700">Cuenta desactivada</span>}
                       </p>
                       <p className="truncate text-xs text-[var(--p-muted)]">{editing ? u.email : meta.join(" · ")}</p>
                       {editing && <p className="line-clamp-2 text-xs text-[var(--p-muted)]">{meta.join(" · ")}</p>}
+                      {u.attendanceTotals && <p className="mt-1 break-words text-xs text-[var(--p-muted)]">{`Entrada ${new Date(u.attendanceTotals.entry).toLocaleTimeString("es-ES", { timeZone: "Europe/Madrid", hour: "2-digit", minute: "2-digit" })} · ${attendanceDuration(u.attendanceTotals.work)} efectivas · ${attendanceDuration(u.attendanceTotals.breaks)} de pausa`}</p>}
                     </div>
-                    {overview ? null : u.me ? (
+                    {overview ? <button type="button" className={ghostBtn} aria-expanded={editing} onClick={() => setEdit(editing ? null : u.id)}>{editing ? "Cerrar ficha" : "Ver ficha"}</button> : u.me ? (
                       <a href="#mi-contrasena" className="shrink-0 text-xs font-semibold text-[var(--p-muted)] hover:text-[var(--p-ink)]">
                         Mi contraseña
                       </a>
@@ -231,6 +260,7 @@ export default function Usuarios({ tenant, overview = false }: { tenant: string;
                     )}
                   </div>
 
+                  {overview && editing && <dl className="mt-3 grid gap-2 break-words text-sm sm:grid-cols-2"><div><dt>Puesto</dt><dd>{puestoName(puesto)}</dd></div><div><dt>Local</dt><dd>{storeName(u.storeId)}</dd></div><div><dt>Correo</dt><dd>{u.email || "Sin correo"}</dd></div><div><dt>Cuenta</dt><dd>{u.active ? "Habilitada" : "Desactivada"}</dd></div></dl>}
                   {!overview && editing && (
                     <div className="mt-4 border-t border-[var(--p-line)] pt-4">
                       <div className="grid gap-4 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
