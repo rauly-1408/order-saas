@@ -190,11 +190,13 @@ export default function Usuarios({ tenant, overview = false }: { tenant: string;
 
                   {!overview && editing && (
                     <div className="mt-4 border-t border-[var(--p-line)] pt-4">
+                      <div className="grid gap-4 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
+                      <div className="min-w-0 space-y-3">
                       <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-[var(--p-muted)]">Puesto y acceso</p>
-                      <div className="grid gap-3 sm:grid-cols-2">
+                      <div className="grid gap-3">
                         <label className="text-xs text-[var(--p-muted)]">
                           Puesto
-                          <select value={puesto} onChange={(e) => call(`puesto-${u.id}`, "PATCH", { id: u.id, puesto: e.target.value })} disabled={!!busy} className={`${input} mt-1 !bg-[var(--p-surface)] border border-[var(--p-line)]`}>
+                          <select value={puesto} onChange={(e) => call(`puesto-${u.id}`, "PATCH", { id: u.id, puesto: e.target.value })} disabled={!!busy} className={`${input} mt-1 w-full !bg-[var(--p-bg)] !border !border-[var(--p-line)]`}>
                             {PUESTOS.map((p) => (
                               <option key={p.key} value={p.key}>
                                 {p.label}
@@ -217,7 +219,7 @@ export default function Usuarios({ tenant, overview = false }: { tenant: string;
                         )}
                       </div>
                       <p className="mt-2 text-xs text-[var(--p-muted)]">{PUESTOS.find((p) => p.key === puesto)!.hint}</p>
-                      <div className="mt-4 rounded-xl border border-[var(--p-line)] px-3"><p className="pt-3 text-xs font-semibold uppercase tracking-wide text-[var(--p-muted)]">Permisos</p><div className="divide-y divide-[var(--p-line)]">
+                      <div className="rounded-xl border border-[var(--p-line)] px-3"><p className="pt-3 text-xs font-semibold uppercase tracking-wide text-[var(--p-muted)]">Permisos</p><div className="divide-y divide-[var(--p-line)]">
                         {puesto === "CAMARERO" && <Toggle checked={u.canCharge} onChange={(v) => !busy && call(`charge-${u.id}`, "PATCH", { id: u.id, canCharge: v })} label="Puede cobrar" hint="Cobra las mesas y los pedidos al entregarlos." />}
                         <Toggle checked={u.seesTakings} onChange={(v) => !busy && call(`takings-${u.id}`, "PATCH", { id: u.id, seesTakings: v })} label="Ve lo recaudado" hint="Ventas del día, informes y caja." />
                       </div></div>
@@ -227,8 +229,11 @@ export default function Usuarios({ tenant, overview = false }: { tenant: string;
                           <Sections categories={categories} value={u.stationCategoryIds} disabled={!!busy} onChange={(ids) => call(`sec-${u.id}`, "PATCH", { id: u.id, stationCategoryIds: ids })} />
                         </div>
                       )}
+                      </div>
+                      <div className="min-w-0 space-y-3 rounded-xl border border-[var(--p-line)] p-3 sm:p-4">
+                        <p className="text-xs font-semibold uppercase tracking-wide text-[var(--p-muted)]">Seguridad y acceso</p>
                       {u.role === "STORE_MANAGER" && (
-                        <form className="mt-4 space-y-2" onSubmit={async (event) => {
+                        <form className="space-y-2" onSubmit={async (event) => {
                           event.preventDefault();
                           const form = event.currentTarget;
                           const cashPin = new FormData(form).get("cashPin");
@@ -237,10 +242,10 @@ export default function Usuarios({ tenant, overview = false }: { tenant: string;
                             toast("PIN de Caja guardado", true);
                           }
                         }}>
-                          <label className="block text-sm font-semibold">PIN de Caja
-                            <input name="cashPin" type="password" inputMode="numeric" autoComplete="new-password" pattern="[0-9]{6}" maxLength={6} placeholder="Seis cifras" required className={`${input} mt-1 max-w-48`} />
-                          </label>
+                          <label htmlFor={`cash-pin-${u.id}`} className="block text-sm font-semibold">PIN de Caja</label>
+                          <p className="text-xs text-[var(--p-muted)]">{u.hasCashPin ? "PIN configurado" : "Sin PIN configurado"} · 6 cifras</p>
                           <div className="flex flex-wrap items-center gap-2">
+                            <input id={`cash-pin-${u.id}`} name="cashPin" type="password" inputMode="numeric" autoComplete="new-password" pattern="[0-9]{6}" maxLength={6} placeholder="Seis cifras" required className={`${input} !w-auto min-w-0 flex-1`} />
                             <button type="submit" disabled={!!busy} className={`${ghostBtn} !min-h-10 !px-4 !py-0 text-sm`}>{u.hasCashPin ? "Cambiar PIN" : "Asignar PIN"}</button>
                             {u.hasCashPin && <button type="button" disabled={!!busy} onClick={async () => {
                               if (await ask("¿Quitar el PIN de Caja de este empleado?")) await call(`pin-${u.id}`, "PATCH", { id: u.id, cashPin: null });
@@ -248,7 +253,7 @@ export default function Usuarios({ tenant, overview = false }: { tenant: string;
                           </div>
                         </form>
                       )}
-                      <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--p-line)] pt-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--p-line)] pt-3">
                         <button type="button" disabled={!!busy} onClick={async () => (await ask(`¿Crear una contraseña nueva para ${u.email}?`)) && call(`pw-${u.id}`, "PATCH", { id: u.id, resetPassword: true }, u.email)} className={`${ghostBtn} !min-h-10 !px-4 !py-0 text-sm`}>
                           Restablecer contraseña
                         </button>
@@ -260,6 +265,8 @@ export default function Usuarios({ tenant, overview = false }: { tenant: string;
                         >
                           {u.active ? "Desactivar" : "Activar"}
                         </button>
+                      </div>
+                      </div>
                       </div>
                     </div>
                   )}
