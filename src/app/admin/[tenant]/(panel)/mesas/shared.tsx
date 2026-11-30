@@ -8,7 +8,7 @@ import { STORE_VARS } from "../storeVars";
 
 export type Shape = "SQUARE" | "ROUND";
 // orderId null: abierta sin conexión, aún sin cuenta en el servidor. pending: tiene algo sin enviar.
-export type TableOpen = { orderId: string | null; orderNumber: number | null; label?: string | null; guests: number | null; totalCents: number; openedAt: string; billRequested: boolean; waiter: string | null; lines: number; rounds: number; lastRoundAt: string | null; pending?: boolean; joinedTo?: string | null; joined?: string[] }; // joinedTo: esta mesa va junta en la cuenta de esa otra; joined: las que lleva juntas
+export type TableOpen = { orderId: string | null; orderNumber: number | null; label?: string | null; guests: number | null; totalCents: number; openedAt: string; billRequested: boolean; waiter: string | null; lines: number; readyUnits?: number; rounds: number; lastRoundAt: string | null; pending?: boolean; joinedTo?: string | null; joined?: string[] }; // joinedTo: esta mesa va junta en la cuenta de esa otra; joined: las que lleva juntas
 // reservation: la próxima reserva de hoy con esa mesa asignada (Reservas). Ver docs/RESERVAS.md
 export type TableBooking = { id: string; at: string; name: string; guests: number; pending: boolean };
 export type Table = { id: string; name: string; zone: string; seats: number; shape: Shape; posX: number | null; posY: number | null; open: TableOpen | null; reservation?: TableBooking | null };
