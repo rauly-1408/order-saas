@@ -1,5 +1,6 @@
 "use client";
 
+import PinFields from "../PinFields";
 import { useEffect, useState } from "react";
 import { notifyTerminalIdentity, terminalRequest } from "../CashTerminalClient";
 
@@ -9,6 +10,7 @@ export default function CashTerminalLogin({ tenant, tenantName }: { tenant: stri
   const [employees, setEmployees] = useState<Employee[] | null>(null);
   const [employeeId, setEmployeeId] = useState("");
   const [pin, setPin] = useState("");
+  const [legacyPin, setLegacyPin] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -55,11 +57,14 @@ export default function CashTerminalLogin({ tenant, tenantName }: { tenant: stri
                 {employees.map((employee) => <option key={employee.id} value={employee.id}>{employee.name}</option>)}
               </select>
             </label>
-            <label className="block text-sm font-semibold">PIN de empleado
-              <input className="mt-1 block min-h-12 w-full rounded-xl border border-[var(--p-line)] px-3" type="password" inputMode="numeric" autoComplete="off" value={pin} onChange={(event) => setPin(event.target.value.replace(/[^0-9]/g, "").slice(0, 6))} />
-            </label>
-            <button type="submit" className="p-press min-h-12 w-full rounded-xl bg-[var(--p-brand)] font-semibold text-[var(--p-on-brand)] disabled:opacity-50" disabled={busy || !employeeId || pin.length !== 4 && pin.length !== 6}>
-              {busy ? "Desbloqueando…" : "Entrar con PIN"}
+            {legacyPin ? (
+              <label className="block text-sm font-semibold">PIN anterior de seis cifras
+                <input className="mt-1 block min-h-12 w-full rounded-xl border border-[var(--p-line)] px-3" type="password" inputMode="numeric" autoComplete="off" value={pin} onChange={(event) => setPin(event.target.value.replace(/[^0-9]/g, "").slice(0, 6))} disabled={busy} />
+              </label>
+            ) : <div className="space-y-2"><p className="text-sm font-semibold">PIN de cuatro cifras</p><PinFields value={pin} onChange={setPin} disabled={busy} /></div>}
+            <button type="button" className="text-sm underline" disabled={busy} onClick={() => { setPin(""); setLegacyPin(!legacyPin); }}>{legacyPin ? "Usar PIN de cuatro cifras" : "Introducir PIN anterior de seis cifras"}</button>
+            <button type="submit" className="p-press min-h-12 w-full rounded-xl bg-[var(--p-brand)] font-semibold text-[var(--p-on-brand)] disabled:opacity-50" disabled={busy || !employeeId || pin.length !== (legacyPin ? 6 : 4)}>
+              {busy ? "Desbloqueando…" : "Desbloquear Caja"}
             </button>
           </>
         ) : employees && <p className="text-sm">El gerente debe asignar un PIN a los empleados con acceso a Caja.</p>}
