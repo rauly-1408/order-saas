@@ -3,6 +3,8 @@
 // DELIVERED y pagado, con su factura simplificada (VeriFactu) como cualquier
 // cobro de la Caja. Ver docs/MESAS.md
 import { Prisma } from "@prisma/client";
+import { bestPromotion, promotionLiveAt, type PromotionChannel } from "@/app/lib/promotions";
+import { tenantTimeZone, wallClockIn } from "@/app/lib/time";
 import { prisma } from "@/app/lib/prisma";
 import { collaboratorByCode, collaboratorDiscountCents, commissionCents } from "@/app/lib/collaborators";
 import { applyStockDeltas, orderConsumption, type ConsumptionItem, perOrderConsumables } from "@/app/lib/inventory";
@@ -65,10 +67,24 @@ function withCollab(subtotal: number, terms: CollabTerms) {
 
 // Totales de la cuenta a partir de sus líneas (nunca sumando a ojo). Devuelve lo que se cobra.
 async function recompute(tx: Tx, orderId: string): Promise<number> {
-  const agg = await tx.orderLine.aggregate({ where: { orderId }, _sum: { totalCents: true } });
-  const order = await tx.order.findUniqueOrThrow({ where: { id: orderId }, select: { collaboratorId: true } });
-  const t = withCollab(agg._sum.totalCents ?? 0, await collabTerms(tx, order.collaboratorId));
-  await tx.order.update({ where: { id: orderId }, data: { ...t, feesCents: 0 } });
+  const lines = await tx.orderLine.findMany({ where: { orderId } });
+  const order = await tx.order.findUniqueOrThrow({ where: { id: orderId }, select: { collaboratorId: true, tenantId: true, tenant: { select: { settings: true, addons: true } } } });
+  const subtotal = lines.reduce((sum, line) => sum + line.totalCents, 0);
+  const terms = await collabTerms(tx, order.collaboratorId);
+  const t = withCollab(subtotal, terms);
+  const now = new Date();
+  const clock = wallClockIn(tenantTimeZone(order.tenant.settings), now);
+  const promos = order.tenant.addons.includes("RETENTION") ? await tx.promotion.findMany({ where: { tenantId: order.tenantId, active: true }, orderBy: { createdAt: "asc" } }) : [];
+  const rules = promos.map(p => ({ ...p, salesChannels: p.salesChannels as PromotionChannel[] })).filter(p => promotionLiveAt(p, now, clock));
+  const promo = bestPromotion(rules, { subtotalCents: subtotal, feesCents: 0, channel: "TAKEAWAY", salesChannel: "TABLE", firstOrder: null, lines: lines.map(l => ({ key: l.id, productId: l.productId, categoryId: null, unitBaseCents: l.basePriceCents, quantity: l.quantity })) });
+  const winner = promo && promo.discountCents > t.discountCents ? promo : null;
+  if (winner) {
+    t.discountCents = winner.discountCents;
+    t.collaboratorDiscountCents = 0;
+    t.totalCents = subtotal - winner.discountCents;
+    t.commissionCents = terms ? commissionCents(t.totalCents, terms.commissionPct) : 0;
+  }
+  await tx.order.update({ where: { id: orderId }, data: { ...t, feesCents: 0, promotionId: winner?.promotion.id ?? null, promotionDiscountCents: winner?.discountCents ?? 0 } });
   return t.totalCents;
 }
 
@@ -280,6 +296,10 @@ export async function payTable(
         return { paidOrderId: done.id, orderNumber: done.orderNumber, totalCents: done.totalCents, closed: true };
       }
 
+      // Hasta disponer de reparto persistente, no perder ni duplicar una promoción al dividir.
+      await recompute(tx, orderId);
+      const current = await tx.order.findUniqueOrThrow({ where: { id: orderId }, select: { promotionDiscountCents: true } });
+      if (current.promotionDiscountCents > 0) throw new TableError("Esta cuenta tiene una promoción automática. Cobra la cuenta completa por ahora.");
       // Cuenta por separado: un pedido nuevo de la misma mesa con lo elegido.
       let total = 0;
       const moves: { line: (typeof lines)[number]; qty: number; movedTotal: number; movedDiscount: number }[] = [];
