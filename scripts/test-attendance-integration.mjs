@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { randomBytes, randomUUID, scryptSync } from "node:crypto";
+import { randomBytes, scryptSync } from "node:crypto";
 import { PrismaClient } from "@prisma/client";
 
 const origin = new URL(process.env.ATTENDANCE_TEST_ORIGIN ?? "http://127.0.0.1:3030");
