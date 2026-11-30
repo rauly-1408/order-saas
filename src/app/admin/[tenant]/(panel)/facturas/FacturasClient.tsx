@@ -246,8 +246,8 @@ export default function FacturasClient({ tenant, initialOrder, initialTicket }: 
       {!creating && <>
       <section className="rounded-2xl bg-[var(--p-surface)] shadow-[0_1px_2px_rgba(0,0,0,0.04)]">
         <div className="space-y-3 p-3 sm:p-5">
-          <div className="grid grid-cols-4 gap-1 rounded-xl bg-[var(--p-bg)] p-1" role="group" aria-label="Tipo de documento">
-            {[["all","Todos"],["F2","Tickets"],["F1","Facturas"],["R","Rectificativas"]].map(([value,label]) => <button key={value} type="button" aria-pressed={historyType === value} onClick={() => {setHistoryType(value);setSelectedIds([]);}} className={`min-h-11 min-w-0 rounded-lg px-0.5 text-[11px] font-semibold sm:text-sm ${historyType === value ? "bg-[var(--p-surface)] shadow-sm text-[var(--p-ink)]" : "text-[var(--p-muted)]"}`}>{label}</button>)}
+          <div className="flex min-w-0 max-w-full gap-1 overflow-x-auto rounded-xl bg-[var(--p-bg)] p-1" role="group" aria-label="Tipo de documento">
+            {[["all","Todos"],["F2","Tickets"],["F1","Facturas"],["R","Rectificativas"]].map(([value,label]) => <button key={value} type="button" aria-pressed={historyType === value} onClick={() => {setHistoryType(value);setSelectedIds([]);}} className={`min-h-11 flex-1 shrink-0 whitespace-nowrap rounded-lg px-3 text-sm font-semibold ${historyType === value ? "bg-[var(--p-surface)] shadow-sm text-[var(--p-ink)]" : "text-[var(--p-muted)]"}`}>{label}</button>)}
           </div>
           <div className="flex min-w-0 items-center gap-2">
             <div className="flex min-w-0 flex-1 items-center gap-2 rounded-xl bg-[var(--p-bg)] px-3">
