@@ -41,4 +41,15 @@ describe.skipIf(!enabled)("Connect email dispatch", () => {
     expect(sendEmail).toHaveBeenCalledTimes(2);
     expect(vi.mocked(sendEmail).mock.calls[0][1]).toBe(vi.mocked(sendEmail).mock.calls[1][1]);
   });
+  it("uses separate keys per location and cancellation", async () => {
+    vi.mocked(sendEmail).mockResolvedValue(true);
+    const first = { ...scope, cancelledAt: new Date("2026-11-29T10:00:00Z") };
+    const second = { ...scope, cancelledAt: new Date("2026-11-30T10:00:00Z") };
+    await sendReservationEmail(first, "cancelled", msg);
+    await sendReservationEmail(second, "cancelled", msg);
+    await sendReservationEmail({ ...second, storeId: "another-store" }, "cancelled", msg);
+    const keys = vi.mocked(sendEmail).mock.calls.map(([, key]) => key);
+    expect(new Set(keys).size).toBe(3);
+  });
+
 });

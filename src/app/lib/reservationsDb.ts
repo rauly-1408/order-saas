@@ -148,6 +148,9 @@ export async function notifyReservation(id: string, event: "created" | "confirme
   try {
     const r = await prisma.reservation.findUnique({ where: { id }, include: { tenant: { select: { slug: true, name: true, settings: true } }, store: { select: { name: true, address: true } } } });
     if (!r) return;
+    if (event === "cancelled" && r.status !== "CANCELLED") return;
+    if (event === "confirmed" && r.status !== "CONFIRMED") return;
+    if (event === "created" && !["PENDING", "CONFIRMED", "WAITLIST"].includes(r.status)) return;
     const tz = tenantTimeZone(r.tenant.settings);
     const biz = readBusiness(r.tenant.settings);
     const when = reservationLabel(r.startsAt, tz, lang);

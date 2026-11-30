@@ -24,3 +24,17 @@ Configuración por tenant con overrides por local; autorización y aislamiento e
 3. Proveedores SMS/WhatsApp, webhooks y presupuestos.
 4. Métricas verificables, pruebas de concurrencia, aislamiento, accesibilidad y regresión.
 No declarar funcional un canal simulado. No publicar sin validar migraciones y pruebas.
+
+## Verificación del despacho por correo
+
+La clave de envío a Resend distingue restaurante, local, reserva, evento y
+versión para recordatorios, disponibilidad y cancelaciones. Los intentos
+concurrentes se coordinan en PostgreSQL. Un reintento conserva la clave
+original y requiere una nueva llamada al despachador. El proceso de cola
+transaccional y la programación autónoma de reintentos están pendientes.
+
+Para verificar la concurrencia, aplica las migraciones a una base PostgreSQL
+local en el esquema `connect_local`. Con `DATABASE_URL` apuntando a ese
+esquema mediante `127.0.0.1`, ejecuta
+`CONNECT_TEST_DATABASE=1 npm test -- reservationCommunication.integration`.
+Las pruebas simulan el proveedor y solo crean registros temporales.

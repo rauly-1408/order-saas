@@ -64,10 +64,11 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ te
       if (free < r.guests && b.force !== true) return NextResponse.json({ error: `A esa hora solo quedan ${Math.max(0, free)} plazas`, full: true }, { status: 409 });
       tableIds = (await optionsFor(r.storeId, r.startsAt, r.durationMinutes, r.guests, r.id)).find((o) => o.fits)?.tableIds ?? [];
     }
-    await prisma.reservation.update({
-      where: { id: r.id },
+    const changed = await prisma.reservation.updateMany({
+      where: { id: r.id, tenantId: tenant.id, storeId: r.storeId, status: r.status },
       data: { status: to, ...(tableIds && { tableIds }), ...(to === "CANCELLED" ? { cancelledAt: new Date(), cancelledBy: "RESTAURANT" } : { cancelledAt: null, cancelledBy: null }) },
     });
+    if (!changed.count) return NextResponse.json({ error: "La reserva cambió. Actualiza e inténtalo de nuevo." }, { status: 409 });
     if ((r.status === "PENDING" || r.status === "WAITLIST") && to === "CONFIRMED") after(() => notifyReservation(r.id, "confirmed"));
     if (to === "CANCELLED" && r.status !== "WAITLIST") after(() => notifyReservation(r.id, "cancelled"));
     // Se libera sitio: avisar a la lista de espera de ese día.

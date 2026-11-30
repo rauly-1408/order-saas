@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { prisma } from "@/app/lib/prisma";
 import { sendEmail } from "@/app/lib/email";
 
-type Scope = { tenantId: string; storeId: string; id: string; startsAt: Date };
+type Scope = { tenantId: string; storeId: string; id: string; startsAt: Date; cancelledAt?: Date | null };
 type Event = "created" | "confirmed" | "cancelled" | "waitlist_joined" | "waitlist_available" | "reminder" | "staff_created" | "staff_cancelled";
 
 const CLAIM_TIMEOUT_MS = 60_000;
@@ -11,8 +11,10 @@ const RETRY_WINDOW_MS = 20 * 60 * 60_000;
 const MAX_ATTEMPTS = 3;
 
 export async function sendReservationEmail(r: Scope, event: Event, msg: Parameters<typeof sendEmail>[0]): Promise<boolean> {
-  const identity = [r.tenantId, r.storeId, r.id, event,
-    event === "reminder" || event === "waitlist_available" ? r.startsAt.toISOString() : null];
+  const scheduledEvent = event === "reminder" || event === "waitlist_available";
+  const cancellation = event === "cancelled" || event === "staff_cancelled";
+  const version = scheduledEvent ? r.startsAt : cancellation ? r.cancelledAt : null;
+  const identity = [r.tenantId, r.storeId, r.id, event, version?.toISOString() ?? null];
   const dispatchKey = createHash("sha256").update(JSON.stringify(identity)).digest("hex");
   const scope = { tenantId: r.tenantId, storeId: r.storeId, reservationId: r.id, event };
   await prisma.reservationCommunication.createMany({
