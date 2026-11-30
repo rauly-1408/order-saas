@@ -1,5 +1,6 @@
 "use client";
 
+import PinFields from "../../../PinFields";
 import { ask } from "@/app/lib/dialog";
 import { useEffect, useState } from "react";
 import { PUESTOS, puestoOf, type Puesto } from "@/app/lib/roles";
@@ -78,6 +79,7 @@ export default function Usuarios({ tenant, overview = false }: { tenant: string;
   const [status, setStatus] = useState<"all" | "active" | "inactive">("all");
   const [showMatrix, setShowMatrix] = useState(false); // la tabla de permisos, plegada
   const [secret, setSecret] = useState<{ email: string; password: string; emailed: boolean } | null>(null);
+  const [pin, setPin] = useState("");
   const [busy, setBusy] = useState("");
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [pw, setPw] = useState({ current: "", next: "" });
@@ -182,7 +184,7 @@ export default function Usuarios({ tenant, overview = false }: { tenant: string;
                         Mi contraseña
                       </a>
                     ) : (
-                      <button type="button" onClick={() => setEdit(editing ? null : u.id)} aria-expanded={editing} className={`${ghostBtn} !min-h-10 shrink-0 !px-4 !py-0 text-sm`}>
+                      <button type="button" onClick={() => { setPin(""); setEdit(editing ? null : u.id); }} aria-expanded={editing} className={`${ghostBtn} !min-h-10 shrink-0 !px-4 !py-0 text-sm`}>
                         <span className="inline-flex items-center gap-2">{editing ? "Cerrar" : "Editar"}<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className={`h-4 w-4 transition-transform ${editing ? "rotate-180" : ""}`}><path d="m6 9 6 6 6-6" strokeLinecap="round" strokeLinejoin="round" /></svg></span>
                       </button>
                     )}
@@ -239,14 +241,15 @@ export default function Usuarios({ tenant, overview = false }: { tenant: string;
                           const cashPin = new FormData(form).get("cashPin");
                           if (await call(`pin-${u.id}`, "PATCH", { id: u.id, cashPin })) {
                             form.reset();
+                            setPin("");
                             toast("PIN de Caja guardado", true);
                           }
                         }}>
-                          <label htmlFor={`cash-pin-${u.id}`} className="block text-sm font-semibold">PIN de Caja</label>
-                          <p className="text-xs text-[var(--p-muted)]">{u.hasCashPin ? "PIN configurado" : "Sin PIN configurado"} · 6 cifras</p>
+                          <p className="text-sm font-semibold">PIN de Caja</p>
+                          <p className="text-xs text-[var(--p-muted)]">{u.hasCashPin ? "PIN configurado" : "Sin PIN configurado"} · 4 cifras</p>
                           <div className="flex flex-wrap items-center gap-2">
-                            <input id={`cash-pin-${u.id}`} name="cashPin" type="password" inputMode="numeric" autoComplete="new-password" pattern="[0-9]{6}" maxLength={6} placeholder="Seis cifras" required className={`${input} !w-auto min-w-0 flex-1`} />
-                            <button type="submit" disabled={!!busy} className={`${ghostBtn} !min-h-10 !px-4 !py-0 text-sm`}>{u.hasCashPin ? "Cambiar PIN" : "Asignar PIN"}</button>
+                            <PinFields value={pin} onChange={setPin} name="cashPin" disabled={!!busy} />
+                            <button type="submit" disabled={!!busy || pin.length !== 4} className={`${ghostBtn} !min-h-10 !px-4 !py-0 text-sm`}>{u.hasCashPin ? "Cambiar PIN" : "Asignar PIN"}</button>
                             {u.hasCashPin && <button type="button" disabled={!!busy} onClick={async () => {
                               if (await ask("¿Quitar el PIN de Caja de este empleado?")) await call(`pin-${u.id}`, "PATCH", { id: u.id, cashPin: null });
                             }} className="min-h-10 px-3 text-sm text-red-700">Quitar PIN</button>}

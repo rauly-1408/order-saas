@@ -5,7 +5,7 @@ import { accessOf, canManageTenant } from "@/app/lib/roles";
 export const CASH_TERMINAL_COOKIE = "cash_terminal";
 export const CASH_TERMINAL_DAYS = 30;
 export const CASH_IDLE_MS = 5 * 60_000;
-export const CASH_PIN = /^\d{6}$/;
+export const CASH_PIN = /^\d{4}$/;
 
 export function terminalTokenHash(token: string) {
   return createHash("sha256").update(token).digest("hex");

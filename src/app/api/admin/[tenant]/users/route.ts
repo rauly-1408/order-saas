@@ -120,7 +120,7 @@ export async function PATCH(req: NextRequest) {
   if (!chosen) return NextResponse.json({ error: "Puesto no válido" }, { status: 400 });
   const { role, position } = chosen;
   if (b.cashPin !== undefined && b.cashPin !== null && (role !== "STORE_MANAGER" || typeof b.cashPin !== "string" || !CASH_PIN.test(b.cashPin))) {
-    return NextResponse.json({ error: "El PIN del empleado debe tener seis cifras." }, { status: 400 });
+    return NextResponse.json({ error: "El PIN del empleado debe tener cuatro cifras." }, { status: 400 });
   }
   const pinChanged = b.cashPin !== undefined || role !== "STORE_MANAGER" && Boolean(user.cashPinHash);
   const cashPinHash = typeof b.cashPin === "string" ? await hashPassword(pinSecret(user.id, b.cashPin)) : null;

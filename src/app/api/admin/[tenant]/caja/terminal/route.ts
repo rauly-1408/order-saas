@@ -66,7 +66,7 @@ export async function POST(request: NextRequest, { params }: Context) {
   if (!device) return error("Este terminal no está habilitado.", 404);
 
   if (body?.action === "unlock") {
-    if (typeof body.employeeId !== "string" || typeof body.pin !== "string" || !CASH_PIN.test(body.pin)) return error("Elige un empleado e introduce su PIN de seis cifras.", 400);
+    if (typeof body.employeeId !== "string" || typeof body.pin !== "string" || !CASH_PIN.test(body.pin)) return error("Elige un empleado e introduce su PIN de cuatro cifras.", 400);
     const result = await prisma.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT id FROM "CashTerminal" WHERE id = ${device.id} FOR UPDATE`;
       const terminal = await tx.cashTerminal.findUnique({ where: { id: device.id } });
