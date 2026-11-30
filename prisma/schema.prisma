@@ -817,6 +817,7 @@ model Promotion {
   startTime      String? // "HH:MM" en la hora del restaurante; null = todo el día
   endTime        String?
   channel        Channel? // null = domicilio y recogida
+  salesChannels String[] @default([]) // empty = legacy channel restriction, or all
   firstOrderOnly Boolean   @default(false)
   startsAt       DateTime?
   endsAt         DateTime?
