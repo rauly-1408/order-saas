@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/app/lib/prisma";
 import { getSessionFromRequest } from "@/app/lib/auth";
+import { isAttendanceOrigin, shiftHistory } from "@/app/lib/attendanceHistory";
 import { nextAttendanceStatus, type AttendanceAction, type AttendanceStatus } from "@/app/lib/attendance";
 
 export const runtime = "nodejs";
@@ -22,17 +23,20 @@ async function authorize(req: NextRequest, ctx: Context) {
 export async function GET(req: NextRequest, ctx: Context) {
   const actor = await authorize(req, ctx);
   if (!actor) return NextResponse.json({ error: "No autorizado" }, { status: 403 });
-  const state = await prisma.attendanceState.findUnique({ where: { tenantId_userId: { tenantId: actor.tenantId, userId: actor.userId } } });
-  const key = { tenantId: actor.tenantId, userId: actor.userId };
-  const start = await prisma.attendanceEvent.findFirst({ where: { ...key, action: "CLOCK_IN" }, orderBy: [{ occurredAt: "desc" }, { id: "desc" }] });
-  const events = start ? await prisma.attendanceEvent.findMany({ where: { ...key, occurredAt: { gte: start.occurredAt } }, orderBy: [{ occurredAt: "asc" }, { id: "asc" }], select: { id: true, action: true, occurredAt: true } }) : [];
-  return NextResponse.json({ status: state?.status ?? "OFF_SHIFT", since: state?.since ?? null, version: state?.version ?? 0, events, serverNow: new Date() }, { headers: { "Cache-Control": "no-store" } });
+  const snapshot = await prisma.$transaction(async (tx) => {
+    const key = { tenantId: actor.tenantId, userId: actor.userId };
+    const state = await tx.attendanceState.findUnique({ where: { tenantId_userId: key } });
+    const start = await tx.attendanceEvent.findFirst({ where: { ...key, action: "CLOCK_IN" }, orderBy: [{ occurredAt: "desc" }, { createdAt: "desc" }, { id: "desc" }] });
+    const events = start ? (await shiftHistory(start, tx)).events : [];
+    return { status: state?.status ?? "OFF_SHIFT", since: state?.since ?? null, version: state?.version ?? 0, events, serverNow: new Date() };
+  }, { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead });
+  return NextResponse.json(snapshot, { headers: { "Cache-Control": "no-store" } });
 }
 
 export async function POST(req: NextRequest, ctx: Context) {
   const actor = await authorize(req, ctx);
   if (!actor) return NextResponse.json({ error: "No autorizado" }, { status: 403 });
-  if (req.headers.get("origin") !== new URL(req.url).origin) return NextResponse.json({ error: "Origen no autorizado" }, { status: 403 });
+  if (!isAttendanceOrigin(req)) return NextResponse.json({ error: "Origen no autorizado" }, { status: 403 });
   const body = await req.json().catch(() => null);
   if (!body || !actions.includes(body.action) || !Number.isSafeInteger(body.version) || body.version < 0) return NextResponse.json({ error: "Acción o versión inválida" }, { status: 400 });
   const key = { tenantId: actor.tenantId, userId: actor.userId };
@@ -45,7 +49,7 @@ export async function POST(req: NextRequest, ctx: Context) {
       const now = new Date();
       const changed = await tx.attendanceState.updateMany({ where: { ...key, version: current.version }, data: { status: next, since: now, version: { increment: 1 } } });
       if (changed.count !== 1) return null;
-      await tx.attendanceEvent.create({ data: { ...key, storeId: actor.storeId, action: body.action, occurredAt: now, recordedBy: actor.userId } });
+      await tx.attendanceEvent.create({ data: { ...key, storeId: actor.storeId, action: body.action, occurredAt: now, createdAt: now, recordedBy: actor.userId } });
       return { status: next, since: now, version: current.version + 1 };
     }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
     if (!result) return NextResponse.json({ error: "Estado actualizado o transición no válida. Recarga tu jornada." }, { status: 409 });

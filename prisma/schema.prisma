@@ -1765,3 +1765,18 @@ model AttendanceState {
 
   @@id([tenantId, userId])
 }
+
+// Versiones auditadas de una jornada. Los fichajes originales se conservan.
+model AttendanceCorrection {
+  id         String   @id @default(cuid())
+  tenantId   String
+  userId     String
+  shiftId    String
+  actorId    String
+  reason     String
+  previous   Json
+  corrected  Json
+  createdAt  DateTime @default(now())
+
+  @@index([tenantId, userId, shiftId, createdAt])
+}

@@ -1,3 +1,5 @@
+import { attendanceTimeline } from "@/app/lib/attendance";
+import { shiftHistories } from "@/app/lib/attendanceHistory";
 import { randomInt } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/app/lib/prisma";
@@ -70,7 +72,19 @@ async function list(tenantId: string, me: string) {
   });
   const states = await prisma.attendanceState.findMany({ where: { tenantId, userId: { in: users.map(u => u.id) } }, select: { userId: true, status: true, since: true } });
   const byUser = new Map(states.map(s => [s.userId, s]));
-  return users.map(({ cashPinHash, ...u }) => ({ ...u, hasCashPin: Boolean(cashPinHash), me: u.id === me, attendanceStatus: byUser.get(u.id)?.status ?? "OFF_SHIFT", attendanceSince: byUser.get(u.id)?.since ?? null }));
+  const latest = await prisma.attendanceEvent.findMany({
+    where: { tenantId, action: "CLOCK_IN", userId: { in: users.map(user => user.id) } },
+    orderBy: [{ occurredAt: "desc" }, { id: "desc" }], distinct: ["userId"],
+  });
+  const histories = await shiftHistories(tenantId, latest.map(start => start.id));
+  const totals = new Map<string, { entry: string; work: number; breaks: number }>();
+  const now = Date.now();
+  for (const start of latest) {
+    const shift = histories.get(start.id);
+    const time = shift ? attendanceTimeline(shift.events, now) : null;
+    if (shift && time) totals.set(start.userId, { entry: shift.events[0].occurredAt, work: time.work, breaks: time.breaks });
+  }
+  return users.map(({ cashPinHash, ...u }) => ({ ...u, hasCashPin: Boolean(cashPinHash), me: u.id === me, attendanceTotals: totals.get(u.id), attendanceStatus: byUser.get(u.id)?.status ?? "OFF_SHIFT", attendanceSince: byUser.get(u.id)?.since ?? null }));
 }
 
 export async function GET(req: NextRequest) {
