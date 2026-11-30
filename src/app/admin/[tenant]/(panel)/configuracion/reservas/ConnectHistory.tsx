@@ -4,7 +4,7 @@ import { ghostBtn } from "../ui";
 
 type Entry = { id: string; event: string; channel: string; status: string; createdAt: string };
 const labels: Record<string,string> = { created: "Solicitud de reserva", confirmed: "Confirmación", cancelled: "Cancelación", reminder: "Recordatorio", waitlist_joined: "Lista de espera", waitlist_available: "Mesa disponible", staff_created: "Aviso al equipo", staff_cancelled: "Cancelación al equipo" };
-const states: Record<string,string> = { ATTEMPTING: "Resultado pendiente", ACCEPTED: "Aceptado por proveedor", FAILED_OR_UNKNOWN: "Fallido o sin confirmar" };
+const states: Record<string,string> = { PENDING: "Pendiente de envío", ATTEMPTING: "Resultado pendiente", ACCEPTED: "Aceptado por proveedor", FAILED_OR_UNKNOWN: "Fallido o sin confirmar" };
 export default function ConnectHistory({ tenant }: { tenant: string }) {
   const [rows, setRows] = useState<Entry[] | null>(null);
   const [busy, setBusy] = useState(false);
