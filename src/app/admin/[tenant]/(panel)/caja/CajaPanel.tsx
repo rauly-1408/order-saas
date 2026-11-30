@@ -68,7 +68,8 @@ export default function CajaPanel({ tenant, canSeeTakings, newOrder }: { tenant:
   const cashApi = `/api/admin/${tenant}/caja/sesion?${new URLSearchParams({ ...(selection.store && { store: selection.store }), ...(selection.register && { register: selection.register }) })}`;
   const [registerPrinter, setRegisterPrinter] = useState("");
   const [registerName, setRegisterName] = useState("");
-  const [registerStatus, setRegisterStatus] = useState("");
+  const [registerStatus, setRegisterStatus] = useState<{ message: string; error: boolean }>();
+  const [savingRegister, setSavingRegister] = useState(false);
   const [cash, setCash] = useState<CashState | null>(null);
   const [cashError, setCashError] = useState(false);
   const [drawerMessage, setDrawerMessage] = useState("");
@@ -208,32 +209,13 @@ export default function CajaPanel({ tenant, canSeeTakings, newOrder }: { tenant:
         </button>
       </header>
 
-      {cash && <div className="mb-4 flex flex-wrap items-end gap-2">
-        {(cash.stores ?? []).length > 1 && <label className="min-w-0 text-xs">Local<select className={SELECT} value={cash.storeId} onChange={(event) => { setCash(null); setSelection({ store: event.target.value, register: "" }); }}>
+      {cash && ((cash.stores?.length ?? 0) > 1 || cash.registers.length > 0) && <div className="mb-4 flex flex-wrap items-end gap-2">
+        {(cash.stores ?? []).length > 1 && <label className="min-w-0 text-xs">Local<select className={SELECT} value={cash.storeId} disabled={savingRegister} onChange={(event) => { setCash(null); setRegisterName(""); setRegisterPrinter(""); setRegisterStatus(undefined); setSelection({ store: event.target.value, register: "" }); }}>
           {cash.stores?.map((store) => <option key={store.id} value={store.id}>{store.name}</option>)}
         </select></label>}
-        {cash.registers.length > 0 && <label className="min-w-0 text-xs">Caja operativa<select className={SELECT} value={cash.registerId ?? ""} onChange={(event) => { setCash(null); setSelection({ store: cash.storeId, register: event.target.value }); }}>
+        {cash.registers.length > 0 && <label className="min-w-0 text-xs">Caja operativa<select className={SELECT} value={cash.registerId ?? ""} disabled={savingRegister} onChange={(event) => { setCash(null); setSelection({ store: cash.storeId, register: event.target.value }); }}>
           <option value="">Principal</option>{cash.registers.map((register) => <option key={register.id} value={register.id}>{register.name}</option>)}
         </select></label>}
-        {cash.canManage && <details className="min-w-0">
-          <summary className="min-h-11 cursor-pointer px-2 py-3 text-sm font-semibold">Añadir caja</summary>
-          <form className="flex flex-wrap gap-2" onSubmit={async (event) => {
-            event.preventDefault();
-            try {
-              const response = await fetch(cashApi, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "createRegister", name: registerName, printerId: registerPrinter }) });
-              const result = await response.json();
-              if (!response.ok) throw new Error(result.error);
-              setRegisterName(""); setRegisterPrinter(""); setRegisterStatus("Caja añadida"); refresh();
-            } catch (error) { setRegisterStatus(error instanceof Error ? error.message : "No se pudo añadir la caja"); }
-          }}>
-            <input aria-label="Nombre de la caja" className={SELECT} value={registerName} onChange={(event) => setRegisterName(event.target.value)} maxLength={60} required />
-            {!!cash.drawers?.length && <select aria-label="Cajón asociado" className={SELECT} value={registerPrinter} onChange={(event) => setRegisterPrinter(event.target.value)}>
-              <option value="">Sin cajón</option>{cash.drawers.map((drawer) => <option key={drawer.id} value={drawer.id}>{drawer.name}</option>)}
-            </select>}
-            <button className="min-h-11 rounded-full bg-[var(--p-brand)] px-4 text-sm font-semibold text-[var(--p-on-brand)]">Guardar</button>
-          </form>
-          {registerStatus && <p aria-live="polite" className="mt-2 text-sm">{registerStatus}</p>}
-        </details>}
       </div>}
       <div className="grid gap-4 lg:grid-cols-2">
         {/* 1. Tu caja */}
@@ -428,6 +410,54 @@ export default function CajaPanel({ tenant, canSeeTakings, newOrder }: { tenant:
           )}
         </section>
       </div>
+
+      {cash?.canManage && (
+        <details key={cash.storeId} className="group mt-4 rounded-2xl border border-[var(--p-line)] bg-[var(--p-surface)]">
+          <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-sm font-semibold [&::-webkit-details-marker]:hidden">
+            Gestionar cajas
+            <svg aria-hidden="true" viewBox="0 0 16 16" fill="none" className="size-4 shrink-0 transition-transform group-open:rotate-180"><path d="m4 6 4 4 4-4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" /></svg>
+          </summary>
+          <div className="border-t border-[var(--p-line)] p-4">
+            <h2 className="text-sm font-semibold">Añadir otra caja</h2>
+            <p className="mt-1 text-sm text-[var(--p-muted)]">Crea otra caja para un puesto de cobro de este local, como la barra o la terraza.</p>
+            <form className="mt-4 grid max-w-md gap-3" onSubmit={async (event) => {
+              event.preventDefault();
+              const name = registerName.trim();
+              if (!name || savingRegister) return;
+              setSavingRegister(true);
+              setRegisterStatus(undefined);
+              try {
+                const response = await fetch(cashApi, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "createRegister", name, printerId: registerPrinter }) });
+                const result = await response.json().catch(() => null);
+                if (!response.ok) throw new Error(result?.error || "No se pudo añadir la caja");
+                setRegisterName("");
+                setRegisterPrinter("");
+                setRegisterStatus({ message: `«${name}» añadida. Puedes elegirla en «Caja operativa».`, error: false });
+                refresh();
+              } catch (error) {
+                setRegisterStatus({ message: error instanceof Error ? error.message : "No se pudo añadir la caja", error: true });
+              } finally {
+                setSavingRegister(false);
+              }
+            }}>
+              <label className="block text-sm font-medium">
+                Nombre de la caja
+                <input className={`${SELECT} mt-1`} placeholder="Ej. Caja barra" value={registerName} onChange={(event) => setRegisterName(event.target.value)} maxLength={60} disabled={savingRegister} required />
+              </label>
+              {!!cash.drawers?.length && <label className="block text-sm font-medium">
+                Cajón de efectivo (opcional)
+                <select className={`${SELECT} mt-1`} value={registerPrinter} onChange={(event) => setRegisterPrinter(event.target.value)} disabled={savingRegister}>
+                  <option value="">Sin asociar</option>{cash.drawers.map((drawer) => <option key={drawer.id} value={drawer.id}>{drawer.name}</option>)}
+                </select>
+              </label>}
+              <button type="submit" disabled={savingRegister || !registerName.trim()} className="min-h-11 justify-self-start rounded-full bg-[var(--p-brand)] px-4 text-sm font-semibold text-[var(--p-on-brand)] disabled:opacity-50">
+                {savingRegister ? "Añadiendo…" : "Añadir caja"}
+              </button>
+            </form>
+            {registerStatus && <p role={registerStatus.error ? "alert" : "status"} className={`mt-3 text-sm ${registerStatus.error ? "text-[var(--p-accent)]" : "text-[var(--p-brand)]"}`}>{registerStatus.message}</p>}
+          </div>
+        </details>
+      )}
 
       {/* 3. Tickets */}
       {canSeeTakings && (
