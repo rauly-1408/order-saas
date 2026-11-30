@@ -6,9 +6,10 @@ import { prisma } from "@/app/lib/prisma";
 import { parseHours } from "@/app/lib/storeStatus";
 import { addDays, localParts, startOfDayIn, tenantTimeZone } from "@/app/lib/time";
 import { readBusiness } from "@/app/lib/business";
-import { emailConfigured, reservationCustomerEmail, reservationReminderEmail, reservationRestaurantEmail, sendEmail, waitlistEmail } from "@/app/lib/email";
+import { emailConfigured, reservationCustomerEmail, reservationReminderEmail, reservationRestaurantEmail, waitlistEmail } from "@/app/lib/email";
 import { FALLBACK_CAPACITY, readReservationSettings, reservationLabel, reservationSlots, type ReservationSettings } from "@/app/lib/reservations";
 import { readCombos, tableOptions } from "@/app/lib/tableCombos";
+import { sendReservationEmail } from "@/app/lib/reservationCommunication";
 import { sendPush } from "@/app/lib/push";
 
 export const ACTIVE: ReservationStatus[] = ["PENDING", "CONFIRMED", "SEATED"];
@@ -154,15 +155,15 @@ export async function notifyReservation(id: string, event: "created" | "confirme
     const settings = readReservationSettings(r.tenant.settings);
     if (waiting && event === "created") {
       if (r.email && settings.waitlistEmail !== false) {
-      await sendEmail({ to: r.email, ...waitlistEmail({ restaurant: r.tenant.name, when, guests: r.guests, kind: "joined", link: reservationLink(r.tenant.slug, r.code), lang }), ...(biz.email && { replyTo: biz.email }) });
+      await sendReservationEmail(r, "waitlist_joined", { to: r.email, ...waitlistEmail({ restaurant: r.tenant.name, when, guests: r.guests, kind: "joined", link: reservationLink(r.tenant.slug, r.code), lang }), ...(biz.email && { replyTo: biz.email }) });
       }
     } else if (r.email && (event === "cancelled" ? settings.cancellationEmail !== false : settings.confirmationEmail !== false)) {
       const msg = reservationCustomerEmail({ restaurant: r.tenant.name, when, guests: r.guests, status: r.status, event, address: r.store.address || [biz.street, biz.city].filter(Boolean).join(", ") || null, phone: biz.phone, link: reservationLink(r.tenant.slug, r.code), lang });
-      await sendEmail({ to: r.email, ...msg, ...(biz.email && { replyTo: biz.email }) });
+      await sendReservationEmail(r, event, { to: r.email, ...msg, ...(biz.email && { replyTo: biz.email }) });
     }
     if ((event === "created" || (event === "cancelled" && r.cancelledBy === "CUSTOMER")) && biz.email && settings.notifyEmail && r.source === "ONLINE") {
       const msg = reservationRestaurantEmail({ restaurant: r.tenant.name, when: reservationLabel(r.startsAt, tz), guests: r.guests, name: r.name, phone: r.phone, notes: r.notes, pending: r.status === "PENDING", waitlist: waiting, cancelled: event === "cancelled", panelUrl: `${appOrigin()}/admin/${r.tenant.slug}/reservas?fecha=${localParts(r.startsAt, tz).ymd}` });
-      await sendEmail({ to: biz.email, ...msg });
+      await sendReservationEmail(r, event === "cancelled" ? "staff_cancelled" : "staff_created", { to: biz.email, ...msg });
     }
   } catch (err) {
     console.error("[notifyReservation]", err);
@@ -189,7 +190,7 @@ export async function sendReminders(now = new Date()): Promise<number> {
       const tz = tenantTimeZone(r.tenant.settings);
       const biz = readBusiness(r.tenant.settings);
       const msg = reservationReminderEmail({ restaurant: r.tenant.name, when: reservationLabel(r.startsAt, tz), guests: r.guests, address: r.store.address || [biz.street, biz.city].filter(Boolean).join(", ") || null, link: reservationLink(r.tenant.slug, r.code), lang: "es" });
-      if (await sendEmail({ to: r.email!, ...msg, ...(biz.email && { replyTo: biz.email }) })) {
+      if (await sendReservationEmail(r, "reminder", { to: r.email!, ...msg, ...(biz.email && { replyTo: biz.email }) })) {
         await prisma.reservation.update({ where: { id: r.id }, data: { reminderSentAt: new Date() } });
         sent++;
       }
@@ -218,7 +219,7 @@ export async function notifyWaitlist(tenant: { id: string; slug: string; name: s
       const slot = slots.find((s) => s.at === w.startsAt.toISOString());
       if (!slot || slot.free < w.guests) continue;
       const link = `${appOrigin()}/pedir/${tenant.slug}/reservar?fecha=${ymd}&personas=${w.guests}`;
-      if (await sendEmail({ to: w.email!, ...waitlistEmail({ restaurant: tenant.name, when: reservationLabel(w.startsAt, ctx.tz), guests: w.guests, kind: "spot", link, lang: "es" }) })) {
+      if (await sendReservationEmail(w, "waitlist_available", { to: w.email!, ...waitlistEmail({ restaurant: tenant.name, when: reservationLabel(w.startsAt, ctx.tz), guests: w.guests, kind: "spot", link, lang: "es" }) })) {
         await prisma.reservation.update({ where: { id: w.id }, data: { waitlistNotifiedAt: new Date() } });
       }
     }
