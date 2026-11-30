@@ -2,7 +2,7 @@
 
 import { ask } from "@/app/lib/dialog";
 import { CASH_DENOMINATIONS } from "@/app/lib/cashCount";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import PanelPortal from "../PanelPortal";
 import { usePrintPreview } from "../PrintPreview";
 
@@ -68,11 +68,12 @@ const PAY: Record<PayKey, string> = { CASH: "Efectivo", CARD_TERMINAL: "Datáfon
 const diffLabel = (d: number) => (d === 0 ? "Cuadra" : d > 0 ? `Sobran ${euros(d)}` : `Faltan ${euros(-d)}`);
 const diffTone = (d: number) => (d === 0 ? "bg-emerald-50 text-emerald-700" : Math.abs(d) <= 100 ? "bg-amber-50 text-amber-800" : "bg-red-50 text-red-600");
 
-function MoneyInput({ value, onChange, label, autoFocus }: { value: string; onChange: (v: string) => void; label: string; autoFocus?: boolean }) {
+function MoneyInput({ value, onChange, label, autoFocus, readOnly }: { value: string; onChange: (v: string) => void; label: string; autoFocus?: boolean; readOnly?: boolean }) {
   return (
     <div className="relative">
       <input
         autoFocus={autoFocus}
+        readOnly={readOnly}
         value={value}
         onChange={(e) => onChange(e.target.value.replace(/[^\d,.]/g, "").replace(".", ","))}
         inputMode="decimal"
@@ -118,6 +119,11 @@ export default function CashSessionSheet({
   const [closeKind, setCloseKind] = useState<CloseKind>(start === "close" ? "Z" : "X");
   const [needNote, setNeedNote] = useState<{ diff: number | null } | null>(null); // no cuadra: nota obligatoria
 
+  const discrepancy = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (needNote) discrepancy.current?.scrollIntoView({ block: "center" });
+  }, [needNote]);
+
   async function post(body: Record<string, unknown>) {
     setBusy(true);
     setError("");
@@ -159,8 +165,10 @@ export default function CashSessionSheet({
   }
   // Cerrar turno (X) o el día (Z). Se cuenta a ciegas; si no cuadra, el
   // servidor lo dice y pide una nota antes de guardar.
+  const countedCash = byCoins ? (Object.keys(counts).length ? denominationTotal(counts) : null) : parseEuros(amount);
+
   async function closeCash() {
-    const c = parseEuros(amount);
+    const c = countedCash;
     if (c == null) return setError("Escribe el efectivo que has contado (puede ser 0).");
     if (needNote && !notes.trim()) return setError("Escribe una nota: por qué no cuadra la caja.");
     const isDay = closeKind === "Z";
@@ -220,21 +228,23 @@ export default function CashSessionSheet({
 
   const open = state?.open;
   const fig = state?.figures;
+  const closing = Boolean(open && step === "close");
+  const closeTitle = closeKind === "Z" ? "Cerrar caja del día" : "Cerrar mi turno";
 
   return (
     <PanelPortal>
     {printer.node}
-    <div className="fixed inset-0 z-50 flex items-end justify-center lg:items-center" role="dialog" aria-modal="true" aria-label="Caja">
+    <div className="fixed inset-0 z-50 flex items-end justify-center lg:items-center" role="dialog" aria-modal="true" aria-label={closing ? closeTitle : "Caja"}>
       <button type="button" aria-label="Cerrar" onClick={onClose} className="absolute inset-0 bg-black/40" />
-      <div className="relative flex max-h-[92vh] w-full flex-col overflow-y-auto rounded-t-[24px] bg-[var(--p-surface)] p-5 pb-[max(20px,env(safe-area-inset-bottom))] text-[var(--p-ink)] lg:max-w-lg lg:rounded-[24px]">
+      <div className="relative flex max-h-[92dvh] w-full flex-col overflow-y-auto rounded-t-[24px] bg-[var(--p-surface)] p-5 pb-[max(20px,env(safe-area-inset-bottom))] text-[var(--p-ink)] lg:max-w-lg lg:rounded-[24px]">
         <div aria-hidden className="mx-auto mb-3 h-1.5 w-10 shrink-0 rounded-full bg-black/15 lg:hidden" />
         <div className="flex items-start justify-between gap-3">
           <div>
-            <h2 className="text-lg font-semibold">Caja</h2>
+            <h2 className="text-lg font-semibold">{closing ? closeTitle : "Caja"}</h2>
             <p className="text-xs text-[var(--p-muted)]">{open ? `Abierta desde las ${hhmm(open.openedAt)}${open.openedByName ? ` · ${open.openedByName}` : ""}` : "Cerrada"}</p>
           </div>
           <button type="button" onClick={onClose} className="rounded-full px-3 py-1 text-sm font-medium text-[var(--p-muted)] hover:bg-black/[0.05]">
-            Cerrar
+            {closing ? "Salir" : "Cerrar"}
           </button>
         </div>
 
@@ -297,7 +307,7 @@ export default function CashSessionSheet({
             <p className="text-sm font-medium">¿Con cuánto efectivo empiezas?</p>
             <p className="mt-0.5 text-xs text-[var(--p-muted)]">Obligatorio para poder vender: el cambio que dejas en el cajón. Escribe el total o cuéntalo por billetes. Si no dejas nada, pon 0.</p>
             <div className="mt-3">
-              <MoneyInput value={amount} onChange={setAmount} label="Fondo de apertura" autoFocus={!byCoins} />
+              <MoneyInput value={amount} onChange={setAmount} label="Fondo de apertura" autoFocus={!byCoins} readOnly={byCoins} />
             </div>
             {!byCoins && (
               <div className="mt-2 flex flex-wrap gap-1.5">
@@ -308,10 +318,16 @@ export default function CashSessionSheet({
                 ))}
               </div>
             )}
-            <button type="button" onClick={() => setByCoins((v) => !v)} aria-expanded={byCoins} className="mt-2 min-h-11 text-sm font-semibold text-[var(--p-brand)]">
-              {byCoins ? "▾ Ocultar el recuento por billetes" : "▸ Contar por billetes y monedas"}
+            <button type="button" onClick={() => {
+              if (!byCoins) {
+                setCounts({});
+                setAmount("");
+              }
+              setByCoins(!byCoins);
+            }} aria-expanded={byCoins} className="mt-2 min-h-11 text-sm font-semibold text-[var(--p-brand)]">
+              {byCoins ? "▾ Ocultar billetes y monedas" : "▸ Contar por billetes y monedas"}
             </button>
-            {byCoins && <CoinCounter onTotal={(c, values) => { setCounts(values); setAmount((c / 100).toFixed(2).replace(".", ",")); }} />}
+            {byCoins && <CoinCounter counts={counts} onChange={(values) => { setCounts(values); setAmount((denominationTotal(values) / 100).toFixed(2).replace(".", ",")); }} />}
             {state.seesTakings && <label className="mt-3 flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" checked={blindCount} onChange={(event) => setBlindCount(event.target.checked)} /> Arqueo ciego para esta jornada</label>}
             {error && <p className="mt-3 text-sm text-[var(--p-accent)]" role="alert">{error}</p>}
             <button type="button" onClick={openCash} disabled={busy || amount === ""} className="p-press mt-5 w-full rounded-full bg-[var(--p-brand)] py-3.5 text-base font-semibold text-white disabled:opacity-50">
@@ -358,41 +374,54 @@ export default function CashSessionSheet({
             </div>
           </div>
         ) : step === "close" ? (
-          /* ── Cerrar turno (X) o día (Z): contar el cajón a ciegas ── */
-          <div className="mt-5">
-            <p className="text-base font-semibold">{closeKind === "Z" ? "Cerrar la caja del día (Z)" : `Cerrar el turno ${open.shift?.number ?? ""} (X)`}</p>
-            <p className="mt-0.5 text-xs text-[var(--p-muted)]">
-              {closeKind === "Z" ? "Cierra el último turno y el día. " : "El siguiente turno empezará con lo que cuentes. "}
-              Cuenta billetes y monedas del cajón y escribe el total, o cuéntalo por billetes.
-            </p>
-            <div className="mt-3">
-              <MoneyInput value={amount} onChange={(v) => { setAmount(v); setNeedNote(null); }} label="Efectivo contado" autoFocus={!byCoins} />
+          <div className="mt-4 shrink-0">
+            <p className="text-sm">Cuenta todo el efectivo del cajón, incluido el cambio inicial.</p>
+            <div className="mt-4 grid grid-cols-2 gap-1 rounded-xl bg-black/[0.05] p-1" role="group" aria-label="Cómo contar el efectivo">
+              {([["Escribir el total", false], ["Billetes y monedas", true]] as const).map(([label, useCoins]) => (
+                <button key={label} type="button" aria-pressed={byCoins === useCoins} disabled={busy} onClick={() => {
+                  if (byCoins === useCoins) return;
+                  setByCoins(useCoins);
+                  setNeedNote(null);
+                  setError("");
+                }} className={`min-h-11 rounded-lg px-2 py-2 text-sm font-semibold ${byCoins === useCoins ? "bg-[var(--p-brand)] text-white" : "text-[var(--p-ink)]"}`}>
+                  {label}
+                </button>
+              ))}
             </div>
-            <button type="button" onClick={() => setByCoins((v) => !v)} aria-expanded={byCoins} className="mt-2 min-h-11 text-sm font-semibold text-[var(--p-brand)]">
-              {byCoins ? "▾ Ocultar el recuento por billetes" : "▸ Contar por billetes y monedas"}
-            </button>
-            {byCoins && <CoinCounter onTotal={(c, values) => { setCounts(values); setAmount((c / 100).toFixed(2).replace(".", ",")); setNeedNote(null); }} />}
-            {needNote && (
-              <p className="mt-3 rounded-xl bg-amber-50 px-3 py-2 text-sm font-semibold text-amber-900" role="alert">
-                La caja no cuadra{needNote.diff != null ? `: ${diffLabel(needNote.diff).toLowerCase()}` : ""}. Vuelve a contar o explica por qué en la nota.
-              </p>
+            {byCoins ? (
+              <CoinCounter counts={counts} disabled={busy} onChange={(values) => { setCounts(values); setNeedNote(null); setError(""); }} />
+            ) : (
+              <div className="mt-4">
+                <p className="mb-1.5 text-sm font-medium">Total que hay en el cajón</p>
+                <MoneyInput value={amount} onChange={(v) => { setAmount(v); setNeedNote(null); setError(""); }} label="Total que hay en el cajón" readOnly={busy} />
+              </div>
             )}
-            <textarea
-              value={notes}
-              onChange={(e) => setNotes(e.target.value.slice(0, 300))}
-              rows={2}
-              aria-label="Nota del cierre"
-              placeholder={needNote ? "Nota obligatoria: un billete roto, un vale, un error de cambio…" : "Nota (si no cuadra será obligatoria)"}
-              className={`mt-3 w-full resize-none rounded-xl border bg-transparent px-3 py-2.5 text-sm outline-none focus:border-[var(--p-brand)] ${needNote && !notes.trim() ? "border-amber-400" : "border-[var(--p-line)]"}`}
-            />
-            <input aria-label="Detalle del motivo" value={reason} maxLength={120} onChange={(event) => setReason(event.target.value)} className="mt-3 min-h-11 w-full rounded-xl border border-[var(--p-line)] px-3 text-sm" />
-            {error && <p className="mt-3 text-sm text-[var(--p-accent)]" role="alert">{error}</p>}
-            <div className="mt-5 flex gap-2">
-              <button type="button" onClick={() => setStep("main")} className="rounded-full border border-[var(--p-line)] px-5 py-3 text-sm font-medium">
-                Volver
-              </button>
-              <button type="button" onClick={closeCash} disabled={busy || amount === "" || (!!needNote && !notes.trim())} className="p-press flex-1 rounded-full bg-[var(--p-accent)] py-3 text-sm font-semibold text-white disabled:opacity-50">
-                {busy ? "Guardando…" : needNote ? "Guardar con la nota" : closeKind === "Z" ? "Cerrar el día" : "Cerrar el turno"}
+            {needNote && (
+              <div ref={discrepancy} className="mt-4 rounded-xl bg-amber-50 p-3 text-sm text-amber-900">
+                <p className="font-semibold" role="alert">{needNote.diff == null ? "La caja no cuadra" : diffLabel(needNote.diff)}</p>
+                <p className="mt-1">Revisa el recuento o explica el descuadre para cerrar.</p>
+                <button type="button" disabled={busy} onClick={() => { setNeedNote(null); setError(""); }} className="min-h-11 font-semibold underline">Volver a contar</button>
+              </div>
+            )}
+            {needNote ? (
+              <label className="mt-3 block text-sm font-medium">
+                Motivo del descuadre
+                <textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={2} maxLength={300} required disabled={busy} className="mt-1 block w-full resize-none rounded-xl border border-amber-400 bg-transparent px-3 py-2" />
+              </label>
+            ) : (
+              <details className="mt-2">
+                <summary className="cursor-pointer py-2 text-sm font-medium text-[var(--p-muted)]">{notes.trim() ? "Editar nota" : "Añadir nota (opcional)"}</summary>
+                <textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={2} maxLength={300} aria-label="Nota del cierre" disabled={busy} className="block w-full resize-none rounded-xl border border-[var(--p-line)] bg-transparent px-3 py-2 text-sm" />
+              </details>
+            )}
+            <div className="sticky bottom-0 z-10 -mx-5 mt-3 border-t border-[var(--p-line)] bg-[var(--p-surface)] px-5 pt-3 pb-2">
+              <p className="flex items-center justify-between gap-2 text-sm font-semibold">
+                <span>Efectivo contado</span>
+                <span className="text-xl tabular-nums">{countedCash === null ? "—" : euros(countedCash)}</span>
+              </p>
+              {error && <p className="mt-2 text-sm text-[var(--p-accent)]" role="alert">{error}</p>}
+              <button type="button" onClick={closeCash} disabled={busy || countedCash === null || (!!needNote && !notes.trim())} className="p-press mt-2 min-h-11 w-full rounded-full bg-[var(--p-accent)] px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50">
+                {busy ? "Guardando…" : needNote ? "Cerrar con descuadre" : closeKind === "Z" ? "Revisar y cerrar caja" : "Revisar y cerrar turno"}
               </button>
             </div>
           </div>
@@ -424,7 +453,7 @@ export default function CashSessionSheet({
             {fig && (
               <div className="mt-5 rounded-2xl bg-[var(--p-bg)] p-4">
                 <p className="text-sm font-semibold">Cómo va la caja</p>
-                <p className="mt-0.5 text-xs text-[var(--p-muted)]">Imprime las ventas y el efectivo esperado hasta ahora sin cerrar nada. Para el cambio de turno usa «Cerrar turno (X)».</p>
+                <p className="mt-0.5 text-xs text-[var(--p-muted)]">Imprime las ventas y el efectivo esperado hasta ahora sin cerrar nada. Para el cambio de turno usa «Cerrar mi turno».</p>
                 <button type="button" onClick={printPartial} disabled={busy} className="p-press mt-3 min-h-12 w-full rounded-2xl bg-[var(--p-surface)] px-3 text-sm font-semibold ring-1 ring-[var(--p-line)] disabled:opacity-50">
                   Imprimir cómo va
                 </button>
@@ -518,13 +547,13 @@ export default function CashSessionSheet({
                   </button>
                 </div>
                 <button type="button" onClick={() => startClose("X")} className="p-press mt-3 w-full rounded-full bg-[var(--p-ink)] py-3.5 text-base font-semibold text-white">
-                  Cerrar turno (X)
+                  Cerrar mi turno
                 </button>
               </>
             )}
             {state.canCloseDay ? (
               <button type="button" onClick={() => startClose("Z")} className="p-press mt-2 w-full rounded-full bg-[var(--p-accent)] py-3.5 text-base font-semibold text-white">
-                Cerrar caja del día (Z)
+                Cerrar caja del día
               </button>
             ) : (
               <p className="mt-2 text-center text-xs text-[var(--p-muted)]">Tu perfil no tiene permiso para cerrar el día.</p>
@@ -571,31 +600,48 @@ function History({ items }: { items: Closing[] }) {
   );
 }
 
-// Recuento por billetes y monedas: cuántos hay de cada uno y la suma se pone sola.
+const denominationTotal = (counts: Record<string, number>) =>
+  CASH_DENOMINATIONS.reduce((total, denomination) => total + denomination * (counts[denomination] ?? 0), 0);
 
-function CoinCounter({ onTotal }: { onTotal: (cents: number, counts: Record<string, number>) => void }) {
-  const [n, setN] = useState<Record<number, string>>({});
-  const total = CASH_DENOMINATIONS.reduce((a, d) => a + d * (parseInt(n[d] || "0", 10) || 0), 0);
-  const set = (d: number, v: string) => {
-    const next = { ...n, [d]: v.replace(/\D/g, "").slice(0, 4) };
-    setN(next);
-    onTotal(CASH_DENOMINATIONS.reduce((a, x) => a + x * (parseInt(next[x] || "0", 10) || 0), 0), Object.fromEntries(Object.entries(next).map(([key, count]) => [key, Number(count) || 0])));
-  };
-  const label = (d: number) => (d >= 100 ? `${d / 100} €` : `${d} cts`);
+const denominationGroups = [
+  { title: "Billetes", values: CASH_DENOMINATIONS.filter((d) => d >= 500) },
+  { title: "Monedas", values: CASH_DENOMINATIONS.filter((d) => d < 500) },
+];
+
+function CoinCounter({ counts, onChange, disabled }: { counts: Record<string, number>; onChange: (counts: Record<string, number>) => void; disabled?: boolean }) {
+  function change(denomination: number, value: string) {
+    const digits = value.replace(/\D/g, "").slice(0, 4);
+    const next = { ...counts };
+    if (digits === "") delete next[denomination];
+    else next[denomination] = Number(digits);
+    onChange(next);
+  }
   return (
-    <div className="mt-2 rounded-2xl bg-[var(--p-bg)] p-3">
-      <div className="grid grid-cols-2 gap-x-3 gap-y-1.5 sm:grid-cols-3">
-        {CASH_DENOMINATIONS.map((d) => (
-          <label key={d} className="flex items-center justify-between gap-2 text-sm">
-            <span className={d >= 500 ? "font-semibold" : "text-[var(--p-muted)]"}>{label(d)}</span>
-            <input value={n[d] ?? ""} onChange={(e) => set(d, e.target.value)} inputMode="numeric" placeholder="0" aria-label={`Cuántos de ${label(d)}`} className="w-16 rounded-lg border border-[var(--p-line)] bg-[var(--p-surface)] px-2 text-right tabular-nums" />
-          </label>
-        ))}
-      </div>
-      <p className="mt-2 flex justify-between border-t border-[var(--p-line)] pt-2 text-sm font-semibold">
-        <span>Suma</span>
-        <span className="tabular-nums">{euros(total)}</span>
-      </p>
+    <div className="mt-3 space-y-3">
+      {denominationGroups.map(({ title, values }) => (
+        <fieldset key={title} className="min-w-0">
+          <legend className="w-full border-b border-[var(--p-line)] py-2 text-sm font-semibold">
+            <span className="flex justify-between"><span>{title}</span><span className="text-[var(--p-muted)]">Cantidad</span></span>
+          </legend>
+          <div className="divide-y divide-[var(--p-line)]">
+            {values.map((denomination) => {
+              const label = denomination >= 100 ? `${denomination / 100} €` : `${denomination} cts`;
+              const quantity = counts[denomination] ?? 0;
+              const buttonClass = "size-11 rounded-xl bg-black/[0.05] text-lg font-semibold disabled:opacity-35";
+              return (
+                <div key={denomination} className="flex items-center justify-between gap-2 py-1.5">
+                  <span className="text-sm font-medium tabular-nums">{label}</span>
+                  <div className="flex shrink-0 items-center gap-1">
+                    <button type="button" className={buttonClass} aria-label={`Restar una unidad de ${label}`} disabled={disabled || quantity === 0} onClick={() => change(denomination, String(quantity - 1))}>−</button>
+                    <input aria-label={`Cantidad de ${label}`} value={counts[denomination] ?? ""} placeholder="0" inputMode="numeric" disabled={disabled} onChange={(e) => change(denomination, e.target.value)} className="h-11 w-14 rounded-xl border border-[var(--p-line)] bg-[var(--p-surface)] text-center text-base tabular-nums" />
+                    <button type="button" className={buttonClass} aria-label={`Sumar una unidad de ${label}`} disabled={disabled || quantity >= 9999} onClick={() => change(denomination, String(quantity + 1))}>+</button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </fieldset>
+      ))}
     </div>
   );
 }
