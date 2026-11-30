@@ -306,7 +306,7 @@ export async function payTable(
         return { paidOrderId: done.id, orderNumber: done.orderNumber, totalCents: done.totalCents, closed: true };
       }
 
-      // Hasta disponer de reparto persistente, no perder ni duplicar una promoción al dividir.
+      // Repartir el descuento de forma persistente, sin duplicarlo al dividir.
       await recompute(tx, orderId);
       const current = await tx.order.findUniqueOrThrow({ where: { id: orderId }, select: { promotionDiscountCents: true, promotionId: true, subtotalCents: true, tablePromotionLocked: true } });
       // Cuenta por separado: un pedido nuevo de la misma mesa con lo elegido.
@@ -422,7 +422,7 @@ export async function joinTables(tenantId: string, fromOrderId: string, toTableI
     if (from.guests) await tx.order.update({ where: { id: to.id }, data: { guests: (to.guests ?? 0) + from.guests } });
     await tx.order.update({
       where: { id: from.id },
-      data: { status: "CANCELLED", cancelledBy: "RESTAURANT", notes: `Unida a la mesa ${to.table?.name ?? ""}`.trim(), subtotalCents: 0, discountCents: 0, collaboratorDiscountCents: 0, totalCents: 0, commissionCents: 0 },
+      data: { status: "CANCELLED", cancelledBy: "RESTAURANT", notes: `Unida a la mesa ${to.table?.name ?? ""}`.trim(), subtotalCents: 0, discountCents: 0, collaboratorDiscountCents: 0, totalCents: 0, commissionCents: 0, promotionId: null, promotionDiscountCents: 0 },
     });
     const totalCents = await recompute(tx, to.id);
     return { orderId: to.id, tableId: toTableId, tableName: to.table?.name ?? "", totalCents };
