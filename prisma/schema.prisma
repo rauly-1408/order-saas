@@ -553,6 +553,8 @@ model Order {
   promotionId               String?
   promotion                 Promotion? @relation(fields: [promotionId], references: [id], onDelete: SetNull)
   promotionDiscountCents    Int        @default(0)
+  // Congela el descuento restante después del primer cobro parcial de sala.
+  tablePromotionLocked      Boolean    @default(false)
   collaboratorDiscountCents Int        @default(0) // descuento por el código de un colaborador
   loyaltyReward             Boolean    @default(false) // este pedido canjeó el premio de la tarjeta
   loyaltyDiscountCents      Int        @default(0)
