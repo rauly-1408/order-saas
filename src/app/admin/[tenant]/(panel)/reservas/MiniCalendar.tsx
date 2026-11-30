@@ -8,17 +8,18 @@ import { useState } from "react";
 const WEEK = ["L", "M", "X", "J", "V", "S", "D"];
 const ymdOf = (y: number, m: number, d: number) => `${y}-${String(m + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
 
-export default function MiniCalendar({ value, min, onPick, counts }: { value: string | null; min: string; onPick: (ymd: string) => void; counts?: Record<string, number> }) {
+export default function MiniCalendar({ value, min, onPick, counts, month, onMonthChange }: { value: string | null; min: string; onPick: (ymd: string) => void; counts?: Record<string, number>; month?: string; onMonthChange?: (month: string) => void }) {
   const start = value && value >= min ? value : min;
-  const [view, setView] = useState({ y: Number(start.slice(0, 4)), m: Number(start.slice(5, 7)) - 1 });
+  const [internalView, setView] = useState({ y: Number(start.slice(0, 4)), m: Number(start.slice(5, 7)) - 1 });
+  const view = month ? { y: Number(month.slice(0, 4)), m: Number(month.slice(5, 7)) - 1 } : internalView;
   const first = new Date(Date.UTC(view.y, view.m, 1));
   const lead = (first.getUTCDay() + 6) % 7; // lunes primero
   const days = new Date(Date.UTC(view.y, view.m + 1, 0)).getUTCDate();
   const title = first.toLocaleDateString("es-ES", { month: "long", year: "numeric", timeZone: "UTC" });
-  const canBack = ymdOf(view.y, view.m, 1) > min;
-  const move = (n: number) => setView((v) => ({ y: v.y + Math.floor((v.m + n) / 12), m: (((v.m + n) % 12) + 12) % 12 }));
+  const canBack = ymdOf(view.y, view.m, 1) > min.slice(0, 7) + "-01";
+  const move = (n: number) => { const next = new Date(Date.UTC(view.y, view.m + n, 1)); const y = next.getUTCFullYear(), m = next.getUTCMonth(); if (onMonthChange) onMonthChange(ymdOf(y, m, 1).slice(0, 7)); else setView({ y, m }); };
   return (
-    <div className="w-full max-w-sm select-none">
+    <div className="w-full max-w-sm mx-auto select-none">
       <div className="mb-2 flex items-center justify-between gap-2">
         <button type="button" onClick={() => move(-1)} disabled={!canBack} aria-label="Mes anterior" className="p-press h-11 w-11 rounded-full text-xl font-semibold disabled:opacity-25">‹</button>
         <p className="text-base font-semibold first-letter:uppercase">{title}</p>
@@ -41,7 +42,7 @@ export default function MiniCalendar({ value, min, onPick, counts }: { value: st
               disabled={off}
               onClick={() => onPick(ymd)}
               aria-pressed={on}
-              aria-label={`${i + 1}${n ? `, ${n} reservas` : ""}`}
+              aria-label={`${ymd}${n ? `, ${n} reservas` : ""}`}
               className={`p-press relative flex h-11 items-center justify-center rounded-xl text-sm font-semibold tabular-nums disabled:opacity-25 ${on ? "bg-[var(--p-brand)] text-white" : "hover:bg-black/[0.05]"}`}
             >
               {i + 1}

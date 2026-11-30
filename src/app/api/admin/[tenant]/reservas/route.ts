@@ -39,13 +39,18 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ tena
     const tables = await prisma.diningTable.findMany({ where: { storeId }, select: { id: true, name: true } });
     // Tira de días (de ayer a dentro de 13 días): reservas, comensales y por confirmar de cada día.
     const today = localParts(new Date(), ctx.tz).ymd;
-    const stripFrom = addDays(today, -1);
+    const requestedMonth = q.get("mes");
+    const month = requestedMonth && /^(19\d{2}|20\d{2})-(0[1-9]|1[0-2])$/.test(requestedMonth) ? requestedMonth : ymd.slice(0, 7);
+    const stripFrom = `${month}-01`;
+    const nextMonth = new Date(`${stripFrom}T12:00:00Z`);
+    nextMonth.setUTCMonth(nextMonth.getUTCMonth() + 1);
+    const stripEnd = nextMonth.toISOString().slice(0, 10);
     const strip = await prisma.reservation.findMany({
-      where: { storeId, status: { in: ["PENDING", "CONFIRMED", "SEATED"] }, startsAt: { gte: startOfDayIn(ctx.tz, stripFrom), lt: startOfDayIn(ctx.tz, addDays(today, 14)) } },
+      where: { tenantId: a.tenant.id, storeId, status: { in: ["PENDING", "CONFIRMED", "SEATED"] }, startsAt: { gte: startOfDayIn(ctx.tz, stripFrom), lt: startOfDayIn(ctx.tz, stripEnd) } },
       select: { startsAt: true, guests: true, status: true, source: true, seenAt: true },
     });
     const days: Record<string, { count: number; guests: number; pending: number }> = {};
-    for (let i = 0; i < 15; i++) days[addDays(stripFrom, i)] = { count: 0, guests: 0, pending: 0 };
+    for (let d = stripFrom; d < stripEnd; d = addDays(d, 1)) days[d] = { count: 0, guests: 0, pending: 0 };
     // pending: por confirmar o de la web aún sin ver (punto en la tira de días; el día que se ve, no)
     for (const r of strip) {
       const d = days[localParts(r.startsAt, ctx.tz).ymd];
