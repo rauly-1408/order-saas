@@ -151,13 +151,15 @@ export async function notifyReservation(id: string, event: "created" | "confirme
     const biz = readBusiness(r.tenant.settings);
     const when = reservationLabel(r.startsAt, tz, lang);
     const waiting = r.status === "WAITLIST";
-    if (r.email && waiting && event === "created") {
+    const settings = readReservationSettings(r.tenant.settings);
+    if (waiting && event === "created") {
+      if (r.email && settings.waitlistEmail !== false) {
       await sendEmail({ to: r.email, ...waitlistEmail({ restaurant: r.tenant.name, when, guests: r.guests, kind: "joined", link: reservationLink(r.tenant.slug, r.code), lang }), ...(biz.email && { replyTo: biz.email }) });
-    } else if (r.email) {
+      }
+    } else if (r.email && (event === "cancelled" ? settings.cancellationEmail !== false : settings.confirmationEmail !== false)) {
       const msg = reservationCustomerEmail({ restaurant: r.tenant.name, when, guests: r.guests, status: r.status, event, address: r.store.address || [biz.street, biz.city].filter(Boolean).join(", ") || null, phone: biz.phone, link: reservationLink(r.tenant.slug, r.code), lang });
       await sendEmail({ to: r.email, ...msg, ...(biz.email && { replyTo: biz.email }) });
     }
-    const settings = readReservationSettings(r.tenant.settings);
     if ((event === "created" || (event === "cancelled" && r.cancelledBy === "CUSTOMER")) && biz.email && settings.notifyEmail && r.source === "ONLINE") {
       const msg = reservationRestaurantEmail({ restaurant: r.tenant.name, when: reservationLabel(r.startsAt, tz), guests: r.guests, name: r.name, phone: r.phone, notes: r.notes, pending: r.status === "PENDING", waitlist: waiting, cancelled: event === "cancelled", panelUrl: `${appOrigin()}/admin/${r.tenant.slug}/reservas?fecha=${localParts(r.startsAt, tz).ymd}` });
       await sendEmail({ to: biz.email, ...msg });
@@ -204,6 +206,7 @@ export async function notifyWaitlist(tenant: { id: string; slug: string; name: s
   if (!emailConfigured()) return;
   try {
     const ctx = await reservationContext(tenant, storeId);
+    if (ctx.settings.waitlistEmail === false) return;
     const ymd = localParts(freedAt, ctx.tz).ymd;
     const waiting = await prisma.reservation.findMany({
       where: { storeId, status: "WAITLIST", email: { not: null }, waitlistNotifiedAt: null, startsAt: { gte: startOfDayIn(ctx.tz, ymd), lt: startOfDayIn(ctx.tz, addDays(ymd, 1)) } },
