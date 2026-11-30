@@ -123,6 +123,29 @@ export default function Usuarios({ tenant, overview = false }: { tenant: string;
       .catch(() => setMsg({ ok: false, text: "No se pudieron cargar los usuarios" }));
   }, [api]);
 
+  useEffect(() => {
+    let stopped = false;
+    let pending = false;
+    const refresh = async () => {
+      if (pending || document.hidden) return;
+      pending = true;
+      try {
+        const response = await fetch(api, { cache: "no-store" });
+        if (!response.ok) return;
+        const data: { users: User[] } = await response.json();
+        if (!stopped) setUsers(current => current?.map(u => {
+          const fresh = data.users.find(v => v.id === u.id);
+          return fresh ? { ...u, attendanceStatus: fresh.attendanceStatus, attendanceSince: fresh.attendanceSince } : u;
+        }) ?? null);
+      } catch { /* Keep last known state until next refresh. */ }
+      finally { pending = false; }
+    };
+    const timer = setInterval(() => void refresh(), 15000);
+    const onVisible = () => { if (!document.hidden) void refresh(); };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => { stopped = true; clearInterval(timer); document.removeEventListener("visibilitychange", onVisible); };
+  }, [api]);
+
   async function call(kind: string, method: string, body: unknown, email?: string) {
     setBusy(kind);
     setMsg(null);
