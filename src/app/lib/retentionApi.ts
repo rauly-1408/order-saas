@@ -131,7 +131,7 @@ export function parsePromotion(body: unknown, validProductIds?: Set<string>): Pr
   const channel = b.channel === "DELIVERY" || b.channel === "TAKEAWAY" ? b.channel : null;
   let salesChannels: PromotionChannel[] | undefined;
   if (b.salesChannels !== undefined) {
-    if (!Array.isArray(b.salesChannels) || b.salesChannels.some(v => !PROMOTION_CHANNELS.includes(v as PromotionChannel))) return "Canales de venta no válidos";
+    if (!Array.isArray(b.salesChannels) || b.salesChannels.length === 0 || b.salesChannels.some(v => !PROMOTION_CHANNELS.includes(v as PromotionChannel))) return "Canales de venta no válidos";
     salesChannels = [...new Set(b.salesChannels as PromotionChannel[])];
   }
   const startsAt = dateOrNull(b.startsAt, false);
