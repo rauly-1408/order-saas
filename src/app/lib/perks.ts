@@ -3,7 +3,7 @@
 import { prisma } from "@/app/lib/prisma";
 import { normalizePhone } from "@/app/lib/retention";
 import { tenantTimeZone, wallClockIn } from "@/app/lib/time";
-import { loyaltyProgress, parseSlots, promotionLiveAt, type LoyaltyRule, type PromotionRule } from "@/app/lib/promotions";
+import { loyaltyProgress, parseSlots, promotionLiveAt, type LoyaltyRule, type PromotionRule, type PromotionChannel, PROMOTION_CHANNELS } from "@/app/lib/promotions";
 import { tr, type Lang } from "@/app/lib/i18n";
 
 type Db = Pick<typeof prisma, "order" | "customer">;
@@ -24,7 +24,7 @@ export async function loadPerks(tenantId: string, settings: unknown, addons: str
     .map((p): PromotionRule & { translations?: unknown } => ({
       translations: p.translations,
       id: p.id, name: p.name, kind: p.kind, value: p.value, productIds: p.productIds, minOrderCents: p.minOrderCents, weekdays: p.weekdays,
-      startTime: p.startTime, endTime: p.endTime, channel: p.channel, firstOrderOnly: p.firstOrderOnly,
+      startTime: p.startTime, endTime: p.endTime, channel: p.channel, salesChannels: p.salesChannels.filter((v): v is PromotionChannel => PROMOTION_CHANNELS.includes(v as PromotionChannel)), firstOrderOnly: p.firstOrderOnly,
       startsAt: p.startsAt, endsAt: p.endsAt, active: p.active,
     }))
     .filter((p) => promotionLiveAt(p, now, clock));

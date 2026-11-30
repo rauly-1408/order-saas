@@ -101,3 +101,25 @@ describe("tarjeta de sellos", () => {
     expect(rewardDiscount(rule, [{ key: "a", categoryId: "c-mol", unitBaseCents: 1295, quantity: 1 }]).discountCents).toBe(800);
   });
 });
+
+
+describe("promociones omnicanal", () => {
+  const ctx = { subtotalCents: 2190, feesCents: 0, channel: "TAKEAWAY" as const, firstOrder: null };
+  it("aplica una promoción general en sala y mostrador", () => {
+    expect(promotionDiscount(base, { ...ctx, salesChannel: "TABLE" })).toBe(219);
+    expect(promotionDiscount(base, { ...ctx, salesChannel: "POS" })).toBe(219);
+  });
+  it("respeta canales explícitos y no amplía una restricción antigua", () => {
+    const p: PromotionRule = { ...base, salesChannels: ["WEB_PICKUP"] };
+    expect(promotionDiscount(p, { ...ctx, salesChannel: "TABLE" })).toBe(0);
+    expect(promotionDiscount(p, { ...ctx, salesChannel: "WEB_PICKUP" })).toBe(219);
+    expect(promotionDiscount({ ...base, channel: "DELIVERY" }, { ...ctx, salesChannel: "TABLE" })).toBe(0);
+  });
+  it("calcula el 50% del mollete más barato en sala", () => {
+    const p: PromotionRule = { ...base, kind: "SECOND_UNIT_PERCENT", value: 50, productIds: ["genil", "generalife"], salesChannels: ["TABLE"] };
+    expect(promotionDiscount(p, { ...ctx, salesChannel: "TABLE", lines: [
+      { key: "a", productId: "genil", categoryId: null, unitBaseCents: 1195, quantity: 1 },
+      { key: "b", productId: "generalife", categoryId: null, unitBaseCents: 995, quantity: 1 },
+    ] })).toBe(498);
+  });
+});

@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { prisma } from "@/app/lib/prisma";
 import { denyUnlessTenantAdmin } from "@/app/lib/auth";
+import { PROMOTION_CHANNELS, type PromotionChannel } from "@/app/lib/promotions";
 import { normalizeCode, SEGMENTS, type Segment } from "@/app/lib/retention";
 
 // Guard común de /api/admin/[tenant]/retention/*: dueño/superadmin del tenant Y
@@ -91,6 +92,7 @@ export type PromotionInput = {
   startTime: string | null;
   endTime: string | null;
   channel: "DELIVERY" | "TAKEAWAY" | null;
+  salesChannels?: PromotionChannel[];
   firstOrderOnly: boolean;
   startsAt: Date | null;
   endsAt: Date | null;
@@ -127,11 +129,16 @@ export function parsePromotion(body: unknown, validProductIds?: Set<string>): Pr
   if ((startTime && !HHMM.test(startTime)) || (endTime && !HHMM.test(endTime))) return "Horas no válidas";
   if (startTime && startTime === endTime) return "La hora de inicio y la de fin no pueden ser iguales";
   const channel = b.channel === "DELIVERY" || b.channel === "TAKEAWAY" ? b.channel : null;
+  let salesChannels: PromotionChannel[] | undefined;
+  if (b.salesChannels !== undefined) {
+    if (!Array.isArray(b.salesChannels) || b.salesChannels.length === 0 || b.salesChannels.some(v => !PROMOTION_CHANNELS.includes(v as PromotionChannel))) return "Canales de venta no válidos";
+    salesChannels = [...new Set(b.salesChannels as PromotionChannel[])];
+  }
   const startsAt = dateOrNull(b.startsAt, false);
   const endsAt = dateOrNull(b.endsAt, true);
   if (startsAt === "invalid" || endsAt === "invalid") return "Fechas no válidas";
   if (startsAt && endsAt && endsAt <= startsAt) return "La fecha de fin debe ser posterior a la de inicio";
-  return { name, kind: b.kind, value, productIds: b.kind === "SECOND_UNIT_PERCENT" ? productIds : [], minOrderCents, weekdays: weekdays.sort(), startTime, endTime, channel, firstOrderOnly: b.firstOrderOnly === true, startsAt, endsAt };
+  return { name, kind: b.kind, value, productIds: b.kind === "SECOND_UNIT_PERCENT" ? productIds : [], minOrderCents, weekdays: weekdays.sort(), startTime, endTime, channel: salesChannels !== undefined ? null : channel, ...(salesChannels !== undefined ? { salesChannels } : {}), firstOrderOnly: b.firstOrderOnly === true, startsAt, endsAt };
 }
 
 export type LoyaltyInput = {

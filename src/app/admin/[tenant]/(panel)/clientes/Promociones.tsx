@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { promotionConditions, promotionLabel, WEEKDAY_SHORT, type PromotionRule } from "@/app/lib/promotions";
+import { promotionConditions, promotionLabel, WEEKDAY_SHORT, PROMOTION_CHANNELS, type PromotionChannel, type PromotionRule } from "@/app/lib/promotions";
 import { card, euros, ghostBtn, input, label, primaryBtn, type Overview, type PromotionRow } from "./types";
 
 // Promociones automáticas: se aplican solas en el checkout, sin código, y se
@@ -18,6 +18,7 @@ type Form = {
   startTime: string;
   endTime: string;
   channel: "" | "DELIVERY" | "TAKEAWAY";
+  salesChannels?: PromotionChannel[];
   firstOrderOnly: boolean;
   startsAt: string;
   endsAt: string;
@@ -55,6 +56,7 @@ function toForm(p: PromotionRow): Form {
     startTime: p.startTime ?? "20:00",
     endTime: p.endTime ?? "23:00",
     channel: p.channel ?? "",
+    salesChannels: (p as PromotionRule).salesChannels?.length ? (p as PromotionRule).salesChannels : undefined,
     firstOrderOnly: p.firstOrderOnly,
     startsAt: dateInput(p.startsAt),
     endsAt: dateInput(p.endsAt),
@@ -83,6 +85,7 @@ export default function Promociones({ data, api, onSaved }: { data: Overview; ap
   function closeForm() { if (saving) return; if (form && JSON.stringify(form) !== JSON.stringify(form.id ? (data.promotions.find(p=>p.id===form.id) ? toForm(data.promotions.find(p=>p.id===form.id)!) : EMPTY) : EMPTY) && !window.confirm("¿Salir sin guardar los cambios?")) return; setForm(null); setError(""); }
   function advance() {
     if (step === "benefit" && (!form?.name.trim() || (form.kind !== "FREE_DELIVERY" && (!(Number(form.value.replace(",", ".")) > 0) || (form.kind !== "ORDER_FIXED" && Number(form.value) > 100))))) { setError("Introduce un nombre y un descuento válido."); return; }
+    if (step === "conditions" && form?.salesChannels?.length === 0) { setError("Selecciona al menos un canal."); return; }
     setError(""); setStep(steps[index+1]); window.scrollTo({top:0});
   }
 
@@ -104,6 +107,7 @@ export default function Promociones({ data, api, onSaved }: { data: Overview; ap
           startTime: form.allDay ? null : form.startTime,
           endTime: form.allDay ? null : form.endTime,
           channel: form.channel || null,
+          ...(form.salesChannels !== undefined ? { salesChannels: form.salesChannels } : {}),
           firstOrderOnly: form.firstOrderOnly,
           startsAt: form.startsAt || null,
           endsAt: form.endsAt || null,
@@ -369,14 +373,16 @@ function PromotionFields({ step, form, products, categories, onChange }: { step:
           </div>
         )}
       </div>
-      <div>
-        <label className={label}>Modalidad del pedido</label>
-        <select value={form.channel} onChange={(e) => onChange({ ...form, channel: e.target.value as Form["channel"] })} className={input}>
-          <option value="">Domicilio y recogida</option>
-          <option value="DELIVERY">Solo a domicilio</option>
-          <option value="TAKEAWAY">Solo para recoger</option>
-        </select>
-      </div>
+      <fieldset className="sm:col-span-2 space-y-3">
+        <legend className="font-semibold">Canales de venta</legend>
+        <p className="text-sm text-[var(--p-muted)]">La promoción se aplica automáticamente cuando se cumplen sus condiciones.</p>
+        <div className="grid gap-2 sm:grid-cols-2">
+          <button type="button" aria-pressed={!form.channel && (form.salesChannels === undefined || form.salesChannels.length === PROMOTION_CHANNELS.length)} onClick={() => onChange({...form, channel:"", salesChannels:[...PROMOTION_CHANNELS]})} className={(!form.channel && (form.salesChannels === undefined || form.salesChannels.length === PROMOTION_CHANNELS.length) ? primaryBtn : ghostBtn)+" min-h-11"}>Todos los canales</button>
+          <button type="button" aria-pressed={!!form.channel || (form.salesChannels !== undefined && form.salesChannels.length !== PROMOTION_CHANNELS.length)} onClick={() => onChange({...form, channel:"", salesChannels:form.salesChannels ?? (form.channel === "DELIVERY" ? ["WEB_DELIVERY"] : form.channel === "TAKEAWAY" ? ["WEB_PICKUP","POS","TABLE"] : [...PROMOTION_CHANNELS])})} className={(form.channel || (form.salesChannels !== undefined && form.salesChannels.length !== PROMOTION_CHANNELS.length) ? primaryBtn : ghostBtn)+" min-h-11"}>Personalizar canales</button>
+        </div>
+        {form.channel && form.salesChannels === undefined && <p className="text-sm">Restricción anterior: {form.channel === "DELIVERY" ? "Domicilio" : "Recogida"}. Se conserva hasta que cambies la selección.</p>}
+        {form.salesChannels !== undefined && PROMOTION_CHANNELS.map((channel,i) => <label key={channel} className="flex min-h-11 items-center gap-3 rounded-xl border border-[var(--p-line)] px-3 text-sm"><input type="checkbox" className="h-4 w-4 accent-[var(--p-brand)]" checked={form.salesChannels?.includes(channel)} onChange={e=>onChange({...form,salesChannels:e.target.checked ? [...(form.salesChannels ?? []),channel] : (form.salesChannels ?? []).filter(v=>v!==channel)})}/>{["Web · A domicilio","Web · Recogida","Web · Comer en el local","Caja · Mostrador","Mesas · Servicio en sala"][i]}</label>)}
+      </fieldset>
       <label className="flex items-center gap-2 self-end rounded-xl bg-black/[0.035] p-3 text-sm">
         <input type="checkbox" checked={form.firstOrderOnly} onChange={(e) => onChange({ ...form, firstOrderOnly: e.target.checked })} className="h-4 w-4 accent-[var(--p-brand)]" />
         Solo en el primer pedido del cliente
@@ -397,7 +403,7 @@ function PromotionFields({ step, form, products, categories, onChange }: { step:
         <div className="mt-3 space-y-1 text-sm text-[var(--p-muted)]">
           {form.kind === "SECOND_UNIT_PERCENT" && <p>{form.productIds.length} productos seleccionados</p>}
           <p>{form.firstOrderOnly ? "Solo para el primer pedido del cliente" : "Para todos los clientes"}</p>
-          <p>{form.channel === "DELIVERY" ? "Solo a domicilio" : form.channel === "TAKEAWAY" ? "Solo recogida" : "Domicilio y recogida"}</p>
+          <p>{form.salesChannels ? `Canales seleccionados: ${form.salesChannels.length} de ${PROMOTION_CHANNELS.length}` : form.channel === "DELIVERY" ? "Solo a domicilio" : form.channel === "TAKEAWAY" ? "Restricción de recogida" : "Todos los canales"}</p>
           <p>{Number(form.minOrder.replace(",", ".")) > 0 ? "Pedido mínimo: " + form.minOrder + " €" : "Sin pedido mínimo"}</p>
           <p>{form.weekdays.length ? WEEKDAY_SHORT.filter((_, i) => form.weekdays.includes(i + 1)).join(", ") : "Todos los días"} · {form.allDay ? "Todo el día" : form.startTime + " – " + form.endTime}</p>
           <p>{form.startsAt || "Sin fecha de inicio"} → {form.endsAt || "Sin fecha de finalización"}</p>

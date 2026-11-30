@@ -3,6 +3,9 @@
 // DELIVERED y pagado, con su factura simplificada (VeriFactu) como cualquier
 // cobro de la Caja. Ver docs/MESAS.md
 import { Prisma } from "@prisma/client";
+import { splitPromotion } from "./promotionSplit";
+import { bestPromotion, promotionLiveAt, type PromotionChannel } from "@/app/lib/promotions";
+import { tenantTimeZone, wallClockIn } from "@/app/lib/time";
 import { prisma } from "@/app/lib/prisma";
 import { collaboratorByCode, collaboratorDiscountCents, commissionCents } from "@/app/lib/collaborators";
 import { applyStockDeltas, orderConsumption, type ConsumptionItem, perOrderConsumables } from "@/app/lib/inventory";
@@ -65,10 +68,30 @@ function withCollab(subtotal: number, terms: CollabTerms) {
 
 // Totales de la cuenta a partir de sus líneas (nunca sumando a ojo). Devuelve lo que se cobra.
 async function recompute(tx: Tx, orderId: string): Promise<number> {
-  const agg = await tx.orderLine.aggregate({ where: { orderId }, _sum: { totalCents: true } });
-  const order = await tx.order.findUniqueOrThrow({ where: { id: orderId }, select: { collaboratorId: true } });
-  const t = withCollab(agg._sum.totalCents ?? 0, await collabTerms(tx, order.collaboratorId));
-  await tx.order.update({ where: { id: orderId }, data: { ...t, feesCents: 0 } });
+  const lines = await tx.orderLine.findMany({ where: { orderId } });
+  const order = await tx.order.findUniqueOrThrow({ where: { id: orderId }, select: { tablePromotionLocked: true, promotionDiscountCents: true, collaboratorId: true, tenantId: true, tenant: { select: { settings: true, addons: true } } } });
+  const subtotal = lines.reduce((sum, line) => sum + line.totalCents, 0);
+  const terms = await collabTerms(tx, order.collaboratorId);
+  const t = withCollab(subtotal, terms);
+  if (order.tablePromotionLocked) {
+    if (order.promotionDiscountCents > subtotal) throw new TableError("El descuento pendiente supera la cuenta");
+    const total = subtotal - order.promotionDiscountCents;
+    await tx.order.update({ where: { id: orderId }, data: { subtotalCents: subtotal, discountCents: order.promotionDiscountCents, collaboratorDiscountCents: 0, totalCents: total, commissionCents: terms ? commissionCents(total, terms.commissionPct) : 0, feesCents: 0 } });
+    return total;
+  }
+  const now = new Date();
+  const clock = wallClockIn(tenantTimeZone(order.tenant.settings), now);
+  const promos = order.tenant.addons.includes("RETENTION") ? await tx.promotion.findMany({ where: { tenantId: order.tenantId, active: true }, orderBy: { createdAt: "asc" } }) : [];
+  const rules = promos.map(p => ({ ...p, salesChannels: p.salesChannels as PromotionChannel[] })).filter(p => promotionLiveAt(p, now, clock));
+  const promo = bestPromotion(rules, { subtotalCents: subtotal, feesCents: 0, channel: "TAKEAWAY", salesChannel: "TABLE", firstOrder: null, lines: lines.map(l => ({ key: l.id, productId: l.productId, categoryId: null, unitBaseCents: l.basePriceCents, quantity: l.quantity })) });
+  const winner = promo && promo.discountCents > t.discountCents ? promo : null;
+  if (winner) {
+    t.discountCents = winner.discountCents;
+    t.collaboratorDiscountCents = 0;
+    t.totalCents = subtotal - winner.discountCents;
+    t.commissionCents = terms ? commissionCents(t.totalCents, terms.commissionPct) : 0;
+  }
+  await tx.order.update({ where: { id: orderId }, data: { ...t, feesCents: 0, promotionId: winner?.promotion.id ?? null, promotionDiscountCents: winner?.discountCents ?? 0 } });
   return t.totalCents;
 }
 
@@ -78,7 +101,8 @@ export async function setTableCollaborator(tenantId: string, orderId: string, co
   const found = code.trim() ? await collaboratorByCode(tenantId, code) : null;
   if (code.trim() && !found) throw new TableError("Ese código de colaborador no existe o está en pausa");
   return prisma.$transaction(async (tx) => {
-    await lockOpen(tx, orderId, tenantId);
+    const locked = await lockOpen(tx, orderId, tenantId);
+    if (locked.tablePromotionLocked) throw new TableError("Cobra el resto de la cuenta antes de modificar productos o descuentos.");
     await tx.order.update({ where: { id: orderId }, data: { collaboratorId: found?.id ?? null } });
     const totalCents = await recompute(tx, orderId);
     const c = found ? await tx.collaborator.findUniqueOrThrow({ where: { id: found.id }, select: { name: true, code: true, discountPct: true } }) : null;
@@ -187,7 +211,8 @@ export async function addRound(
   takeaway: { productId: string; quantity: number }[] = [] // líneas para llevar: su packaging (módulo Costes)
 ): Promise<{ round: number; totalCents: number }> {
   return prisma.$transaction(async (tx) => {
-    await lockOpen(tx, orderId, tenantId);
+    const locked = await lockOpen(tx, orderId, tenantId);
+    if (locked.tablePromotionLocked) throw new TableError("Cobra el resto de la cuenta antes de modificar productos o descuentos.");
     const last = await tx.orderLine.aggregate({ where: { orderId }, _max: { round: true } });
     const round = (last._max.round ?? 0) + 1;
     for (const l of lines) await tx.orderLine.create({ data: { ...l, round, addedByUserId: userId, order: { connect: { id: orderId } } } });
@@ -205,7 +230,8 @@ export async function addRound(
 // puede estar hecho; la comanda de anulación avisa para que no lo preparen.
 export async function voidLine(tenantId: string, orderId: string, lineId: string) {
   return prisma.$transaction(async (tx) => {
-    await lockOpen(tx, orderId, tenantId);
+    const locked = await lockOpen(tx, orderId, tenantId);
+    if (locked.tablePromotionLocked) throw new TableError("Cobra el resto de la cuenta antes de modificar productos o descuentos.");
     const line = await tx.orderLine.findUnique({ where: { id: lineId } });
     if (!line || line.orderId !== orderId) throw new TableError("Esa línea ya no está en la cuenta");
     await tx.orderLine.delete({ where: { id: lineId } });
@@ -280,6 +306,9 @@ export async function payTable(
         return { paidOrderId: done.id, orderNumber: done.orderNumber, totalCents: done.totalCents, closed: true };
       }
 
+      // Repartir el descuento de forma persistente, sin duplicarlo al dividir.
+      await recompute(tx, orderId);
+      const current = await tx.order.findUniqueOrThrow({ where: { id: orderId }, select: { promotionDiscountCents: true, promotionId: true, subtotalCents: true, tablePromotionLocked: true } });
       // Cuenta por separado: un pedido nuevo de la misma mesa con lo elegido.
       let total = 0;
       const moves: { line: (typeof lines)[number]; qty: number; movedTotal: number; movedDiscount: number }[] = [];
@@ -292,6 +321,13 @@ export async function payTable(
       // La parte también lleva el descuento y la comisión del colaborador de la mesa.
       const terms = await collabTerms(tx, order.collaboratorId);
       const t = withCollab(total, terms);
+      const allocation = current.tablePromotionLocked || current.promotionDiscountCents > 0 ? splitPromotion(current.subtotalCents, current.promotionDiscountCents, total) : null;
+      if (allocation) {
+        t.discountCents = allocation.paidDiscount;
+        t.collaboratorDiscountCents = 0;
+        t.totalCents = allocation.paidTotal;
+        t.commissionCents = terms ? commissionCents(t.totalCents, terms.commissionPct) : 0;
+      }
       checkCash(t.totalCents);
       const part = await tx.order.create({
         data: {
@@ -309,6 +345,8 @@ export async function payTable(
           createdByUserId: opts.userId,
           notes: `Parte de la cuenta nº ${order.orderNumber ?? "?"}`,
           ...t,
+          promotionId: allocation ? current.promotionId : null,
+          promotionDiscountCents: allocation?.paidDiscount ?? 0,
           collaboratorId: terms?.id ?? null,
           cashTenderedCents: opts.cashTenderedCents,
           cashPartCents: cashPart,
@@ -341,6 +379,7 @@ export async function payTable(
           });
         }
       }
+      if (allocation) await tx.order.update({ where: { id: orderId }, data: { tablePromotionLocked: true, promotionDiscountCents: allocation.remainingDiscount } });
       await recompute(tx, orderId);
       return { paidOrderId: part.id, orderNumber: part.orderNumber, totalCents: t.totalCents, closed: false };
     })
@@ -372,6 +411,7 @@ export async function joinTables(tenantId: string, fromOrderId: string, toTableI
     if (!target) throw new TableError("Esa mesa ya no está abierta");
     if (target.id === from.id) throw new TableError("Elige otra mesa");
     const to = await lockOpen(tx, target.id, tenantId);
+    if (from.tablePromotionLocked || to.tablePromotionLocked) throw new TableError("Cobra el resto de la cuenta antes de juntar mesas.");
     if (to.storeId !== from.storeId) throw new TableError("Esa mesa es de otro local");
     const paid = await tx.order.count({ where: { tenantId, tableId: from.tableId, notes: `Parte de la cuenta nº ${from.orderNumber ?? "?"}`, status: "DELIVERED" } });
     if (paid) throw new TableError("Parte de esta cuenta ya está cobrada: cobra el resto antes de juntarla");
@@ -382,7 +422,7 @@ export async function joinTables(tenantId: string, fromOrderId: string, toTableI
     if (from.guests) await tx.order.update({ where: { id: to.id }, data: { guests: (to.guests ?? 0) + from.guests } });
     await tx.order.update({
       where: { id: from.id },
-      data: { status: "CANCELLED", cancelledBy: "RESTAURANT", notes: `Unida a la mesa ${to.table?.name ?? ""}`.trim(), subtotalCents: 0, discountCents: 0, collaboratorDiscountCents: 0, totalCents: 0, commissionCents: 0 },
+      data: { status: "CANCELLED", cancelledBy: "RESTAURANT", notes: `Unida a la mesa ${to.table?.name ?? ""}`.trim(), subtotalCents: 0, discountCents: 0, collaboratorDiscountCents: 0, totalCents: 0, commissionCents: 0, promotionId: null, promotionDiscountCents: 0 },
     });
     const totalCents = await recompute(tx, to.id);
     return { orderId: to.id, tableId: toTableId, tableName: to.table?.name ?? "", totalCents };
