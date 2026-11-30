@@ -433,3 +433,52 @@ export async function detachTable(tenantId: string, orderId: string, tableId: st
     return { joinedTableIds };
   });
 }
+
+
+// Restricted initial transfer: stock-bearing accounts and collaborator discounts
+// require explicit allocation before this operation can support them.
+export async function transferTableLines(tenantId: string, storeId: string, employeeId: string, fromOrderId: string, toOrderId: string, requestId: string, picks: import("./tableTransferPlan").TransferPick[]) {
+  if (fromOrderId === toOrderId || !requestId || requestId.length > 128) throw new TableError("Traslado no válido");
+  const { planTableTransfer } = await import("./tableTransferPlan");
+  return prisma.$transaction(async tx => {
+    const ids = [fromOrderId, toOrderId].sort();
+    // Acquire both locks in deterministic order.
+    for (const id of ids) await tx.$queryRaw`SELECT id FROM "Order" WHERE id = ${id} AND "tenantId" = ${tenantId} AND "storeId" = ${storeId} FOR UPDATE`;
+    const previous = await tx.tableTransfer.findUnique({ where: { tenantId_requestId: { tenantId, requestId } } });
+    if (previous) {
+      if (previous.storeId !== storeId || previous.employeeId !== employeeId || previous.fromOrderId !== fromOrderId || previous.toOrderId !== toOrderId) throw new TableError("Identificador de traslado ya utilizado");
+      return previous;
+    }
+    const from = await lockOpen(tx, fromOrderId, tenantId);
+    const to = await lockOpen(tx, toOrderId, tenantId);
+    if (from.storeId !== storeId || to.storeId !== storeId) throw new TableError("Las mesas deben pertenecer al mismo local");
+    if (from.collaboratorId || to.collaboratorId) throw new TableError("No se pueden trasladar productos de cuentas con colaborador");
+    if (await tx.stockMovement.count({ where: { tenantId, orderId: { in: ids } } })) throw new TableError("Traslado no disponible para cuentas con movimientos de stock");
+    const lines = await tx.orderLine.findMany({ where: { orderId: from.id } });
+    const plan = planTableTransfer(lines, picks);
+    const byId = new Map(lines.map(l => [l.id, l]));
+    const last = await tx.orderLine.aggregate({ where: { orderId: to.id }, _max: { round: true } });
+    const offset = last._max.round ?? 0;
+    const snapshots = [];
+    for (const p of plan) {
+      const l = byId.get(p.lineId)!;
+      let targetLineId = l.id;
+      if (!p.remaining.quantity) {
+        await tx.orderLine.update({ where: { id: l.id }, data: { orderId: to.id, round: l.round + offset } });
+      } else {
+        await tx.orderLine.update({ where: { id: l.id }, data: p.remaining });
+        const moved = await tx.orderLine.create({ data: {
+          orderId: to.id, productId: l.productId, productName: l.productName, basePriceCents: l.basePriceCents,
+          ...p.moved, modifiers: l.modifiers as Prisma.InputJsonValue, note: l.note, round: l.round + offset,
+          addedByUserId: l.addedByUserId, readyAt: l.readyAt, createdAt: l.createdAt,
+        } });
+        targetLineId = moved.id;
+      }
+      snapshots.push({ ...p, targetLineId, productId: l.productId, productName: l.productName, originalRound: l.round });
+    }
+    await recompute(tx, from.id);
+    await recompute(tx, to.id);
+    await tx.order.updateMany({ where: { id: { in: ids }, tenantId, storeId }, data: { billRequestedAt: null } });
+    return tx.tableTransfer.create({ data: { tenantId, storeId, employeeId, fromOrderId, toOrderId, requestId, lines: snapshots } });
+  }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+}
