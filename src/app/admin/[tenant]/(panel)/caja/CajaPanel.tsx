@@ -332,13 +332,15 @@ export default function CajaPanel({ tenant, canSeeTakings, newOrder }: { tenant:
                   − Sale dinero
                 </button>
                 <button type="button" onClick={() => setSheet("shift")} className={`${BIG} col-span-2 bg-[var(--p-ink)] text-white`}>
-                  Cerrar turno (X)
+                  <span className="block py-2">Cerrar mi turno
+                  <span className="mt-0.5 block text-xs font-normal opacity-90">La caja queda abierta para el siguiente turno</span></span>
                 </button></>}
                 {cash.canDrawer && <button type="button" onClick={openDrawer} disabled={openingDrawer} className={`${BIG} col-span-2 bg-black/[0.05] disabled:opacity-50`}>Abrir cajón</button>}
                 {drawerMessage && <p role="status" className="col-span-2 text-sm">{drawerMessage}</p>}
                 {cash.canCloseDay && (
                   <button type="button" onClick={() => setSheet("close")} className={`${BIG} col-span-2 bg-[var(--p-accent)] text-white`}>
-                    Cerrar caja del día (Z)
+                    <span className="block py-2">Cerrar caja del día
+                    <span className="mt-0.5 block text-xs font-normal opacity-90">Termina el turno actual y cierra la jornada</span></span>
                   </button>
                 )}
               </div>
