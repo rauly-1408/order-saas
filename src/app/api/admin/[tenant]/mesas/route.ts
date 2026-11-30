@@ -110,10 +110,12 @@ export async function GET(req: NextRequest) {
     for (const r of booked) for (const id of r.tableIds) if (!nextBooking.has(id)) nextBooking.set(id, { id: r.id, at: r.startsAt.toISOString(), name: r.name, guests: r.guests, pending: r.status === "PENDING" });
     const userIds = [...new Set(open.flatMap((o) => (o.createdByUserId ? [o.createdByUserId] : [])))];
     const orderIds = open.map((o) => o.id);
-    const [userRows, lineStats] = await Promise.all([
+    const [userRows, lineStats, readyStats] = await Promise.all([
       userIds.length ? prisma.user.findMany({ where: { id: { in: userIds } }, select: { id: true, name: true, email: true } }) : Promise.resolve([]),
       orderIds.length ? prisma.orderLine.groupBy({ by: ["orderId"], where: { orderId: { in: orderIds } }, _sum: { quantity: true }, _max: { round: true, createdAt: true } }) : Promise.resolve([]),
+      orderIds.length ? prisma.orderLine.groupBy({ by: ["orderId"], where: { orderId: { in: orderIds }, readyAt: { not: null } }, _sum: { quantity: true } }) : Promise.resolve([]),
     ]);
+    const ready = new Map(readyStats.map(l => [l.orderId, l._sum.quantity ?? 0]));
     const users = new Map(userRows.map((u) => [u.id, u]));
     const stats = new Map(lineStats.map((l) => [l.orderId, l]));
     const byTable = new Map(open.map((o) => [o.tableId, o]));
@@ -155,6 +157,7 @@ export async function GET(req: NextRequest) {
                 billRequested: Boolean(o.billRequestedAt),
                 waiter: nameOf(o.createdByUserId ? users.get(o.createdByUserId) : undefined),
                 lines: stats.get(o.id)?._sum.quantity ?? 0,
+                readyUnits: ready.get(o.id) ?? 0,
                 rounds: stats.get(o.id)?._max.round ?? 0,
                 lastRoundAt: stats.get(o.id)?._max.createdAt ?? null,
               }
