@@ -1,6 +1,5 @@
 import { requireManagerPage } from "@/app/lib/auth";
-import AttendanceCard from "./AttendanceCard";
-import Usuarios from "../configuracion/usuarios/Usuarios";
+import TeamTabs from "./TeamTabs";
 
 export default async function Page({ params }: { params: Promise<{ tenant: string }> }) {
   const { tenant } = await params;
@@ -11,8 +10,7 @@ export default async function Page({ params }: { params: Promise<{ tenant: strin
         <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Equipo</h1>
         <p className="mt-1 text-sm text-[var(--p-muted)]">Gestiona los empleados, sus puestos, accesos y permisos desde un único lugar.</p>
       </header>
-      <AttendanceCard tenant={tenant} />
-      <Usuarios tenant={tenant} />
+      <TeamTabs tenant={tenant} />
     </div>
   );
 }
