@@ -11,7 +11,7 @@ export async function GET(req: NextRequest) {
   const ctx = await reportContext(req);
   if ("error" in ctx) return ctx.error;
   const { range } = ctx;
-  const all = await loadReportOrders(ctx.tenant.id, range.prevStart, range.end);
+  const all = await loadReportOrders(ctx.tenant.id, range.prevStart, range.end, ctx.storeId);
   const current = all.filter((o) => o.createdAt >= range.start);
   const previous = all.filter((o) => o.createdAt < range.start);
   return NextResponse.json({ report: buildReport(current, previous, range, range.timeZone, readTax(ctx.tenant.settings).rate) });

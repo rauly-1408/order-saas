@@ -26,7 +26,7 @@ export async function POST(req: NextRequest) {
   if (tenant && user && user.active && (user.role === "SUPERADMIN" || user.tenantId === tenant.id)) {
     const token = await createResetToken(user.id);
     const resetUrl = `${new URL(req.url).origin}/admin/${tenant.slug}/restablecer?t=${token}`;
-    await sendEmail({ to: user.email, ...passwordResetEmail({ restaurant: tenant.name, resetUrl }) });
+    await sendEmail({ to: email, ...passwordResetEmail({ restaurant: tenant.name, resetUrl }) });
   }
   return NextResponse.json({ ok: true });
 }

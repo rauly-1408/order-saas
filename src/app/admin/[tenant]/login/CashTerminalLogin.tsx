@@ -35,15 +35,16 @@ export default function CashTerminalLogin({ tenant, tenantName }: { tenant: stri
           const response = await terminalRequest(tenant, { action: "unlock", employeeId, pin });
           if (!response.ok) throw new Error((await response.json()).error);
           notifyTerminalIdentity(tenant);
-          window.location.replace(`/admin/${tenant}/caja`);
+          const { home } = await response.json();
+          window.location.replace(`/admin/${tenant}/${home}`);
         } catch (err) {
           setPin("");
-          setError(err instanceof Error ? err.message : "No se pudo desbloquear Caja.");
+          setError(err instanceof Error ? err.message : "No se pudo iniciar sesión.");
           setBusy(false);
         }
       }}>
         <div>
-          <h1 className="text-2xl font-semibold">Caja bloqueada</h1>
+          <h1 className="text-2xl font-semibold">Terminal bloqueado</h1>
           <p className="text-sm text-[var(--p-muted)]">{tenantName}</p>
         </div>
         {employees?.length ? (
@@ -54,11 +55,11 @@ export default function CashTerminalLogin({ tenant, tenantName }: { tenant: stri
                 {employees.map((employee) => <option key={employee.id} value={employee.id}>{employee.name}</option>)}
               </select>
             </label>
-            <label className="block text-sm font-semibold">PIN de seis cifras
+            <label className="block text-sm font-semibold">PIN de empleado
               <input className="mt-1 block min-h-12 w-full rounded-xl border border-[var(--p-line)] px-3" type="password" inputMode="numeric" autoComplete="off" value={pin} onChange={(event) => setPin(event.target.value.replace(/[^0-9]/g, "").slice(0, 6))} />
             </label>
-            <button type="submit" className="p-press min-h-12 w-full rounded-xl bg-[var(--p-brand)] font-semibold text-[var(--p-on-brand)] disabled:opacity-50" disabled={busy || !employeeId || pin.length !== 6}>
-              {busy ? "Desbloqueando…" : "Desbloquear Caja"}
+            <button type="submit" className="p-press min-h-12 w-full rounded-xl bg-[var(--p-brand)] font-semibold text-[var(--p-on-brand)] disabled:opacity-50" disabled={busy || !employeeId || pin.length !== 4 && pin.length !== 6}>
+              {busy ? "Desbloqueando…" : "Entrar con PIN"}
             </button>
           </>
         ) : employees && <p className="text-sm">El gerente debe asignar un PIN a los empleados con acceso a Caja.</p>}

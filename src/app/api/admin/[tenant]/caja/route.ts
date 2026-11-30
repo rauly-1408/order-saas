@@ -3,7 +3,7 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "@/app/lib/prisma";
 import { denyUnlessArea, getSessionFromRequest } from "@/app/lib/auth";
 import { storeForSession } from "@/app/lib/stores";
-import { canManageTenant } from "@/app/lib/roles";
+import { accessOf } from "@/app/lib/roles";
 import { getStoreOps, leadMinutes } from "@/app/lib/storeOps";
 import { normalizePostalCode, zoneForPostalCode } from "@/app/lib/storeStatus";
 import { customerPerkState, loadPerks } from "@/app/lib/perks";
@@ -61,6 +61,7 @@ export async function POST(req: NextRequest) {
     const noCaja = denyUnlessArea(session, "caja");
     const phoneFromPedidos = b.source === "PHONE" && !denyUnlessArea(session, "pedidos");
     if (noCaja && !phoneFromPedidos) return noCaja;
+    const access = accessOf(session);
     return await once(tenant.id, requestIdOf(b.requestId), async () => {
       const items = Array.isArray(b.items) ? b.items : [];
       if (!items.length || items.some(invalidLine)) return NextResponse.json({ error: "Añade algo al pedido" }, { status: 400 });
@@ -73,6 +74,7 @@ export async function POST(req: NextRequest) {
       const customerName = cleanText(b.customerName, 80) || (source === "PHONE" ? "Teléfono" : "Mostrador");
       const customerAddress = cleanText(b.customerAddress, 200);
       if (channel === "DELIVERY" && !customerAddress) return NextResponse.json({ error: "Escribe la dirección de entrega" }, { status: 400 });
+      if (paymentMethod !== "IN_STORE" && !access.cobrar) return NextResponse.json({ error: "No tienes permiso para cobrar" }, { status: 403 });
       const cashPart = (paymentMethod === "CARD_TERMINAL" || paymentMethod === "BIZUM") && Number.isInteger(b.cashPartCents) && (b.cashPartCents as number) > 0 ? (b.cashPartCents as number) : 0;
       const cashTendered = (paymentMethod === "CASH" || cashPart > 0) && Number.isInteger(b.cashTenderedCents) && (b.cashTenderedCents as number) >= 0 ? (b.cashTenderedCents as number) : null;
 
@@ -82,7 +84,8 @@ export async function POST(req: NextRequest) {
       const ops = await getStoreOps(tenant.id, tenant.settings, new Date(), storeId);
       if (!ops) return NextResponse.json({ error: "Local no encontrado" }, { status: 404 });
 
-      const priced = await priceOrderItems(tenant.id, items, { allowDiscount: canManageTenant(session.role) }); // descuentos: solo gerentes
+      if (!access.discounts && ((typeof b.couponCode === "string" && b.couponCode.trim()) || b.collaboratorCode || items.some((line) => Number(line.discountCents) > 0))) return NextResponse.json({ error: "No tienes permiso para aplicar descuentos" }, { status: 403 });
+      const priced = await priceOrderItems(tenant.id, items, { allowDiscount: access.discounts });
       if ("error" in priced) return NextResponse.json({ error: priced.error }, { status: 400 });
       const { linesCreate, cartLines, consumption, subtotalCents } = priced;
 
@@ -165,6 +168,8 @@ export async function POST(req: NextRequest) {
             source,
             dineIn,
             createdByUserId: session.userId,
+            auditActions: ["ORDER_CREATE", ...(paymentMethod !== "IN_STORE" ? ["ORDER_COLLECT"] : []),
+              ...(discountCents || linesCreate.some((line) => Number(line.discountCents) > 0) ? ["ORDER_DISCOUNT"] : [])],
             cashTenderedCents: cashTendered,
             cashPartCents: cashPart,
             collaborator: collab && { id: collab.id, commissionCents: commissionCents(subtotalCents - discountCents, collab.commissionPct) },
@@ -180,7 +185,7 @@ export async function POST(req: NextRequest) {
       if (!order) throw new Error("No se pudo crear el pedido");
       // VeriFactu: la factura simplificada se emite al cobrar (si está activo).
       const invoice = await issueInvoiceSafe(order.id);
-      after(() => Promise.all([notifyNewOrder(order!.id), printOnNewOrder(order!.id)]));
+      after(() => Promise.all([notifyNewOrder(order!.id), printOnNewOrder(order!.id, access.drawer)]));
       return NextResponse.json({
         invoiceNumber: invoice?.numSerie ?? null,
         orderId: order.id,

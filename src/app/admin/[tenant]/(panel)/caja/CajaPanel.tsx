@@ -58,13 +58,24 @@ const matches = (o: HoyOrder, f: Filter) => {
   return o.paid && !cancelled && (o.paymentMethod === f || (f === "CASH" && o.cashPartCents > 0));
 };
 
-type Sheet = null | "main" | "shift" | "close" | "in" | "out" | "movimientos";
+type Sheet = null | "reopen" | "main" | "shift" | "close" | "in" | "out" | "movimientos";
 const CARD = "rounded-3xl p-5 ring-1 shadow-[0_1px_2px_rgba(0,0,0,0.04)] lg:p-6";
 const BIG = "p-press flex min-h-14 items-center justify-center gap-2 rounded-2xl px-5 text-[15px] font-semibold";
 
 export default function CajaPanel({ tenant, canSeeTakings, newOrder }: { tenant: string; canSeeTakings: boolean; newOrder: NewOrderProps }) {
   const [cash, setCash] = useState<CashState | null>(null);
   const [cashError, setCashError] = useState(false);
+  const [drawerMessage, setDrawerMessage] = useState("");
+  async function openDrawer() {
+    setDrawerMessage("");
+    try {
+      const response = await fetch(`/api/admin/${tenant}/caja/sesion`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "drawer" }) });
+      const result = await response.json();
+      setDrawerMessage(response.ok ? "Orden enviada al cajón" : result.error ?? "No se pudo abrir el cajón");
+    } catch {
+      setDrawerMessage("No se pudo enviar la orden al cajón");
+    }
+  }
   const [sheet, setSheet] = useState<Sheet>(null);
   const [composer, setComposer] = useState(false);
   const [date, setDate] = useState<string | null>(null); // null = hoy
@@ -210,9 +221,10 @@ export default function CajaPanel({ tenant, canSeeTakings, newOrder }: { tenant:
                 </div>
               )}
               <div aria-hidden className="min-h-5 flex-1" />
-              <button type="button" onClick={() => setSheet("main")} className={`${BIG} w-full bg-[var(--p-brand)] text-[var(--p-on-brand)]`}>
+              {cash.canOpenShift && <button type="button" onClick={() => setSheet("main")} className={`${BIG} w-full bg-[var(--p-brand)] text-[var(--p-on-brand)]`}>
                 Abrir caja
-              </button>
+              </button>}
+              {cash.canReopen && cash.latestClosedId && <button type="button" onClick={() => setSheet("reopen")} className={`${BIG} mt-2 w-full bg-black/[0.05]`}>Reabrir último cierre</button>}
             </div>
           ) : (
             <div className="flex h-full flex-col">
@@ -254,7 +266,7 @@ export default function CajaPanel({ tenant, canSeeTakings, newOrder }: { tenant:
                 <p className="mt-2 text-sm text-[var(--p-muted)]">Al cerrar el turno contarás el cajón.</p>
               )}
               <div className="mt-5 grid grid-cols-2 gap-2 lg:mt-auto lg:pt-5">
-                <button type="button" onClick={() => setSheet("in")} className={`${BIG} bg-black/[0.05]`}>
+                {cash.canOpenShift && <><button type="button" onClick={() => setSheet("in")} className={`${BIG} bg-black/[0.05]`}>
                   + Entra dinero
                 </button>
                 <button type="button" onClick={() => setSheet("out")} className={`${BIG} bg-black/[0.05]`}>
@@ -262,7 +274,9 @@ export default function CajaPanel({ tenant, canSeeTakings, newOrder }: { tenant:
                 </button>
                 <button type="button" onClick={() => setSheet("shift")} className={`${BIG} col-span-2 bg-[var(--p-ink)] text-white`}>
                   Cerrar turno (X)
-                </button>
+                </button></>}
+                {cash.canDrawer && <button type="button" onClick={openDrawer} className={`${BIG} col-span-2 bg-black/[0.05]`}>Abrir cajón</button>}
+                {drawerMessage && <p role="status" className="col-span-2 text-sm">{drawerMessage}</p>}
                 {cash.canCloseDay && (
                   <button type="button" onClick={() => setSheet("close")} className={`${BIG} col-span-2 bg-[var(--p-accent)] text-white`}>
                     Cerrar caja del día (Z)

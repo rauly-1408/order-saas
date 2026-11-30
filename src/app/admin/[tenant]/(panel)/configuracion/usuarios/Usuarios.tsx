@@ -2,13 +2,34 @@
 
 import { ask } from "@/app/lib/dialog";
 import { useEffect, useState } from "react";
-import { PUESTOS, puestoOf, type Puesto } from "@/app/lib/roles";
+import { accessOf, canCancelOrder, EMPLOYEE_PERMISSIONS, PUESTOS, puestoOf, type EmployeePermission, type EmployeePermissions, type Puesto } from "@/app/lib/roles";
 import { Card, Msg, Toggle, ghostBtn, input, primaryBtn, toast } from "../ui";
 import PanelPortal from "../../PanelPortal";
 
+type Activity = { id: string; employeeId: string; storeId: string | null; action: string; createdAt: string };
+
+const activityLabel: Record<string, string> = {
+  PIN_LOGIN: "Acceso con PIN", PIN_TERMINAL_ENABLE: "Activó el terminal",
+  EMPLOYEE_CREATE: "Creó un empleado", EMPLOYEE_UPDATE: "Actualizó un empleado",
+  EMPLOYEE_PIN_SET: "Asignó un PIN", EMPLOYEE_PIN_REMOVE: "Retiró un PIN",
+  ORDER_CREATE: "Creó un pedido", ORDER_COLLECT: "Registró un cobro", ORDER_DISCOUNT: "Aplicó un descuento",
+  ORDER_PAYMENT_METHOD: "Cambió el método de pago", ORDER_CANCEL: "Anuló un pedido", ORDER_REFUND_REQUEST: "Solicitó una devolución",
+  ORDER_REFUND: "Registró una devolución", ORDER_ACCEPTED: "Aceptó un pedido", ORDER_PREPARING: "Puso un pedido en preparación",
+  ORDER_READY: "Marcó un pedido como listo", ORDER_DELIVERING: "Puso un pedido en reparto", ORDER_DELIVERED: "Marcó un pedido como entregado",
+  TABLE_ROUND: "Envió una ronda", TABLE_VOID_LINE: "Anuló una línea",
+  CASH_OPEN: "Abrió la caja", CASH_REOPEN: "Reabrió la caja", CASH_CLOSE_DAY: "Cerró la caja del día",
+  CASH_CLOSE_SHIFT: "Cerró un turno", CASH_DRAWER_REQUEST: "Envió la orden de abrir el cajón",
+  CASH_MOVE_IN: "Registró una entrada de efectivo", CASH_MOVE_OUT: "Registró una salida de efectivo",
+  CASH_LEND: "Prestó la caja", CASH_LEND_REVOKE: "Retiró el préstamo de caja",
+  INVOICE_LIST: "Consultó las facturas", INVOICE_LOOKUP: "Buscó una factura",
+  INVOICE_ISSUE: "Emitió una factura", INVOICE_EMAIL: "Envió una factura",
+  REPORT_VIEW: "Consultó un informe", REPORT_EXPORT: "Exportó un informe",
+};
+
 type User = {
   id: string;
-  email: string;
+  email: string | null;
+  employeePermissions: EmployeePermissions;
   name: string | null;
   role: string;
   position: string | null;
@@ -68,6 +89,8 @@ function Sections({ categories, value, onChange, disabled }: { categories: Categ
 export default function Usuarios({ tenant, overview = false }: { tenant: string; overview?: boolean }) {
   const api = `/api/admin/${tenant}/users`;
   const [users, setUsers] = useState<User[] | null>(null);
+  const [activity, setActivity] = useState<Activity[] | null>(null);
+  const [activityError, setActivityError] = useState(false);
   const [stores, setStores] = useState<Store[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const empty = { email: "", name: "", puesto: "CAMARERO" as Puesto, storeId: "", canCharge: true, stationCategoryIds: null as string[] | null };
@@ -111,6 +134,17 @@ export default function Usuarios({ tenant, overview = false }: { tenant: string;
     }
   }
 
+  async function loadActivity() {
+    setActivityError(false);
+    try {
+      const response = await fetch(`${api}?activity=recent`, { cache: "no-store" });
+      if (!response.ok) throw new Error();
+      setActivity((await response.json()).activity);
+    } catch {
+      setActivityError(true);
+    }
+  }
+
   async function changePassword() {
     const res = await fetch(`${api}/me`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(pw) });
     const json = await res.json().catch(() => ({}));
@@ -122,7 +156,7 @@ export default function Usuarios({ tenant, overview = false }: { tenant: string;
 
   const storeName = (id: string | null) => (id ? stores.find((s) => s.id === id)?.name ?? "—" : "Todos los locales");
   const sectionNames = (ids: string[]) => categories.filter((c) => ids.includes(c.id)).map((c) => c.name);
-  const visibleUsers = (users ?? []).filter((u) => (status === "all" || u.active === (status === "active")) && `${u.name ?? ""} ${u.email} ${puestoName(puestoOf(u))}`.toLocaleLowerCase("es").includes(search.trim().toLocaleLowerCase("es")));
+  const visibleUsers = (users ?? []).filter((u) => (status === "all" || u.active === (status === "active")) && `${u.name ?? ""} ${u.email ?? ""} ${puestoName(puestoOf(u))}`.toLocaleLowerCase("es").includes(search.trim().toLocaleLowerCase("es")));
   const formHint = PUESTOS.find((p) => p.key === form.puesto)!.hint;
 
   return (
@@ -153,12 +187,12 @@ export default function Usuarios({ tenant, overview = false }: { tenant: string;
             {visibleUsers.map((u) => {
               const puesto = puestoOf(u);
               const editing = edit === u.id;
-              const title = u.name || u.email.split("@")[0];
+              const title = u.name || u.email?.split("@")[0] || "Empleado";
               const meta = [
                 u.role === "STORE_MANAGER" && stores.length > 1 ? storeName(u.storeId) : null,
-                puesto === "CAMARERO" ? (u.canCharge ? "Puede cobrar" : "No cobra") : null,
+                puesto === "CAMARERO" ? (accessOf(u).cobrar ? "Puede cobrar" : "No cobra") : null,
                 isStation(puesto) ? `Ve: ${sectionNames(u.stationCategoryIds).join(", ") || "ninguna sección"}` : null,
-                u.seesTakings ? "Ve lo recaudado" : null,
+                accessOf(u).takings ? "Ve lo recaudado" : null,
                 u.lastLoginAt ? `Última entrada ${new Date(u.lastLoginAt).toLocaleDateString("es-ES")}` : "Nunca ha entrado",
               ].filter(Boolean);
               return (
@@ -217,9 +251,16 @@ export default function Usuarios({ tenant, overview = false }: { tenant: string;
                       </div>
                       <p className="mt-2 text-xs text-[var(--p-muted)]">{PUESTOS.find((p) => p.key === puesto)!.hint}</p>
                       <div className="mt-2 divide-y divide-[var(--p-line)]">
-                        {puesto === "CAMARERO" && <Toggle checked={u.canCharge} onChange={(v) => !busy && call(`charge-${u.id}`, "PATCH", { id: u.id, canCharge: v })} label="Puede cobrar" hint="Cobra las mesas y los pedidos al entregarlos." />}
-                        <Toggle checked={u.seesTakings} onChange={(v) => !busy && call(`takings-${u.id}`, "PATCH", { id: u.id, seesTakings: v })} label="Ve lo recaudado" hint="Ventas del día, informes y caja." />
+                        {u.role === "STORE_MANAGER" && (Object.keys(EMPLOYEE_PERMISSIONS) as EmployeePermission[]).map((key) => (
+                          <Toggle key={key} checked={key === "anular" ? canCancelOrder(u) : accessOf(u)[key]} onChange={(value) => !busy && call(`permission-${u.id}`, "PATCH", { id: u.id, employeePermissions: { ...u.employeePermissions, [key]: value } })} label={EMPLOYEE_PERMISSIONS[key]} />
+                        ))}
+                        {u.role !== "STORE_MANAGER" && <Toggle checked={u.seesTakings} onChange={(v) => !busy && call(`takings-${u.id}`, "PATCH", { id: u.id, seesTakings: v })} label="Ve lo recaudado" hint="Ventas del día, informes y caja." />}
                       </div>
+                      {u.role === "STORE_MANAGER" && Object.keys(u.employeePermissions ?? {}).length > 0 &&
+                        <button type="button" disabled={!!busy} onClick={() => call(`permission-${u.id}`, "PATCH", { id: u.id, employeePermissions: {} })} className={`${ghostBtn} mt-2 !min-h-10 !px-4 !py-0 text-sm`}>
+                          Restaurar permisos del puesto
+                        </button>
+                      }
                       {isStation(puesto) && (
                         <div className="mt-2">
                           <p className="mb-2 text-xs text-[var(--p-muted)]">Secciones de la carta que {puesto === "COCINA" ? "cocina" : "barra"} ve en Pedidos:</p>
@@ -233,28 +274,28 @@ export default function Usuarios({ tenant, overview = false }: { tenant: string;
                           const cashPin = new FormData(form).get("cashPin");
                           if (await call(`pin-${u.id}`, "PATCH", { id: u.id, cashPin })) {
                             form.reset();
-                            toast("PIN de Caja guardado", true);
+                            toast("PIN de empleado guardado", true);
                           }
                         }}>
-                          <label className="block text-sm font-semibold">PIN de Caja
-                            <input name="cashPin" type="password" inputMode="numeric" autoComplete="new-password" pattern="[0-9]{6}" maxLength={6} placeholder="Seis cifras" required className={`${input} mt-1 max-w-48`} />
+                          <label className="block text-sm font-semibold">PIN de empleado
+                            <input name="cashPin" type="password" inputMode="numeric" autoComplete="new-password" pattern="[0-9]{4}" maxLength={4} placeholder="Cuatro cifras" required className={`${input} mt-1 max-w-48`} />
                           </label>
                           <div className="flex flex-wrap items-center gap-2">
                             <button type="submit" disabled={!!busy} className={`${ghostBtn} !min-h-10 !px-4 !py-0 text-sm`}>{u.hasCashPin ? "Cambiar PIN" : "Asignar PIN"}</button>
                             {u.hasCashPin && <button type="button" disabled={!!busy} onClick={async () => {
-                              if (await ask("¿Quitar el PIN de Caja de este empleado?")) await call(`pin-${u.id}`, "PATCH", { id: u.id, cashPin: null });
+                              if (await ask("¿Quitar el PIN de empleado de este empleado?")) await call(`pin-${u.id}`, "PATCH", { id: u.id, cashPin: null });
                             }} className="min-h-10 px-3 text-sm text-red-700">Quitar PIN</button>}
                           </div>
                         </form>
                       )}
                       <div className="mt-4 flex flex-wrap gap-2 border-t border-[var(--p-line)] pt-3">
-                        <button type="button" disabled={!!busy} onClick={async () => (await ask(`¿Crear una contraseña nueva para ${u.email}?`)) && call(`pw-${u.id}`, "PATCH", { id: u.id, resetPassword: true }, u.email)} className={`${ghostBtn} !min-h-10 !px-4 !py-0 text-sm`}>
+                        {u.email && <button type="button" disabled={!!busy} onClick={async () => (await ask(`¿Crear una contraseña nueva para ${u.email}?`)) && call(`pw-${u.id}`, "PATCH", { id: u.id, resetPassword: true }, u.email ?? undefined)} className={`${ghostBtn} !min-h-10 !px-4 !py-0 text-sm`}>
                           Nueva contraseña
-                        </button>
+                        </button>}
                         <button
                           type="button"
                           disabled={!!busy}
-                          onClick={async () => (u.active ? await ask(`¿Desactivar a ${u.email}? No podrá entrar hasta que lo vuelvas a activar.`, { confirm: "Desactivar", danger: true }) : true) && call(`act-${u.id}`, "PATCH", { id: u.id, active: !u.active })}
+                          onClick={async () => (u.active ? await ask(`¿Desactivar a ${title}? No podrá entrar hasta que lo vuelvas a activar.`, { confirm: "Desactivar", danger: true }) : true) && call(`act-${u.id}`, "PATCH", { id: u.id, active: !u.active })}
                           className={`p-press min-h-10 rounded-full px-4 text-sm font-semibold ${u.active ? "text-red-600 hover:bg-red-50" : "bg-[var(--p-brand)] text-white"}`}
                         >
                           {u.active ? "Desactivar" : "Activar"}
@@ -277,14 +318,14 @@ export default function Usuarios({ tenant, overview = false }: { tenant: string;
         ) : (
           <div className="mt-4 rounded-2xl border border-[var(--p-line)] p-4">
             <p className="text-[15px] font-semibold">Nuevo empleado</p>
-            <p className="text-xs text-[var(--p-muted)]">Se crea con una contraseña temporal que verás una sola vez.</p>
+            <p className="text-xs text-[var(--p-muted)]">Asigna el PIN desde la ficha del empleado. Si añades email, también se genera una contraseña temporal.</p>
             <div className="mt-3 grid gap-3 sm:grid-cols-2">
               <label className="text-xs text-[var(--p-muted)]">
-                Email
+                {form.puesto === "GERENTE" ? "Email" : "Email (opcional)"}
                 <input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} className={input} autoComplete="off" placeholder="nombre@ejemplo.com" />
               </label>
               <label className="text-xs text-[var(--p-muted)]">
-                Nombre (opcional)
+                {form.email.trim() ? "Nombre (opcional)" : "Nombre"}
                 <input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} className={input} placeholder="Como lo llamáis en el local" />
               </label>
               <label className="text-xs text-[var(--p-muted)]">
@@ -328,7 +369,7 @@ export default function Usuarios({ tenant, overview = false }: { tenant: string;
             <div className="mt-4 flex flex-wrap gap-2">
               <button
                 type="button"
-                disabled={!!busy || !form.email.trim()}
+                disabled={!!busy || (!form.email.trim() && (form.puesto === "GERENTE" || !form.name.trim()))}
                 onClick={async () => {
                   const body = { email: form.email, name: form.name, puesto: form.puesto, storeId: form.storeId, canCharge: form.canCharge, ...(form.stationCategoryIds && { stationCategoryIds: form.stationCategoryIds }) };
                   if (await call("new", "POST", body, form.email.trim().toLowerCase())) {
@@ -389,6 +430,28 @@ export default function Usuarios({ tenant, overview = false }: { tenant: string;
         </div>
         <p className="mt-3 text-xs text-[var(--p-muted)]">Cocina y barra solo ven las líneas de sus secciones y solo pueden marcar «preparando» y «listo». El camarero cobra si tiene marcado «Puede cobrar».</p>
         </>
+        )}
+      </Card>
+
+      <Card title="Actividad del equipo" description="Últimas 50 operaciones del restaurante.">
+        <button type="button" className={`${ghostBtn} !min-h-10 !px-4 !py-0 text-sm`} onClick={loadActivity}>{activity ? "Actualizar actividad" : "Ver actividad"}</button>
+        {activityError && <p role="alert" className="mt-2 text-sm text-[var(--p-accent)]">No se pudo cargar la actividad.</p>}
+        {activity?.length === 0 && <p className="mt-3 text-sm text-[var(--p-muted)]">Aún no hay operaciones registradas.</p>}
+        {activity && activity.length > 0 && (
+          <ul className="mt-3 divide-y divide-[var(--p-line)]">
+            {activity.map((event) => {
+              const actor = users?.find((user) => user.id === event.employeeId);
+              return (
+                <li key={event.id} className="grid gap-1 py-2 text-sm sm:grid-cols-[1fr_auto]">
+                  <div>
+                    <p className="font-semibold">{activityLabel[event.action] ?? event.action}</p>
+                    <p className="text-[var(--p-muted)]">{actor?.name || actor?.email || "Usuario del panel"} · {event.storeId ? storeName(event.storeId) : "Restaurante"}</p>
+                  </div>
+                  <time dateTime={event.createdAt} className="text-xs tabular-nums text-[var(--p-muted)]">{new Date(event.createdAt).toLocaleString("es-ES")}</time>
+                </li>
+              );
+            })}
+          </ul>
         )}
       </Card>
 

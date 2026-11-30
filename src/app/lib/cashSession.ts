@@ -72,7 +72,7 @@ export async function rangeFigures(session: SessionWithMoves, from: Date, to: Da
   // Quién invitó: el que añadió la línea (mesas) o el que hizo el pedido (Caja).
   const userIds = [...new Set(freeLines.map((l) => l.addedByUserId ?? l.order.createdByUserId).filter((x): x is string => !!x))];
   const users = userIds.length ? await prisma.user.findMany({ where: { id: { in: userIds } }, select: { id: true, name: true, email: true } }) : [];
-  const nameOf = new Map(users.map((u) => [u.id, u.name || u.email.split("@")[0]]));
+  const nameOf = new Map(users.map((u) => [u.id, u.name || u.email?.split("@")[0] || "Empleado"]));
   const invitations: Invitation[] = freeLines.map((l) => ({
     name: l.productName,
     quantity: l.quantity,

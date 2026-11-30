@@ -2,10 +2,11 @@ import { randomInt } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/app/lib/prisma";
 import { denyUnlessTenantAdmin, getSessionFromRequest } from "@/app/lib/auth";
+import { employeeOperation } from "@/app/lib/employeeAudit";
 import { hashPassword } from "@/app/lib/password";
 import { CASH_PIN, pinSecret } from "@/app/lib/cashTerminal";
 import { emailConfigured, sendEmail, tempPasswordEmail } from "@/app/lib/email";
-import { asPosition, defaultStationCategories, type Puesto } from "@/app/lib/roles";
+import { asPosition, defaultStationCategories, parseEmployeePermissions, type Puesto } from "@/app/lib/roles";
 
 // Envía la contraseña temporal al email del usuario (si hay servicio de email).
 async function mailPassword(req: NextRequest, tenantId: string, email: string, password: string, reset: boolean): Promise<boolean> {
@@ -52,7 +53,7 @@ async function ctx(req: NextRequest) {
   const denied = await denyUnlessTenantAdmin(req, tenant.id);
   if (denied) return { error: denied };
   const session = (await getSessionFromRequest(req))!;
-  return { tenantId: tenant.id, me: session.userId };
+  return { tenantId: tenant.id, me: session.userId, session };
 }
 
 // Contraseña temporal legible: 3 bloques de 4 (sin letras que se confunden).
@@ -65,7 +66,7 @@ async function list(tenantId: string, me: string) {
   const users = await prisma.user.findMany({
     where: { tenantId },
     orderBy: [{ role: "asc" }, { createdAt: "asc" }],
-    select: { id: true, email: true, name: true, role: true, position: true, canCharge: true, stationCategoryIds: true, active: true, storeId: true, seesTakings: true, lastLoginAt: true, cashPinHash: true },
+    select: { id: true, email: true, name: true, role: true, position: true, canCharge: true, stationCategoryIds: true, active: true, storeId: true, seesTakings: true, lastLoginAt: true, cashPinHash: true, employeePermissions: true },
   });
   return users.map(({ cashPinHash, ...u }) => ({ ...u, hasCashPin: Boolean(cashPinHash), me: u.id === me }));
 }
@@ -73,6 +74,15 @@ async function list(tenantId: string, me: string) {
 export async function GET(req: NextRequest) {
   const c = await ctx(req);
   if ("error" in c) return c.error;
+  if (new URL(req.url).searchParams.get("activity") === "recent") {
+    const activity = await prisma.employeeOperation.findMany({
+      where: { tenantId: c.tenantId },
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      take: 50,
+      select: { id: true, employeeId: true, storeId: true, action: true, createdAt: true },
+    });
+    return NextResponse.json({ activity }, { headers: { "Cache-Control": "no-store" } });
+  }
   const stores = await prisma.store.findMany({ where: { tenantId: c.tenantId }, orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }], select: { id: true, name: true } });
   return NextResponse.json({ users: await list(c.tenantId, c.me), stores, categories: await tenantCategories(c.tenantId) });
 }
@@ -83,17 +93,20 @@ export async function POST(req: NextRequest) {
   if ("error" in c) return c.error;
   const b = (await req.json().catch(() => ({}))) as Record<string, unknown>;
   const email = typeof b.email === "string" ? b.email.trim().toLowerCase() : "";
-  if (!EMAIL.test(email)) return NextResponse.json({ error: "Email no válido" }, { status: 400 });
   const { role, position } = readPuesto(b) ?? { role: "STORE_MANAGER" as const, position: "CAJA" };
+  const name = typeof b.name === "string" ? b.name.trim().slice(0, 80) : "";
+  if ((email || role === "TENANT_ADMIN") && !EMAIL.test(email)) return NextResponse.json({ error: "Email no válido" }, { status: 400 });
+  if (!email && !name) return NextResponse.json({ error: "Escribe el nombre del empleado." }, { status: 400 });
+
   const storeId = role === "STORE_MANAGER" && typeof b.storeId === "string" && b.storeId ? b.storeId : null;
   const stationCategoryIds = await stationCategories(c.tenantId, asPosition(position), b.stationCategoryIds);
   if (storeId && !(await prisma.store.findFirst({ where: { id: storeId, tenantId: c.tenantId } }))) return NextResponse.json({ error: "Local no válido" }, { status: 400 });
-  if (await prisma.user.findUnique({ where: { email } })) return NextResponse.json({ error: "Ese email ya tiene una cuenta" }, { status: 400 });
+  if (email && await prisma.user.findUnique({ where: { email } })) return NextResponse.json({ error: "Ese email ya tiene una cuenta" }, { status: 400 });
   const password = tempPassword();
-  await prisma.user.create({
+  const created = await prisma.user.create({
     data: {
-      email,
-      name: typeof b.name === "string" ? b.name.trim().slice(0, 80) || null : null,
+      email: email || null,
+      name: name || null,
       role,
       position,
       canCharge: typeof b.canCharge === "boolean" ? b.canCharge : true,
@@ -103,8 +116,9 @@ export async function POST(req: NextRequest) {
       password: await hashPassword(password),
     },
   });
-  const emailed = await mailPassword(req, c.tenantId, email, password, false);
-  return NextResponse.json({ users: await list(c.tenantId, c.me), password, emailed });
+  await employeeOperation(c.session, c.tenantId, storeId, "EMPLOYEE_CREATE", created.id);
+  const emailed = Boolean(email && await mailPassword(req, c.tenantId, email, password, false));
+  return NextResponse.json({ users: await list(c.tenantId, c.me), ...(email && { password, emailed }) });
 }
 
 // PATCH { id, puesto?, storeId?, active?, name?, seesTakings?, canCharge?, stationCategoryIds?, resetPassword? }
@@ -119,39 +133,52 @@ export async function PATCH(req: NextRequest) {
   const chosen = changing ? readPuesto(b) : { role: user.role as (typeof ROLES)[number], position: user.position };
   if (!chosen) return NextResponse.json({ error: "Puesto no válido" }, { status: 400 });
   const { role, position } = chosen;
+  if (role === "TENANT_ADMIN" && !user.email) return NextResponse.json({ error: "Para convertirlo en gerente, primero debe tener correo." }, { status: 400 });
+  const employeePermissions = b.employeePermissions === undefined ? undefined : parseEmployeePermissions(b.employeePermissions);
+  if (employeePermissions === null || (employeePermissions && role !== "STORE_MANAGER")) return NextResponse.json({ error: "Permisos de empleado no válidos." }, { status: 400 });
   if (b.cashPin !== undefined && b.cashPin !== null && (role !== "STORE_MANAGER" || typeof b.cashPin !== "string" || !CASH_PIN.test(b.cashPin))) {
-    return NextResponse.json({ error: "El PIN del empleado debe tener seis cifras." }, { status: 400 });
+    return NextResponse.json({ error: "El PIN del empleado debe tener cuatro cifras." }, { status: 400 });
   }
   const pinChanged = b.cashPin !== undefined || role !== "STORE_MANAGER" && Boolean(user.cashPinHash);
   const cashPinHash = typeof b.cashPin === "string" ? await hashPassword(pinSecret(user.id, b.cashPin)) : null;
   const active = typeof b.active === "boolean" ? b.active : user.active;
   if (user.id === c.me && (!active || role !== user.role || position !== user.position)) return NextResponse.json({ error: "No puedes quitarte el acceso ni cambiar tu propio puesto" }, { status: 400 });
-  // Siempre tiene que quedar un gerente activo.
-  if (user.role === "TENANT_ADMIN" && user.active && (role !== "TENANT_ADMIN" || !active)) {
-    const admins = await prisma.user.count({ where: { tenantId: c.tenantId, role: "TENANT_ADMIN", active: true } });
-    if (admins <= 1) return NextResponse.json({ error: "Tiene que quedar al menos un gerente" }, { status: 400 });
-  }
   let storeId = b.storeId !== undefined ? (typeof b.storeId === "string" && b.storeId ? b.storeId : null) : user.storeId;
   if (role !== "STORE_MANAGER") storeId = null;
   if (storeId && !(await prisma.store.findFirst({ where: { id: storeId, tenantId: c.tenantId } }))) return NextResponse.json({ error: "Local no válido" }, { status: 400 });
 
   const stationCategoryIds = await stationCategories(c.tenantId, asPosition(position), b.stationCategoryIds, position === user.position ? user.stationCategoryIds : []);
-  const password = b.resetPassword === true ? tempPassword() : null;
-  await prisma.user.update({
-    where: { id: user.id },
-    data: {
-      role,
-      position,
-      stationCategoryIds,
-      active,
-      storeId,
-      ...(pinChanged && { cashPinHash, cashPinChangedAt: cashPinHash ? new Date() : null }),
-      ...(typeof b.canCharge === "boolean" && { canCharge: b.canCharge }),
-      ...(typeof b.seesTakings === "boolean" && { seesTakings: b.seesTakings }),
-      ...(typeof b.name === "string" && { name: b.name.trim().slice(0, 80) || null }),
-      ...(password && { password: await hashPassword(password), passwordChangedAt: new Date() }),
-    },
+  const password = b.resetPassword === true && user.email ? tempPassword() : null;
+  const passwordHash = password ? await hashPassword(password) : null;
+  const updated = await prisma.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${"team:" + c.tenantId}))`;
+    if (user.role === "TENANT_ADMIN" && user.active && (role !== "TENANT_ADMIN" || !active)) {
+      const admins = await tx.user.count({ where: { tenantId: c.tenantId, role: "TENANT_ADMIN", active: true } });
+      if (admins <= 1) return "last-manager";
+    }
+    const result = await tx.user.updateMany({
+      where: { id: user.id, tenantId: c.tenantId, updatedAt: user.updatedAt },
+      data: {
+        role,
+        position,
+        stationCategoryIds,
+        active,
+        storeId,
+        ...(employeePermissions && { employeePermissions }),
+        ...(pinChanged && { cashPinHash, cashPinChangedAt: cashPinHash ? new Date() : null, cashPinAttempts: 0, cashPinRetryAt: null }),
+        ...(typeof b.canCharge === "boolean" && { canCharge: b.canCharge }),
+        ...(typeof b.seesTakings === "boolean" && { seesTakings: b.seesTakings }),
+        ...(typeof b.name === "string" && { name: b.name.trim().slice(0, 80) || null }),
+        ...(passwordHash && { password: passwordHash, passwordChangedAt: new Date() }),
+      },
+    });
+    if (!result.count) return "conflict";
+    await employeeOperation(c.session, c.tenantId, storeId, "EMPLOYEE_UPDATE", user.id, tx);
+    if (pinChanged) await employeeOperation(c.session, c.tenantId, storeId, cashPinHash ? "EMPLOYEE_PIN_SET" : "EMPLOYEE_PIN_REMOVE", user.id, tx);
+    return "ok";
   });
-  const emailed = password ? await mailPassword(req, c.tenantId, user.email, password, true) : false;
+  if (updated === "last-manager") return NextResponse.json({ error: "Tiene que quedar al menos un gerente" }, { status: 400 });
+  if (updated === "conflict") return NextResponse.json({ error: "El empleado se acaba de actualizar. Vuelve a intentarlo." }, { status: 409 });
+  const emailed = password && user.email ? await mailPassword(req, c.tenantId, user.email, password, true) : false;
   return NextResponse.json({ users: await list(c.tenantId, c.me), ...(password && { password, emailed }) });
 }

@@ -35,8 +35,8 @@ const TONE_CLS: Record<TimerTone, string> = {
 };
 
 // Lo que puede hacer quien mira el tablero según su puesto (lib/roles.ts).
-export type Perms = { station: "COCINA" | "BARRA" | null; canCharge: boolean; canCancel: boolean; canInvoice: boolean };
-export const ALL_PERMS: Perms = { station: null, canCharge: true, canCancel: true, canInvoice: true };
+export type Perms = { station: "COCINA" | "BARRA" | null; canCharge: boolean; canCancel: boolean; canRefund: boolean; canInvoice: boolean };
+export const ALL_PERMS: Perms = { station: null, canCharge: true, canCancel: true, canRefund: true, canInvoice: true };
 
 type OrderCardProps = {
   order: Order;
@@ -75,7 +75,7 @@ export default function OrderCard({ order, perms = ALL_PERMS, estimates, now, bu
   const { tenant } = useParams<{ tenant: string }>();
   const canPrint = printingEnabled && !!onPrint;
   const showInvoice = order.paymentStatus === "PAID" && perms.canInvoice;
-  const showCancel = canCancel(order) && perms.canCancel;
+  const showCancel = canCancel(order) && perms.canCancel && (order.paymentStatus !== "PAID" || perms.canRefund);
   const showReceipt = !perms.station;
   const secondaryCount = (canPrint ? (showReceipt ? 2 : 1) : 0) + (showInvoice ? 1 : 0) + (showCancel ? 1 : 0);
   // askPay se abre con el botón o cuando sube payRequest (soltar la tarjeta en «Entregado»).

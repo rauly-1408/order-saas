@@ -1,8 +1,10 @@
 import { randomBytes } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { getSessionFromRequest } from "@/app/lib/auth";
-import { CASH_IDLE_MS, CASH_PIN, CASH_TERMINAL_COOKIE, CASH_TERMINAL_DAYS, canUseCashPin, pinSecret, terminalEnabled, terminalTokenHash } from "@/app/lib/cashTerminal";
+import { CASH_IDLE_MS, EXISTING_CASH_PIN, CASH_TERMINAL_COOKIE, CASH_TERMINAL_DAYS, canUseCashPin, pinSecret, terminalEnabled, terminalTokenHash } from "@/app/lib/cashTerminal";
 import { verifyPassword } from "@/app/lib/password";
+import { accessOf } from "@/app/lib/roles";
+import { employeeOperation } from "@/app/lib/employeeAudit";
 import { prisma } from "@/app/lib/prisma";
 import { createSessionToken, SESSION_COOKIE, SESSION_MAX_AGE } from "@/app/lib/session";
 
@@ -33,7 +35,7 @@ export async function GET(request: NextRequest, { params }: Context) {
     select: { id: true, role: true, position: true, active: true, storeId: true, cajaUntil: true, cajaCloseDay: true, cashPinHash: true, name: true, email: true },
     orderBy: [{ name: "asc" }, { id: "asc" }],
   });
-  return json({ employees: employees.filter((employee) => canUseCashPin(employee, device.storeId)).map(({ id, name, email }) => ({ id, name: name || email.split("@")[0] })) });
+  return json({ employees: employees.filter((employee) => canUseCashPin(employee, device.storeId)).map(({ id, name, email }) => ({ id, name: name || email?.split("@")[0] || "Empleado" })) });
 }
 
 export async function POST(request: NextRequest, { params }: Context) {
@@ -54,7 +56,8 @@ export async function POST(request: NextRequest, { params }: Context) {
     const previous = request.cookies.get(CASH_TERMINAL_COOKIE)?.value;
     await prisma.$transaction(async (tx) => {
       await tx.cashTerminal.deleteMany({ where: { tenantId: tenant.id, OR: [{ expiresAt: { lte: new Date() } }, ...(previous ? [{ tokenHash: terminalTokenHash(previous) }] : [])] } });
-      await tx.cashTerminal.create({ data: { tokenHash: terminalTokenHash(token), tenantId: tenant.id, storeId: store.id, managerId: session.userId, expiresAt: new Date(Date.now() + deviceAge * 1000) } });
+      const terminal = await tx.cashTerminal.create({ data: { tokenHash: terminalTokenHash(token), tenantId: tenant.id, storeId: store.id, managerId: session.userId, expiresAt: new Date(Date.now() + deviceAge * 1000) } });
+      await employeeOperation(session, tenant.id, store.id, "PIN_TERMINAL_ENABLE", terminal.id, tx);
     });
     const response = json({ ok: true });
     response.cookies.set(CASH_TERMINAL_COOKIE, token, { ...cookie, maxAge: deviceAge });
@@ -66,7 +69,7 @@ export async function POST(request: NextRequest, { params }: Context) {
   if (!device) return error("Este terminal no está habilitado.", 404);
 
   if (body?.action === "unlock") {
-    if (typeof body.employeeId !== "string" || typeof body.pin !== "string" || !CASH_PIN.test(body.pin)) return error("Elige un empleado e introduce su PIN de seis cifras.", 400);
+    if (typeof body.employeeId !== "string" || typeof body.pin !== "string" || !EXISTING_CASH_PIN.test(body.pin)) return error("Elige un empleado e introduce su PIN.", 400);
     const result = await prisma.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT id FROM "CashTerminal" WHERE id = ${device.id} FOR UPDATE`;
       const terminal = await tx.cashTerminal.findUnique({ where: { id: device.id } });
@@ -74,10 +77,19 @@ export async function POST(request: NextRequest, { params }: Context) {
       if (!terminal || terminal.expiresAt <= now) return { status: 404 };
       const windowActive = Boolean(terminal.attemptResetAt && terminal.attemptResetAt > now);
       if (windowActive && terminal.attempts >= 5) return { status: 429 };
+      await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${body.employeeId} AND "tenantId" = ${terminal.tenantId} FOR UPDATE`;
       const employee = await tx.user.findFirst({ where: { id: body.employeeId, tenantId: terminal.tenantId } });
+      const employeeWindow = Boolean(employee?.cashPinRetryAt && employee.cashPinRetryAt > now);
+      if (employee && employeeWindow && employee.cashPinAttempts >= 5) return { status: 429 };
       if (!employee || !canUseCashPin(employee, terminal.storeId) || !employee.cashPinHash || !employee.cashPinChangedAt ||
           !(await verifyPassword(pinSecret(employee.id, body.pin), employee.cashPinHash))) {
-        await tx.cashTerminal.update({ where: { id: terminal.id }, data: { attempts: windowActive ? terminal.attempts + 1 : 1, attemptResetAt: windowActive ? terminal.attemptResetAt : new Date(now.getTime() + 15 * 60_000) } });
+        const terminalAttempts = windowActive ? terminal.attempts + 1 : 1;
+        const retryAt = new Date(now.getTime() + 15 * 60_000);
+        await tx.cashTerminal.update({ where: { id: terminal.id }, data: { attempts: terminalAttempts, attemptResetAt: windowActive && terminalAttempts < 5 ? terminal.attemptResetAt : retryAt } });
+        if (employee && canUseCashPin(employee, terminal.storeId)) {
+          const attempts = employeeWindow ? employee.cashPinAttempts + 1 : 1;
+          await tx.user.update({ where: { id: employee.id }, data: { cashPinAttempts: attempts, cashPinRetryAt: employeeWindow && attempts < 5 ? employee.cashPinRetryAt : retryAt } });
+        }
         return { status: 401 };
       }
       const nonce = randomToken();
@@ -85,10 +97,12 @@ export async function POST(request: NextRequest, { params }: Context) {
         where: { id: terminal.id },
         data: { currentUserId: employee.id, sessionNonce: nonce, idleUntil: new Date(now.getTime() + CASH_IDLE_MS), attempts: 0, attemptResetAt: null },
       });
-      return { status: 200, token: await createSessionToken({ userId: employee.id, email: employee.email, role: employee.role, tenantId: employee.tenantId, terminalId: terminal.id, terminalNonce: nonce, terminalPinVersion: employee.cashPinChangedAt.toISOString() }) };
+      await tx.user.update({ where: { id: employee.id }, data: { cashPinAttempts: 0, cashPinRetryAt: null, lastLoginAt: now } });
+      await employeeOperation({ userId: employee.id, email: employee.email ?? "", role: employee.role, tenantId: employee.tenantId }, terminal.tenantId, terminal.storeId, "PIN_LOGIN", terminal.id, tx);
+      return { status: 200, home: accessOf(employee).home, token: await createSessionToken({ userId: employee.id, email: employee.email ?? "", role: employee.role, tenantId: employee.tenantId, terminalId: terminal.id, terminalNonce: nonce, terminalPinVersion: employee.cashPinChangedAt.toISOString() }) };
     });
     if (!result.token) return error(result.status === 429 ? "Demasiados intentos. Espera 15 minutos." : result.status === 404 ? "Este terminal no está habilitado." : "Empleado o PIN incorrecto.", result.status);
-    const response = json({ ok: true });
+    const response = json({ ok: true, home: result.home });
     response.cookies.set(SESSION_COOKIE, result.token, { ...cookie, maxAge: SESSION_MAX_AGE });
     return response;
   }

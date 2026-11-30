@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import type { PaymentMethod } from "@prisma/client";
+import { employeeOperation } from "@/app/lib/employeeAudit";
 import { prisma } from "@/app/lib/prisma";
 import { denyUnlessArea, getSessionFromRequest } from "@/app/lib/auth";
 import { accessOf } from "@/app/lib/roles";
@@ -65,7 +66,12 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ te
     if (o.paymentProvider) return NextResponse.json({ error: "Se pagó online: la forma de pago no se puede cambiar" }, { status: 409 });
     if (!METHODS.includes(o.paymentMethod)) return NextResponse.json({ error: "Esta forma de pago no se puede cambiar" }, { status: 409 });
     // Pasa a ser un pago de una sola forma (si era mixto, deja de serlo).
-    await prisma.order.update({ where: { id: o.id }, data: { paymentMethod: method, cashPartCents: 0, cashTenderedCents: null } });
+    const changed = await prisma.$transaction(async (tx) => {
+      const result = await tx.order.updateMany({ where: { id: o.id, status: { not: "CANCELLED" }, paymentStatus: "PAID", paymentMethod: o.paymentMethod }, data: { paymentMethod: method, cashPartCents: 0, cashTenderedCents: null } });
+      if (result.count) await employeeOperation(a.session, o.tenantId, o.storeId, "ORDER_PAYMENT_METHOD", o.id, tx);
+      return Boolean(result.count);
+    });
+    if (!changed) return NextResponse.json({ error: "El pedido ha cambiado" }, { status: 409 });
     return NextResponse.json({ ok: true });
   } catch (err) {
     console.error("[PATCH /api/admin/caja/ticket]", err);

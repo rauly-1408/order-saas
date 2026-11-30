@@ -110,6 +110,7 @@ export default function CajaClient({
   tenant,
   canSeeTakings = false,
   canDiscount = false,
+  canCharge = true,
   canCounter = true,
   canPhone = true,
   startPhone = false,
@@ -118,6 +119,7 @@ export default function CajaClient({
   tenant: string;
   canSeeTakings?: boolean;
   canDiscount?: boolean;
+  canCharge?: boolean;
   canCounter?: boolean;
   canPhone?: boolean;
   startPhone?: boolean;
@@ -150,7 +152,7 @@ export default function CajaClient({
   const [coupon, setCoupon] = useState("");
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [known, setKnown] = useState<ClienteResponse | null>(null); // cliente del teléfono (pedido por teléfono)
-  const [payment, setPayment] = useState<Payment>(phoneMode ? "IN_STORE" : "CASH");
+  const [payment, setPayment] = useState<Payment>(phoneMode || !canCharge ? "IN_STORE" : "CASH");
   const [tendered, setTendered] = useState("");
   const [mixed, setMixed] = useState(false); // pago mixto: «tendered» es la parte en efectivo y el resto va con «payment»
   const [sending, setSending] = useState(false);
@@ -350,7 +352,7 @@ export default function CajaClient({
   const detailsSummary = [coupon && `cupón ${coupon.toUpperCase()}`, collabCode && `de ${collabs.find((c) => c.code === collabCode)?.name ?? collabCode}`, notes && `nota: ${notes}`].filter(Boolean).join(" · ");
   // Por teléfono: sin teléfono (y sin dirección si va a domicilio) no se cobra ni se envía.
   const phoneOk = !phoneMode || phone.replace(/\D/g, "").length >= 9;
-  const canConfirm = !locked && lines.length > 0 && !sending && phoneOk && (mode !== "DELIVERY" || address.trim().length > 0) && (payment !== "CASH" || tenderedCents == null || tenderedCents >= subtotal) && (!mixed || (cashPartCents > 0 && cashPartCents < subtotal));
+  const canConfirm = (canCharge || payment === "IN_STORE") && !locked && lines.length > 0 && !sending && phoneOk && (mode !== "DELIVERY" || address.trim().length > 0) && (payment !== "CASH" || tenderedCents == null || tenderedCents >= subtotal) && (!mixed || (cashPartCents > 0 && cashPartCents < subtotal));
 
   function add(product: Product, extra: { optionIds: string[]; comboChoices?: ComboChoice[]; modifiers: OrderLineModifier[]; unitPriceCents: number; note?: string }) {
     // Con nota, línea aparte (no se suma a la misma sin nota).
@@ -370,7 +372,7 @@ export default function CajaClient({
   function chooseKind(k: "COUNTER" | "PHONE", m: Mode) {
     if (k !== source) {
       setSource(k);
-      setPayment(k === "PHONE" ? "IN_STORE" : "CASH");
+      setPayment(k === "PHONE" || !canCharge ? "IN_STORE" : "CASH");
       setMixed(false);
       setTendered("");
       if (k === "COUNTER" && cash && !cash.open) setCashOpen(true);
@@ -438,7 +440,7 @@ export default function CajaClient({
     setTendered("");
     setMixed(false);
     setMode(phoneMode ? "DELIVERY" : "TAKEAWAY");
-    setPayment(phoneMode ? "IN_STORE" : "CASH");
+    setPayment(phoneMode || !canCharge ? "IN_STORE" : "CASH");
     setDetailsOpen(false);
     setError("");
   }
@@ -474,8 +476,8 @@ export default function CajaClient({
           customerPhone: phone,
           customerAddress: address,
           notes,
-          couponCode: coupon,
-          ...(collabCode && { collaboratorCode: collabCode }),
+          couponCode: canDiscount ? coupon : "",
+          ...(canDiscount && collabCode && { collaboratorCode: collabCode }),
           paymentMethod: payment,
           ...(tenderedCents != null && { cashTenderedCents: tenderedCents }),
           ...(mixed && { cashPartCents, cashTenderedCents: cashPartCents }),
@@ -721,14 +723,14 @@ export default function CajaClient({
 
       <div className="mt-2 border-t border-[var(--p-line)] pt-3">
         <button type="button" onClick={() => setDetailsOpen((v) => !v)} aria-expanded={detailsOpen} className="flex min-h-11 w-full items-center justify-between rounded-lg text-left text-sm hover:bg-black/[0.03]">
-          <span className={detailsSummary ? "truncate font-medium" : "text-[var(--p-muted)]"}>{detailsSummary || (collabs.length ? "＋ Cupón, colaborador o nota" : "＋ Cupón o nota para cocina")}</span>
+          <span className={detailsSummary ? "truncate font-medium" : "text-[var(--p-muted)]"}>{detailsSummary || (!canDiscount ? "＋ Nota para cocina" : collabs.length ? "＋ Cupón, colaborador o nota" : "＋ Cupón o nota para cocina")}</span>
           <span className="ml-2 shrink-0 text-xs text-[var(--p-muted)]">{detailsOpen ? "Ocultar" : "Editar"}</span>
         </button>
         {detailsOpen && (
           <div className="mt-2 grid grid-cols-2 gap-2">
-            <input value={coupon} onChange={(e) => setCoupon(e.target.value)} placeholder="Cupón" aria-label="Cupón" className="min-w-0 rounded-lg px-3 py-2.5 text-sm uppercase" />
+            {canDiscount && <input value={coupon} onChange={(e) => setCoupon(e.target.value)} placeholder="Cupón" aria-label="Cupón" className="min-w-0 rounded-lg px-3 py-2.5 text-sm uppercase" />}
             <input value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Nota para cocina" aria-label="Notas" className="min-w-0 rounded-lg px-3 py-2.5 text-sm" />
-            {collabs.length > 0 && <CollabPicker collabs={collabs} value={collabCode} onChange={setCollabCode} />}
+            {canDiscount && collabs.length > 0 && <CollabPicker collabs={collabs} value={collabCode} onChange={setCollabCode} />}
           </div>
         )}
         <div className="mt-3 flex items-baseline justify-between">
@@ -776,7 +778,7 @@ export default function CajaClient({
 
       <div className="mt-4 grid grid-cols-2 gap-2" role="radiogroup" aria-label="Forma de pago">
         {/* A domicilio (por teléfono) solo se puede cobrar al entregar o ya con Bizum */}
-        {(phoneMode ? (["IN_STORE", "BIZUM"] as Payment[]) : (Object.keys(PAYMENT_LABEL) as Payment[])).map((p) => {
+        {(!canCharge ? (["IN_STORE"] as const) : phoneMode ? (["IN_STORE", "BIZUM"] as Payment[]) : (Object.keys(PAYMENT_LABEL) as Payment[])).map((p) => {
           const on = payment === p && !mixed;
           return (
             <button key={p} type="button" role="radio" aria-checked={on} onClick={() => { setPayment(p); setMixed(false); setTendered(""); }} className={`p-press flex items-center gap-2.5 rounded-2xl border-2 px-3 py-3 text-left text-sm font-semibold outline-none transition-colors ${on ? "border-[var(--p-ink)] bg-white text-[var(--p-ink)] shadow-[0_1px_3px_rgba(0,0,0,0.12)]" : "border-transparent bg-black/[0.04] text-[var(--p-muted)] hover:bg-black/[0.07] hover:text-[var(--p-ink)]"}`}>
@@ -786,7 +788,7 @@ export default function CajaClient({
           );
         })}
         {/* Pago mixto: parte en efectivo y el resto con datáfono o Bizum (no a domicilio) */}
-        {!phoneMode && (
+        {canCharge && !phoneMode && (
         <button type="button" role="radio" aria-checked={mixed} onClick={() => { setMixed(true); setPayment("CARD_TERMINAL"); setTendered(""); }} className={`p-press col-span-2 flex items-center justify-center gap-2.5 rounded-2xl border-2 px-3 py-3 text-sm font-semibold outline-none transition-colors ${mixed ? "border-[var(--p-ink)] bg-white text-[var(--p-ink)] shadow-[0_1px_3px_rgba(0,0,0,0.12)]" : "border-transparent bg-black/[0.04] text-[var(--p-muted)] hover:bg-black/[0.07] hover:text-[var(--p-ink)]"}`}>
           <PayIcon kind="CASH" />+<PayIcon kind="CARD_TERMINAL" />
           Mixto: parte en efectivo y el resto con tarjeta

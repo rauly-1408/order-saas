@@ -197,7 +197,7 @@ type NavItem = {
   exact?: boolean;
   managerOnly?: boolean; // oculto para STORE_MANAGER
   takingsOnly?: boolean; // solo con el permiso «Ve lo recaudado»
-  area?: "pedidos" | "caja" | "mesas" | "facturas"; // pantallas del día a día: según el puesto (lib/roles.ts)
+  area?: "pedidos" | "caja" | "mesas" | "facturas" | "reports"; // pantallas del día a día: según el puesto (lib/roles.ts)
   group: string; // apartado del menú: así se encuentra cada cosa por lo que es
 };
 
@@ -222,7 +222,7 @@ function buildNav(tenant: string): NavItem[] {
     { label: "Tarjetas regalo", href: `${base}/tarjetas-regalo`, icon: "gift", managerOnly: true, group: "Marketing" },
     { label: "Equipo", href: `${base}/equipo`, icon: "users", managerOnly: true, group: "Gestión" },
     // Los números del negocio
-    { label: "Informes", href: `${base}/informes`, icon: "chart", managerOnly: true, takingsOnly: true, group: "Números" },
+    { label: "Informes", href: `${base}/informes`, icon: "chart", area: "reports", takingsOnly: true, group: "Números" },
     { label: "Costes", href: `${base}/costes`, icon: "costs", managerOnly: true, group: "Números" },
   ];
 }
@@ -235,7 +235,7 @@ export default function AdminSidebar({
   ownBrand = false,
   canManage,
   seesTakings = false,
-  areas = { pedidos: true, caja: true, mesas: true, facturas: true },
+  areas = { pedidos: true, caja: true, mesas: true, facturas: true, reports: true },
 }: {
   tenant: string;
   tenantName: string;
@@ -244,7 +244,7 @@ export default function AdminSidebar({
   ownBrand?: boolean;
   canManage: boolean;
   seesTakings?: boolean;
-  areas?: Record<"pedidos" | "caja" | "mesas" | "facturas", boolean>;
+  areas?: Record<"pedidos" | "caja" | "mesas" | "facturas" | "reports", boolean>;
 }) {
   const pathname = usePathname();
   const router = useRouter();

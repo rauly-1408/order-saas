@@ -138,7 +138,7 @@ enum OrderStatus {
 // ─────────────────────────────────────────────
 model User {
   id                 String          @id @default(cuid())
-  email              String          @unique
+  email              String?         @unique
   password           String
   role               Role            @default(TENANT_ADMIN)
   name               String?
@@ -166,6 +166,9 @@ model User {
   passwordChangedAt  DateTime?
   cashPinHash        String?
   cashPinChangedAt   DateTime?
+  cashPinAttempts    Int             @default(0)
+  cashPinRetryAt     DateTime?
+  employeePermissions Json          @default("{}")
   passwordResets     PasswordReset[]
 
   tenantId String?
@@ -1364,6 +1367,7 @@ model CashSession {
   openedByUserId    String?
   openedByName      String?
   openingFloatCents Int
+  reopenedFromId    String?
   closedAt          DateTime?
   closedByUserId    String?
   closedByName      String?
@@ -1671,4 +1675,17 @@ model DeliveryRider {
   updatedAt DateTime @updatedAt
 
   @@index([tenantId, active])
+}
+
+model EmployeeOperation {
+  id         String   @id @default(cuid())
+  tenantId   String
+  storeId    String?
+  employeeId String
+  action     String
+  targetId   String?
+  createdAt  DateTime @default(now())
+
+  @@index([tenantId, createdAt])
+  @@index([tenantId, storeId, createdAt])
 }

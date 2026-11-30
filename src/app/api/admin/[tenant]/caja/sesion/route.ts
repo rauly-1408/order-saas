@@ -4,7 +4,8 @@ import { prisma } from "@/app/lib/prisma";
 import { denyUnlessArea, getSessionFromRequest } from "@/app/lib/auth";
 import { storeForSession } from "@/app/lib/stores";
 import { MOVE_REASONS, openSession, sessionFigures, shiftFigures, summaryOf } from "@/app/lib/cashSession";
-import { enqueueClosing, enqueuePartialClosing, enqueueShift } from "@/app/lib/printing";
+import { enqueueCashDrawer, enqueueClosing, enqueuePartialClosing, enqueueShift } from "@/app/lib/printing";
+import { employeeOperation } from "@/app/lib/employeeAudit";
 import { accessOf } from "@/app/lib/roles";
 
 export const runtime = "nodejs";
@@ -38,13 +39,13 @@ async function ctx(req: NextRequest) {
   const user = await prisma.user.findUnique({ where: { id: session.userId }, select: { name: true, email: true, cajaGrantedBy: true } });
   const acc = accessOf(session);
   // Lo que cambia según quién mira: cerrar el día, prestar la caja y si la tiene prestada.
-  const who: Who = { canCloseDay: acc.cierreDia, canLend: acc.anular, lent: acc.prestada || (acc.cierreDia && !acc.anular) ? { by: user?.cajaGrantedBy ?? null, closeDay: acc.cierreDia, until: session.cajaUntil ?? null } : null };
+  const who: Who = { canCloseDay: acc.cierreDia, canLend: acc.manager || session.position === "ENCARGADO", canOpenShift: acc.cashShift, canDrawer: acc.drawer, canReopen: acc.reopen, lent: acc.prestada ? { by: user?.cajaGrantedBy ?? null, closeDay: acc.cierreDia, until: session.cajaUntil ?? null } : null };
   return { tenant, session, storeId, userName: user?.name || user?.email || null, who };
 }
 
 const SHIFT_SELECT = { id: true, number: true, startedAt: true, endedAt: true, startedByName: true, closedByName: true, openingCashCents: true, expectedCashCents: true, countedCashCents: true, differenceCents: true, summary: true, notes: true } as const;
 
-type Who = { canCloseDay: boolean; canLend: boolean; lent: { by: string | null; closeDay: boolean; until: Date | string | null } | null };
+type Who = { canOpenShift: boolean; canDrawer: boolean; canReopen: boolean; canCloseDay: boolean; canLend: boolean; lent: { by: string | null; closeDay: boolean; until: Date | string | null } | null };
 
 async function payload(tenantId: string, storeId: string, seesTakings: boolean, who: Who) {
   const open = await openSession(tenantId, storeId);
@@ -58,7 +59,9 @@ async function payload(tenantId: string, storeId: string, seesTakings: boolean, 
         select: { id: true, openedAt: true, closedAt: true, openedByName: true, closedByName: true, openingFloatCents: true, countedCashCents: true, expectedCashCents: true, differenceCents: true, summary: true, notes: true, shifts: { orderBy: { number: "asc" }, select: SHIFT_SELECT } },
       })
     : [];
+  const latestClosed = !open && who.canReopen ? await prisma.cashSession.findFirst({ where: { tenantId, storeId, closedAt: { not: null } }, orderBy: { closedAt: "desc" }, select: { id: true } }) : null;
   return {
+    latestClosedId: latestClosed?.id ?? null,
     seesTakings,
     ...who,
     open: open && {
@@ -106,17 +109,32 @@ export async function POST(req: NextRequest) {
     const b = (await req.json().catch(() => ({}))) as Record<string, unknown>;
     const current = await openSession(tenant.id, storeId);
 
-    if (b.action === "open") {
+    if (b.action === "drawer") {
+      if (!c.who.canDrawer) return NextResponse.json({ error: "No tienes permiso para abrir el cajón" }, { status: 403 });
+      const job = await prisma.$transaction(async (tx) => {
+        const id = await enqueueCashDrawer(tenant.id, storeId, tx);
+        if (id) await employeeOperation(session, tenant.id, storeId, "CASH_DRAWER_REQUEST", id, tx);
+        return id;
+      });
+      return job ? NextResponse.json({ queued: true }) : NextResponse.json({ error: "No hay un cajón configurado para este local" }, { status: 409 });
+    }
+
+    if (b.action === "open" || b.action === "reopen") {
+      const reopen = b.action === "reopen";
+      if (!(reopen ? c.who.canReopen : c.who.canOpenShift)) return NextResponse.json({ error: "No tienes permiso para abrir esta sesión" }, { status: 403 });
       if (current) return NextResponse.json({ error: "La caja ya está abierta" }, { status: 400 });
       const float = cents(b.floatCents);
       if (float == null) return NextResponse.json({ error: "Escribe el efectivo con el que abres (puede ser 0)" }, { status: 400 });
       const opened = await prisma.$transaction(async (tx) => {
         await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${"caja:" + storeId}))`;
         if (await tx.cashSession.findFirst({ where: { tenantId: tenant.id, storeId, closedAt: null }, select: { id: true } })) return false;
-        await tx.cashSession.create({ data: { tenantId: tenant.id, storeId, openingFloatCents: float, openedByUserId: session.userId, openedByName: userName } });
+        const previous = reopen ? await tx.cashSession.findFirst({ where: { tenantId: tenant.id, storeId, closedAt: { not: null } }, orderBy: { closedAt: "desc" }, select: { id: true } }) : null;
+        if (reopen && (!previous || previous.id !== b.sessionId)) return false;
+        const opened = await tx.cashSession.create({ data: { tenantId: tenant.id, storeId, openingFloatCents: float, openedByUserId: session.userId, openedByName: userName, reopenedFromId: previous?.id } });
+        await employeeOperation(session, tenant.id, storeId, reopen ? "CASH_REOPEN" : "CASH_OPEN", opened.id, tx);
         return true;
       });
-      if (!opened) return NextResponse.json({ error: "La caja ya está abierta" }, { status: 400 });
+      if (!opened) return NextResponse.json({ error: "El estado de la caja ha cambiado. Actualiza el panel." }, { status: 409 });
       return NextResponse.json(await out());
     }
 
@@ -141,12 +159,20 @@ export async function POST(req: NextRequest) {
     if (!current) return NextResponse.json({ error: "La caja está cerrada. Ábrela primero." }, { status: 400 });
 
     if (b.action === "move") {
+      if (!c.who.canOpenShift) return NextResponse.json({ error: "No tienes permiso para registrar movimientos" }, { status: 403 });
       const amount = cents(b.amountCents);
       if (!amount) return NextResponse.json({ error: "Escribe un importe" }, { status: 400 });
       const kind = b.kind === "IN" ? "IN" : b.kind === "OUT" ? "OUT" : null;
       if (!kind) return NextResponse.json({ error: "Elige si entra o sale dinero" }, { status: 400 });
       const reason = (typeof b.reason === "string" && b.reason.trim().slice(0, 80)) || "Otro";
-      await prisma.cashMovement.create({ data: { sessionId: current.id, kind, amountCents: amount, reason, userName } });
+      const moved = await prisma.$transaction(async (tx) => {
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${"caja:" + storeId}))`;
+        if (!await tx.cashSession.findFirst({ where: { id: current.id, closedAt: null }, select: { id: true } })) return false;
+        const movement = await tx.cashMovement.create({ data: { sessionId: current.id, kind, amountCents: amount, reason, userName } });
+        await employeeOperation(session, tenant.id, storeId, `CASH_MOVE_${kind}`, movement.id, tx);
+        return true;
+      });
+      if (!moved) return NextResponse.json({ error: "La caja se ha cerrado" }, { status: 409 });
       return NextResponse.json(await out());
     }
 
@@ -162,6 +188,7 @@ export async function POST(req: NextRequest) {
     // en curso; si no cuadra, la nota es obligatoria.
     if (b.action === "shift" || b.action === "close") {
       const isDay = b.action === "close";
+      if (!isDay && !c.who.canOpenShift) return NextResponse.json({ error: "No tienes permiso para cerrar turnos" }, { status: 403 });
       if (isDay && !canCloseDay) return NextResponse.json({ error: "El cierre del día lo hace el encargado o el gerente. Tú puedes cerrar tu turno." }, { status: 403 });
       const counted = cents(b.countedCents);
       if (counted == null) return NextResponse.json({ error: "Escribe el efectivo que has contado en el cajón" }, { status: 400 });
@@ -195,6 +222,7 @@ export async function POST(req: NextRequest) {
             notes,
           },
         });
+        await employeeOperation(session, tenant.id, storeId, isDay ? "CASH_CLOSE_DAY" : "CASH_CLOSE_SHIFT", isDay ? current.id : created.id, tx);
         if (isDay) {
           const day = await sessionFigures(current, endedAt);
           const prevDiff = (await tx.cashShift.aggregate({ where: { sessionId: current.id, id: { not: created.id } }, _sum: { differenceCents: true } }))._sum.differenceCents ?? 0;
@@ -212,7 +240,7 @@ export async function POST(req: NextRequest) {
             },
           });
           // Cerrado el día, la caja prestada a camareros caduca.
-          await tx.user.updateMany({ where: { tenantId: tenant.id, cajaUntil: { not: null } }, data: { cajaUntil: null, cajaCloseDay: false, cajaGrantedBy: null } });
+          await tx.user.updateMany({ where: { tenantId: tenant.id, ...(session.storeId && { storeId }), cajaUntil: { not: null } }, data: { cajaUntil: null, cajaCloseDay: false, cajaGrantedBy: null } });
           return { shiftId: created.id, day };
         }
         return { shiftId: created.id, day: null };

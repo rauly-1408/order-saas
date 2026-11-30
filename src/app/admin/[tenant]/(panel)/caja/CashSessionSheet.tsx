@@ -22,6 +22,10 @@ export type ShiftView = { id: string; number: number; startedAt: string; endedAt
 export type Closing = { id: string; openedAt: string; closedAt: string; openedByName: string | null; closedByName: string | null; openingFloatCents: number; countedCashCents: number; expectedCashCents: number; differenceCents: number; notes: string | null; summary?: ClosingSummaryView | null; shifts?: ShiftView[] };
 export type CashState = {
   seesTakings: boolean;
+  canOpenShift: boolean;
+  canDrawer: boolean;
+  canReopen: boolean;
+  latestClosedId: string | null;
   canCloseDay: boolean; // encargado o gerente (o a quien se lo presten): cierre del día (Z)
   canLend: boolean; // encargado o gerente: puede prestar la caja
   lent: { by: string | null; closeDay: boolean; until: string | null } | null; // tiene la caja prestada
@@ -85,7 +89,7 @@ export default function CashSessionSheet({
   state: CashState | null;
   onState: (s: CashState) => void;
   onClose: () => void;
-  start?: "main" | "shift" | "close" | "in" | "out" | "movimientos";
+  start?: "reopen" | "main" | "shift" | "close" | "in" | "out" | "movimientos";
 }) {
   const api = `/api/admin/${tenant}/caja/sesion`;
   const printer = usePrintPreview(tenant); // vista previa del cierre antes de imprimir
@@ -126,7 +130,7 @@ export default function CashSessionSheet({
   async function openCash() {
     const c = parseEuros(amount);
     if (c == null) return setError("Escribe con cuánto efectivo empiezas, por ejemplo 100. Si no dejas nada, pon 0.");
-    if (await post({ action: "open", floatCents: c })) {
+    if (await post({ action: start === "reopen" ? "reopen" : "open", sessionId: state?.latestClosedId, floatCents: c })) {
       setAmount("");
       setByCoins(false);
       setStep("main");
@@ -275,6 +279,7 @@ export default function CashSessionSheet({
         ) : !open ? (
           /* ── Abrir caja ── */
           <div className="mt-5">
+            {start === "reopen" && <p className="mb-2 text-sm">Se abrirá una nueva sesión vinculada al último cierre.</p>}
             <p className="text-sm font-medium">¿Con cuánto efectivo empiezas?</p>
             <p className="mt-0.5 text-xs text-[var(--p-muted)]">Obligatorio para poder vender: el cambio que dejas en el cajón. Escribe el total o cuéntalo por billetes. Si no dejas nada, pon 0.</p>
             <div className="mt-3">
@@ -295,7 +300,7 @@ export default function CashSessionSheet({
             {byCoins && <CoinCounter onTotal={(c) => setAmount((c / 100).toFixed(2).replace(".", ","))} />}
             {error && <p className="mt-3 text-sm text-[var(--p-accent)]" role="alert">{error}</p>}
             <button type="button" onClick={openCash} disabled={busy || amount === ""} className="p-press mt-5 w-full rounded-full bg-[var(--p-brand)] py-3.5 text-base font-semibold text-white disabled:opacity-50">
-              {busy ? "Abriendo…" : "Abrir caja"}
+              {busy ? "Abriendo…" : start === "reopen" ? "Reabrir último cierre" : "Abrir caja"}
             </button>
             {state.history.length > 0 && <History items={state.history} />}
           </div>

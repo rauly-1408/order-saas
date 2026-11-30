@@ -16,7 +16,7 @@ export async function GET(req: NextRequest) {
   const ctx = await reportContext(req);
   if ("error" in ctx) return ctx.error;
   const { range } = ctx;
-  const orders = await loadReportOrders(ctx.tenant.id, range.start, range.end);
+  const orders = await loadReportOrders(ctx.tenant.id, range.start, range.end, ctx.storeId);
   const fmt = new Intl.DateTimeFormat("es-ES", { timeZone: range.timeZone, day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
   const eur = (c: number) => Math.round(c) / 100;
   const rate = readTax(ctx.tenant.settings).rate;

@@ -37,20 +37,27 @@ export function customerCanCancel(order: Pick<Order, "status" | "scheduledFor">,
   return order.scheduledFor.getTime() - now.getTime() >= SCHEDULED_CANCEL_MARGIN_MS;
 }
 
+export class RefundPermissionError extends Error {}
+
 export type CancelResult = { order: Order; courier: Awaited<ReturnType<typeof cancelCourier>>; refundError: string | null };
 
 // Cancela y deshace todo. Lanza si el pedido no existe o ya no se puede cancelar.
-export async function cancelOrder(orderId: string, by: CancelledBy, reason: CancelReason | null = null): Promise<CancelResult> {
+export async function cancelOrder(orderId: string, by: CancelledBy, reason: CancelReason | null = null, options?: {
+  requireUnpaid?: boolean;
+  onCancel?: (tx: import("@prisma/client").Prisma.TransactionClient, order: Order) => Promise<unknown>;
+}): Promise<CancelResult> {
   const updated = await prisma.$transaction(async (tx) => {
     const order = await tx.order.findUnique({ where: { id: orderId } });
     if (!order) throw new Error("Pedido no encontrado");
     if (!(CANCELLABLE as readonly string[]).includes(order.status)) throw new Error(`Transicion invalida: ${order.status} -> CANCELLED`);
+    if (options?.requireUnpaid && order.paymentStatus === "PAID") throw new RefundPermissionError();
     // Cambio condicionado al estado leído: dos cancelaciones a la vez (panel y
     // cliente, o dos toques) no pueden devolver dos veces el stock ni la tarjeta regalo.
-    const r = await tx.order.updateMany({ where: { id: orderId, status: order.status }, data: { status: "CANCELLED", cancelledBy: by, cancelReason: reason } });
+    const r = await tx.order.updateMany({ where: { id: orderId, status: order.status, paymentStatus: order.paymentStatus }, data: { status: "CANCELLED", cancelledBy: by, cancelReason: reason } });
     if (r.count === 0) throw new Error("Transicion invalida: el pedido acaba de cambiar de estado");
     if ((STOCK_RETURNABLE as readonly string[]).includes(order.status)) await returnOrderStock(tx, order.tenantId, orderId);
     await restoreGiftCard(tx, order); // el saldo vuelve a la tarjeta regalo
+    await options?.onCancel?.(tx, order);
     return { ...order, status: "CANCELLED" as const, cancelledBy: by, cancelReason: reason };
   });
   const courier = await cancelCourier(orderId); // viaje del repartidor externo, si lo había

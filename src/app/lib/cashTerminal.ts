@@ -5,7 +5,8 @@ import { accessOf, canManageTenant } from "@/app/lib/roles";
 export const CASH_TERMINAL_COOKIE = "cash_terminal";
 export const CASH_TERMINAL_DAYS = 30;
 export const CASH_IDLE_MS = 5 * 60_000;
-export const CASH_PIN = /^\d{6}$/;
+export const CASH_PIN = /^\d{4}$/;
+export const EXISTING_CASH_PIN = /^(?:\d{4}|\d{6})$/;
 
 export function terminalTokenHash(token: string) {
   return createHash("sha256").update(token).digest("hex");
@@ -27,5 +28,5 @@ export async function terminalEnabled(terminal: { tenantId: string; storeId: str
 
 export function canUseCashPin(user: Parameters<typeof accessOf>[0] & { active: boolean; storeId: string | null; cashPinHash: string | null }, storeId: string) {
   return user.active && user.role === "STORE_MANAGER" && Boolean(user.cashPinHash) &&
-    (!user.storeId || user.storeId === storeId) && accessOf(user).caja;
+    (!user.storeId || user.storeId === storeId) ;
 }

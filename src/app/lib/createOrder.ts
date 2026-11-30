@@ -36,6 +36,7 @@ export type CreateOrderInput = {
   // Caja: origen del pedido, «para comer aquí», quién lo tomó y efectivo entregado.
   source?: "ONLINE" | "COUNTER" | "PHONE";
   dineIn?: boolean;
+  auditActions?: string[];
   createdByUserId?: string | null;
   cashTenderedCents?: number | null;
   cashPartCents?: number; // pago mixto (Caja): lo pagado en efectivo
@@ -183,6 +184,13 @@ export async function createOrderWithNumber(input: CreateOrderInput) {
       },
       include: { items: true },
     });
+
+    if (input.createdByUserId && input.auditActions?.length) {
+      const employeeId = input.createdByUserId;
+      await tx.employeeOperation.createMany({ data: input.auditActions.map((action) => ({
+        employeeId, tenantId: input.tenantId, storeId: input.storeId, action, targetId: order.id,
+      })) });
+    }
 
     // Atribución: si el cliente recibió una campaña hace poco, ese envío se
     // marca como convertido. Gana la campaña del cupón usado; si no, la última.

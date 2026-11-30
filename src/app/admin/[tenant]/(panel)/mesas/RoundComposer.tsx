@@ -421,6 +421,7 @@ export default function RoundComposer({ tenant, orderId, opening, tableName, lab
       )}
       {customOpen && (
         <CustomSheet
+          canDiscount={canDiscount}
           onClose={() => setCustomOpen(false)}
           onAdd={(c) => {
             pushLine({ key: `libre:${c.name.toLowerCase()}:${c.priceCents}:${c.free ? 1 : 0}`, productId: null, name: c.name, unitPriceCents: c.priceCents, quantity: c.quantity, optionIds: [], modifiers: [], note: c.note, free: c.free });
@@ -453,14 +454,14 @@ export default function RoundComposer({ tenant, orderId, opening, tableName, lab
 const CUSTOM_IDEAS = ["Chupito", "Café", "Agua", "Pan", "Postre del día", "Plato del día"];
 
 // Producto libre: lo que no está en la carta, solo para esta cuenta.
-function CustomSheet({ onClose, onAdd }: { onClose: () => void; onAdd: (c: { name: string; quantity: number; priceCents: number; free: boolean; note: string }) => void }) {
+function CustomSheet({ canDiscount, onClose, onAdd }: { canDiscount: boolean; onClose: () => void; onAdd: (c: { name: string; quantity: number; priceCents: number; free: boolean; note: string }) => void }) {
   const [name, setName] = useState("");
   const [quantity, setQuantity] = useState(1);
   const [price, setPrice] = useState("");
   const [free, setFree] = useState(false);
   const [note, setNote] = useState("");
   const priceCents = free ? 0 : price.trim() ? parseEuros(price) : NaN;
-  const valid = name.trim().length > 0 && Number.isInteger(priceCents) && priceCents >= 0 && priceCents <= 99_999;
+  const valid = name.trim().length > 0 && Number.isInteger(priceCents) && (canDiscount ? priceCents >= 0 : priceCents > 0) && priceCents <= 99_999;
   return (
     <Sheet
       title="Producto libre"
@@ -497,7 +498,7 @@ function CustomSheet({ onClose, onAdd }: { onClose: () => void; onAdd: (c: { nam
           <input id="libre-precio" value={free ? "0,00" : price} disabled={free} onChange={(e) => setPrice(e.target.value.replace(/[^\d,.]/g, "").slice(0, 7))} inputMode="decimal" placeholder="2,50" className="mt-1 w-full rounded-xl border border-[var(--p-line)] px-4 py-3 text-base tabular-nums outline-none focus:border-[var(--p-brand)] disabled:bg-black/[0.04]" />
         </div>
       </div>
-      <button type="button" role="switch" aria-checked={free} onClick={() => setFree((v) => !v)} className={`mt-4 flex w-full items-center gap-3 rounded-2xl border-2 px-4 py-3.5 text-left ${free ? "border-amber-500 bg-amber-50" : "border-[var(--p-line)]"}`}>
+      {canDiscount && <button type="button" role="switch" aria-checked={free} onClick={() => setFree((v) => !v)} className={`mt-4 flex w-full items-center gap-3 rounded-2xl border-2 px-4 py-3.5 text-left ${free ? "border-amber-500 bg-amber-50" : "border-[var(--p-line)]"}`}>
         <span aria-hidden className={`relative h-7 w-12 shrink-0 rounded-full transition-colors ${free ? "bg-amber-500" : "bg-black/15"}`}>
           <span className={`absolute top-1 h-5 w-5 rounded-full bg-white shadow transition-all ${free ? "left-6" : "left-1"}`} />
         </span>
@@ -505,7 +506,7 @@ function CustomSheet({ onClose, onAdd }: { onClose: () => void; onAdd: (c: { nam
           <span className="block text-[15px] font-semibold">Invita la casa</span>
           <span className="block text-xs text-[var(--p-muted)]">A 0,00 €. En la comanda y en el ticket sale «Invita la casa».</span>
         </span>
-      </button>
+      </button>}
       <label className="mt-4 block text-[13px] font-semibold" htmlFor="libre-nota">
         Nota para cocina o barra (opcional)
       </label>

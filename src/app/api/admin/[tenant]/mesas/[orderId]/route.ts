@@ -29,7 +29,7 @@ async function context(req: NextRequest) {
   return { tenant, session, order };
 }
 
-const nameOf = (u: { name: string | null; email: string } | undefined) => (u ? u.name?.trim() || u.email.split("@")[0] : null);
+const nameOf = (u: { name: string | null; email: string | null } | undefined) => (u ? u.name?.trim() || u.email?.split("@")[0] || "Empleado" : null);
 
 export async function GET(req: NextRequest) {
   try {
@@ -96,6 +96,7 @@ export async function GET(req: NextRequest) {
       parts: parts.filter((p) => p.status !== "CANCELLED"),
       freeTables: free,
       busyTables: busy.flatMap((b) => (b.table ? [{ ...b.table, label: tableLabel(b.customerName, b.table.name), totalCents: b.totalCents }] : [])),
+      canDiscount: accessOf(session).discounts,
       canVoid: accessOf(session).anular,
       canCharge: accessOf(session).cobrar,
     });

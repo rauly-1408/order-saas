@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { employeeOperation } from "@/app/lib/employeeAudit";
 import { prisma } from "@/app/lib/prisma";
 import { denyUnlessArea, getSessionFromRequest } from "@/app/lib/auth";
 import { emailConfigured, sendEmail } from "@/app/lib/email";
@@ -34,6 +35,7 @@ export async function POST(req: NextRequest) {
     if (!doc) return NextResponse.json({ error: "Factura no encontrada" }, { status: 404 });
     const ok = await sendEmail({ to: email, ...invoiceEmail(doc) });
     if (!ok) return NextResponse.json({ error: "No se pudo enviar el email" }, { status: 502 });
+    await employeeOperation(session, tenant.id, inv.storeId, "INVOICE_EMAIL", id);
     return NextResponse.json({ ok: true });
   } catch (err) {
     console.error("[POST /api/admin/facturas/:id]", err);

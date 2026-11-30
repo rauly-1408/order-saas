@@ -56,7 +56,7 @@ export async function POST(req: NextRequest) {
     await prisma.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date() } });
     await setSessionCookie({
       userId: user.id,
-      email: user.email,
+      email: user.email ?? email.trim().toLowerCase(),
       role: user.role,
       tenantId: user.tenantId,
     });

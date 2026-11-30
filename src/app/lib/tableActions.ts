@@ -1,8 +1,10 @@
 import { NextResponse, after } from "next/server";
+import { employeeOperation } from "@/app/lib/employeeAudit";
+import type { SessionPayload } from "@/app/lib/session";
 import { prisma } from "@/app/lib/prisma";
-import { accessOf, canManageTenant } from "@/app/lib/roles";
+import { accessOf } from "@/app/lib/roles";
 import { once, requestIdOf } from "@/app/lib/idempotency";
-import { prepareRound, type CustomInput } from "@/app/lib/tableRound";
+import { prepareRound, roundHasDiscount, type CustomInput } from "@/app/lib/tableRound";
 import type { OrderLineInput } from "@/app/lib/orderPricing";
 import { enqueueTablePrint, printTablePayment } from "@/app/lib/printing";
 import { issueInvoiceSafe } from "@/app/lib/verifactu";
@@ -35,12 +37,11 @@ export type TableActionBody = {
 
 type Ctx = {
   tenant: { id: string; addons: string[] };
-  session: { userId: string; role: string; position?: string | null; canCharge?: boolean };
-  order: { id: string; tableId: string | null; orderNumber: number | null };
+  session: SessionPayload;
+  order: { id: string; storeId: string | null; tableId: string | null; orderNumber: number | null };
 };
 
 export async function runTableAction({ tenant, session, order }: Ctx, b: TableActionBody): Promise<NextResponse> {
-  const manager = canManageTenant(session.role);
   const access = accessOf(session);
   const rid = requestIdOf(b.requestId);
   // Cada puesto, lo suyo: cobrar (caja, encargado, camarero si se le permite) y
@@ -50,9 +51,12 @@ export async function runTableAction({ tenant, session, order }: Ctx, b: TableAc
   switch (b.action) {
     case "round":
       return once(tenant.id, rid, async () => {
-        const prepared = await prepareRound(tenant.id, b, manager || access.anular); // bajar el precio: gerente o encargado
+        if (!access.discounts && roundHasDiscount(b)) return NextResponse.json({ error: "No tienes permiso para aplicar descuentos" }, { status: 403 });
+        const prepared = await prepareRound(tenant.id, b, access.discounts);
         if ("error" in prepared) return NextResponse.json({ error: prepared.error }, { status: 400 });
         const r = await addRound(tenant.id, order.id, prepared.lines, tenant.addons.includes("COSTS") ? prepared.consumption : [], session.userId, tenant.addons.includes("COSTS") ? prepared.takeaway : []);
+        if (roundHasDiscount(b)) await employeeOperation(session, tenant.id, order.storeId, "ORDER_DISCOUNT", order.id);
+        await employeeOperation(session, tenant.id, order.storeId, "TABLE_ROUND", order.id);
         after(() => enqueueTablePrint(order.id, { kind: "ROUND", round: r.round }));
         return NextResponse.json(r);
       });
@@ -60,6 +64,7 @@ export async function runTableAction({ tenant, session, order }: Ctx, b: TableAc
       if (!access.anular) return NextResponse.json({ error: "Solo el gerente o el encargado pueden anular lo que ya se ha enviado a cocina" }, { status: 403 });
       if (typeof b.lineId !== "string") return NextResponse.json({ error: "Línea no válida" }, { status: 400 });
       const { line, totalCents } = await voidLine(tenant.id, order.id, b.lineId);
+      await employeeOperation(session, tenant.id, order.storeId, "TABLE_VOID_LINE", line.id);
       after(() => enqueueTablePrint(order.id, { kind: "VOID", lines: [{ quantity: line.quantity, productName: line.productName, productId: line.productId, modifiers: line.modifiers, note: line.note }] }));
       return NextResponse.json({ totalCents });
     }
@@ -79,13 +84,15 @@ export async function runTableAction({ tenant, session, order }: Ctx, b: TableAc
         : null;
       return once(tenant.id, rid, async () => {
         const r = await payTable(tenant.id, order.id, { method, cashTenderedCents: cash, units, userId: session.userId, cashPartCents: cashPart });
+        await employeeOperation(session, tenant.id, order.storeId, "ORDER_COLLECT", r.paidOrderId);
         // VeriFactu: la factura simplificada al cobrar (antes de responder, para enseñar el número).
         const invoice = await issueInvoiceSafe(r.paidOrderId);
-        after(() => Promise.all([printTablePayment(r.paidOrderId), notifyCollaboratorSale(r.paidOrderId)]));
+        after(() => Promise.all([printTablePayment(r.paidOrderId, access.drawer), notifyCollaboratorSale(r.paidOrderId)]));
         return NextResponse.json({ ...r, invoiceNumber: invoice?.numSerie ?? null, changeCents: cash != null ? cash - (cashPart || r.totalCents) : null });
       });
     }
     case "collab": {
+      if (!access.discounts) return NextResponse.json({ error: "No tienes permiso para aplicar descuentos" }, { status: 403 });
       // Vienen de parte de un colaborador (guía, hotel…): su descuento a la cuenta.
       const r = await setTableCollaborator(tenant.id, order.id, typeof b.code === "string" ? b.code.slice(0, 30) : "");
       return NextResponse.json(r);
@@ -122,7 +129,7 @@ export async function runTableAction({ tenant, session, order }: Ctx, b: TableAc
       if (paidParts) return NextResponse.json({ error: "Parte de esta cuenta ya está cobrada: cobra el resto" }, { status: 400 });
       const current = await prisma.order.findUnique({ where: { id: order.id }, select: { status: true } });
       if (current?.status !== "OPEN") return NextResponse.json({ error: "Esta mesa ya se ha cobrado o cerrado" }, { status: 409 });
-      await cancelOrder(order.id, "RESTAURANT");
+      await cancelOrder(order.id, "RESTAURANT", null, { requireUnpaid: true, onCancel: (tx) => employeeOperation(session, tenant.id, order.storeId, "ORDER_CANCEL", order.id, tx) });
       return NextResponse.json({ ok: true });
     }
     default:

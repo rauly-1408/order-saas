@@ -1,10 +1,11 @@
 import { NextRequest, NextResponse, after } from "next/server";
 import type { OrderStatus, PaymentMethod } from "@prisma/client";
+import { employeeOperation } from "@/app/lib/employeeAudit";
 import { prisma } from "@/app/lib/prisma";
 import { getSessionFromRequest } from "@/app/lib/auth";
-import { STATION_STATUSES, accessOf } from "@/app/lib/roles";
+import { STATION_STATUSES, accessOf, canCancelOrder } from "@/app/lib/roles";
 import { courierAccount, requestCourier, toPublicCourier } from "@/app/lib/couriers";
-import { cancelOrder } from "@/app/lib/cancelOrder";
+import { cancelOrder, RefundPermissionError } from "@/app/lib/cancelOrder";
 import { issueInvoiceSafe } from "@/app/lib/verifactu";
 
 export const runtime = "nodejs";
@@ -57,10 +58,10 @@ export async function PATCH(req: NextRequest) {
         // quien tenga permiso (lib/roles.ts).
         const access = accessOf(session);
         if (paidWith && !access.cobrar) return NextResponse.json({ error: "Tu puesto no puede cobrar: avisa a la caja" }, { status: 403 });
-        if (access.station && (typeof newStatus !== "string" || !STATION_STATUSES.includes(newStatus))) {
+        if (access.station && !(paidWith && access.cobrar) && !(newStatus === "CANCELLED" && canCancelOrder(session)) && (typeof newStatus !== "string" || !STATION_STATUSES.includes(newStatus))) {
           return NextResponse.json({ error: "Desde cocina o barra solo se marca preparando o listo" }, { status: 403 });
         }
-        if (newStatus === "CANCELLED" && !(access.anular || access.caja)) return NextResponse.json({ error: "Tu puesto no puede cancelar pedidos" }, { status: 403 });
+        if (newStatus === "CANCELLED" && !canCancelOrder(session)) return NextResponse.json({ error: "Tu puesto no puede cancelar pedidos" }, { status: 403 });
 
         // Una mesa abierta se cobra, se mueve o se cierra desde Mesas.
         if (order.status === "OPEN") return NextResponse.json({ error: "Esta cuenta es de una mesa: se gestiona desde Mesas" }, { status: 400 });
@@ -71,9 +72,14 @@ export async function PATCH(req: NextRequest) {
           // Un pago online sin confirmar no se puede apuntar como cobrado en persona.
           if (order.status === "AWAITING_PAYMENT") return NextResponse.json({ error: "Este pedido está pendiente de pago online" }, { status: 400 });
           if (order.paymentStatus === "PAID") return NextResponse.json({ error: "El pedido ya está cobrado" }, { status: 400 });
-          const u = await prisma.order.update({ where: { id: orderId }, data: { paymentStatus: "PAID", paymentMethod: paidWith as PaymentMethod, paidAt: new Date() } });
-          after(() => issueInvoiceSafe(u.id));
-          return NextResponse.json({ orderId: u.id, status: u.status, courier: null, refundError: null });
+          const changed = await prisma.$transaction(async (tx) => {
+            const result = await tx.order.updateMany({ where: { id: orderId, status: order.status, paymentStatus: order.paymentStatus }, data: { paymentStatus: "PAID", paymentMethod: paidWith as PaymentMethod, paidAt: new Date() } });
+            if (result.count) await employeeOperation(session, order.tenantId, order.storeId, "ORDER_COLLECT", order.id, tx);
+            return Boolean(result.count);
+          });
+          if (!changed) return NextResponse.json({ error: "El pedido ha cambiado" }, { status: 409 });
+          after(() => issueInvoiceSafe(order.id));
+          return NextResponse.json({ orderId: order.id, status: order.status, courier: null, refundError: null });
         }
 
         const allowed = VALID_TRANSITIONS[order.status] ?? [];
@@ -88,16 +94,34 @@ export async function PATCH(req: NextRequest) {
         // Cancelar: una sola función deshace stock, tarjeta regalo, repartidor,
         // devolución por la pasarela y rectificativa (la misma que usa el cliente).
         if (newStatus === "CANCELLED") {
-          const r = await cancelOrder(orderId, "RESTAURANT");
+          if (order.paymentStatus === "PAID" && !access.refunds) return NextResponse.json({ error: "Tu puesto no puede realizar devoluciones" }, { status: 403 });
+          const r = await cancelOrder(orderId, "RESTAURANT", null, {
+            requireUnpaid: !access.refunds,
+            onCancel: async (tx, cancelled) => {
+              await employeeOperation(session, order.tenantId, order.storeId, "ORDER_CANCEL", order.id, tx);
+              if (cancelled.paymentStatus === "PAID") await employeeOperation(session, order.tenantId, order.storeId, "ORDER_REFUND_REQUEST", order.id, tx);
+            },
+          });
+          if (r.order.paymentStatus === "PAID") {
+            const payment = await prisma.order.findUnique({ where: { id: order.id }, select: { paymentStatus: true } });
+            if (payment?.paymentStatus === "REFUNDED") await employeeOperation(session, order.tenantId, order.storeId, "ORDER_REFUND", order.id);
+          }
           return NextResponse.json({ orderId: r.order.id, status: r.order.status, courier: toPublicCourier(r.courier), refundError: r.refundError });
         }
 
         // Al entregar un pedido pendiente de cobro se apunta cómo ha pagado.
         const collect = newStatus === "DELIVERED" && paidWith && order.paymentStatus !== "PAID" && order.paymentStatus !== "REFUNDED";
-        const updated = await prisma.order.update({
-          where: { id: orderId },
-          data: { status: newStatus as OrderStatus, ...(collect && { paymentStatus: "PAID", paymentMethod: paidWith as PaymentMethod, paidAt: new Date() }) }, // validado contra VALID_TRANSITIONS
+        const changed = await prisma.$transaction(async (tx) => {
+          const result = await tx.order.updateMany({
+            where: { id: orderId, status: order.status, paymentStatus: order.paymentStatus },
+            data: { status: newStatus as OrderStatus, ...(collect && { paymentStatus: "PAID", paymentMethod: paidWith as PaymentMethod, paidAt: new Date() }) },
+          });
+          if (!result.count) return false;
+          await employeeOperation(session, order.tenantId, order.storeId, `ORDER_${newStatus}`, order.id, tx);
+          if (collect) await employeeOperation(session, order.tenantId, order.storeId, "ORDER_COLLECT", order.id, tx);
+          return true;
         });
+        if (!changed) return NextResponse.json({ error: "El pedido ha cambiado" }, { status: 409 });
 
         // Repartidor externo: se pide al aceptar un pedido a domicilio (si está activado).
         let courier = null;
@@ -110,8 +134,9 @@ export async function PATCH(req: NextRequest) {
         if (newStatus === "DELIVERED" && paidWith) after(() => issueInvoiceSafe(order.id));
         const refundError = null;
 
-        return NextResponse.json({ orderId: updated.id, status: updated.status, courier: toPublicCourier(courier), refundError });
+        return NextResponse.json({ orderId: order.id, status: newStatus, courier: toPublicCourier(courier), refundError });
       } catch (err) {
+              if (err instanceof RefundPermissionError) return NextResponse.json({ error: "Tu puesto no puede realizar devoluciones" }, { status: 403 });
               console.error("[PATCH /api/orders/status]", err);
               return NextResponse.json({ error: "Error interno" }, { status: 500 });
       }

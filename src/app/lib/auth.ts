@@ -1,7 +1,7 @@
 import { cookies } from "next/headers";
 import { NextResponse, type NextRequest } from "next/server";
 import { redirect } from "next/navigation";
-import { accessOf, canManageTenant, type Access } from "@/app/lib/roles";
+import { accessOf, canManageTenant, parseEmployeePermissions, type Access } from "@/app/lib/roles";
 import { prisma } from "@/app/lib/prisma";
 import { CASH_TERMINAL_COOKIE, canUseCashPin, terminalEnabled, terminalTokenHash } from "@/app/lib/cashTerminal";
 import {
@@ -37,7 +37,7 @@ export async function clearSessionCookie(): Promise<void> {
 // empleado o cambiarle el permiso (Configuración → Usuarios) vale al momento.
 async function fresh(payload: SessionPayload | null, terminalToken?: string): Promise<SessionPayload | null> {
   if (!payload) return null;
-  const user = await prisma.user.findUnique({ where: { id: payload.userId }, select: { active: true, role: true, tenantId: true, storeId: true, email: true, seesTakings: true, passwordChangedAt: true, position: true, canCharge: true, stationCategoryIds: true, cajaUntil: true, cajaCloseDay: true, cashPinHash: true, cashPinChangedAt: true } });
+  const user = await prisma.user.findUnique({ where: { id: payload.userId }, select: { active: true, role: true, tenantId: true, storeId: true, email: true, seesTakings: true, passwordChangedAt: true, position: true, canCharge: true, stationCategoryIds: true, cajaUntil: true, cajaCloseDay: true, cashPinHash: true, cashPinChangedAt: true, employeePermissions: true } });
   if (!user || !user.active) return null;
   // Tras cambiar la contraseña, las sesiones abiertas antes (otros móviles) se cierran.
   if (user.passwordChangedAt && (payload.issuedAt ?? 0) < Math.floor(user.passwordChangedAt.getTime() / 1000)) return null;
@@ -55,12 +55,13 @@ async function fresh(payload: SessionPayload | null, terminalToken?: string): Pr
   }
   return {
     ...payload,
-    email: user.email,
+    email: user.email ?? "",
     role: user.role,
     tenantId: user.tenantId,
     storeId,
     terminalIdleUntil,
-    seesTakings: user.role === "SUPERADMIN" || user.seesTakings,
+    employeePermissions: parseEmployeePermissions(user.employeePermissions) ?? {},
+    seesTakings: accessOf(user).takings,
     position: user.position,
     canCharge: user.canCharge,
     stationCategoryIds: user.stationCategoryIds,
@@ -117,7 +118,7 @@ export async function requireManagerPage(tenant: string): Promise<void> {
 
 // Para las pantallas del día a día: cada puesto entra solo a lo suyo (la caja
 // a Caja, el camarero a Mesas, cocina y barra a Pedidos). Ver lib/roles.ts
-export async function requireAreaPage(tenant: string, area: "pedidos" | "caja" | "mesas" | "facturas"): Promise<Access> {
+export async function requireAreaPage(tenant: string, area: "pedidos" | "caja" | "mesas" | "facturas" | "reports"): Promise<Access> {
   const session = await getSession();
   if (!session) redirect(`/admin/${tenant}/login`);
   const access = accessOf(session);
