@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 // Factura completa a nombre del cliente en tres pasos: buscar su ticket, poner
 // sus datos y emitir. Después se abre la hoja para imprimir o enviar por email.
@@ -36,16 +36,21 @@ export default function FacturasClient({ tenant, initialOrder, initialTicket }: 
   const [page, setPage] = useState(1);
   const [loadingMore, setLoadingMore] = useState(false);
   const [historyError, setHistoryError] = useState("");
+  const historyRequest = useRef<AbortController | null>(null);
   async function loadMore() {
+    if (historyRequest.current) return;
+    const controller = new AbortController();
+    historyRequest.current = controller;
     setLoadingMore(true); setHistoryError("");
     try {
-      const res = await fetch(`${api}?${historyParams}&page=${page + 1}`, { cache: "no-store" });
+      const res = await fetch(`${api}?${historyParams}&page=${page + 1}`, { cache: "no-store", signal: controller.signal });
       const data = await res.json() as Lookup;
       if (!res.ok) throw new Error(data.error || "No se pudo cargar");
+      if (controller.signal.aborted) return;
       setInfo(old => ({ ...data, order: old?.order, recent: [...(old?.recent ?? []), ...(data.recent ?? []).filter(r => !old?.recent?.some(o => o.id === r.id))] }));
       setPage(p => p + 1);
-    } catch (e) { setHistoryError(e instanceof Error ? e.message : "No se pudo cargar"); }
-    finally { setLoadingMore(false); }
+    } catch (e) { if (!controller.signal.aborted) setHistoryError(e instanceof Error ? e.message : "No se pudo cargar"); }
+    finally { if (historyRequest.current === controller) { historyRequest.current = null; setLoadingMore(false); } }
   }
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [historyType, setHistoryType] = useState("all");
@@ -54,6 +59,11 @@ export default function FacturasClient({ tenant, initialOrder, initialTicket }: 
   const history = info?.recent ?? [];
   const historyParams = new URLSearchParams({ type: historyType, search: historyQuery, date: historyDate }).toString();
   useEffect(() => {
+    historyRequest.current?.abort();
+    historyRequest.current = null;
+    setLoadingMore(false);
+    setSelectedIds([]);
+    setInfo(old => old ? { ...old, recent: [], hasMore: false } : old);
     const controller = new AbortController();
     const timer = setTimeout(async () => {
       try {
