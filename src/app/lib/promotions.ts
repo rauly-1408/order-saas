@@ -108,7 +108,12 @@ export function promotionConditions(p: PromotionRule, lang: "es" | "en" = "es"):
     parts.push(en ? `on ${list}` : `los ${list}`);
   }
   if (p.startTime && p.endTime) parts.push(en ? `from ${p.startTime} to ${p.endTime}` : `de ${p.startTime} a ${p.endTime}`);
-  if (p.channel) parts.push(p.channel === "DELIVERY" ? (en ? "for delivery" : "a domicilio") : en ? "for pickup" : "para recoger");
+  if (p.salesChannels?.length && p.salesChannels.length < PROMOTION_CHANNELS.length) {
+    const labels: Record<PromotionChannel, string> = en
+      ? { WEB_DELIVERY: "Online delivery", WEB_PICKUP: "Online pickup", WEB_DINE_IN: "Online dine-in", POS: "Counter", TABLE: "Table service" }
+      : { WEB_DELIVERY: "Web a domicilio", WEB_PICKUP: "Web recogida", WEB_DINE_IN: "Web en local", POS: "Mostrador", TABLE: "Servicio en sala" };
+    parts.push(p.salesChannels.map(channel => labels[channel]).join(", "));
+  } else if (p.channel) parts.push(p.channel === "DELIVERY" ? (en ? "for delivery" : "a domicilio") : en ? "for pickup" : "para recoger");
   if (p.minOrderCents > 0) parts.push(en ? `on orders from ${eur(p.minOrderCents)}` : `en pedidos desde ${eur(p.minOrderCents)}`);
   if (p.firstOrderOnly) parts.push(en ? "on your first order" : "en tu primer pedido");
   return parts.join(" · ");
