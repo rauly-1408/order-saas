@@ -23,6 +23,7 @@ type Recent = { id: string; invoiceType: string; aeatStatus: string | null; numS
 type Lookup = { enabled: boolean; email: boolean; order?: OrderInfo | null; recent?: Recent[]; hasMore?: boolean; error?: string };
 
 const euros = (c: number) => new Intl.NumberFormat("es-ES", { style: "currency", currency: "EUR" }).format(c / 100);
+const documentLabel = (type: string) => ({ F2: "Ticket", F1: "Factura", F3: "Factura sustitutiva", R1: "Rectificativa", R5: "Ticket rectificativo" } as Record<string, string>)[type] ?? type;
 const FIELD = "mt-1 min-h-11 min-w-0 max-w-full w-full rounded-xl border border-[var(--p-line)] bg-[var(--p-surface)] px-3 text-[15px]";
 const CARD = "rounded-2xl bg-[var(--p-surface)] p-4 shadow-[0_1px_2px_rgba(0,0,0,0.04)] sm:p-5";
 
@@ -292,9 +293,9 @@ export default function FacturasClient({ tenant, initialOrder, initialTicket }: 
                 {selecting && <input type="checkbox" className="h-5 w-5 shrink-0" aria-label={`Seleccionar ${r.numSerie}`} checked={selectedIds.includes(r.id)} onChange={e => setSelectedIds(old => e.target.checked ? [...old, r.id] : old.filter(id => id !== r.id))} />}
                 <Link href={`/admin/${tenant}/factura/${r.id}`} className="flex min-w-0 flex-1 min-h-14 items-center gap-3 px-4 py-2.5 hover:bg-black/[0.02] sm:px-5">
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate font-semibold">{r.recipientName || (r.invoiceType === "F2" ? "Ticket" : "Documento fiscal")}</span>
+                    <span className="block truncate font-semibold">{r.recipientName || documentLabel(r.invoiceType)}</span>
                     <span className="block truncate text-xs text-[var(--p-muted)]">
-                      {r.numSerie} · {r.invoiceType} · {String(r.issueDate).slice(0, 10)}{r.recipientNif ? ` · NIF ${r.recipientNif}` : ""}{r.aeatStatus ? ` · ${r.aeatStatus}` : ""}
+                      {r.numSerie} · {documentLabel(r.invoiceType)} · {String(r.issueDate).slice(0, 10)}{r.recipientNif ? ` · NIF ${r.recipientNif}` : ""}{r.aeatStatus ? ` · ${r.aeatStatus}` : ""}
                     </span>
                   </span>
                   <span className="shrink-0 font-semibold tabular-nums">{euros(r.totalCents)}</span>
