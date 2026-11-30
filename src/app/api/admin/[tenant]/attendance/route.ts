@@ -23,7 +23,10 @@ export async function GET(req: NextRequest, ctx: Context) {
   const actor = await authorize(req, ctx);
   if (!actor) return NextResponse.json({ error: "No autorizado" }, { status: 403 });
   const state = await prisma.attendanceState.findUnique({ where: { tenantId_userId: { tenantId: actor.tenantId, userId: actor.userId } } });
-  return NextResponse.json({ status: state?.status ?? "OFF_SHIFT", since: state?.since ?? null, version: state?.version ?? 0 }, { headers: { "Cache-Control": "no-store" } });
+  const key = { tenantId: actor.tenantId, userId: actor.userId };
+  const start = await prisma.attendanceEvent.findFirst({ where: { ...key, action: "CLOCK_IN" }, orderBy: [{ occurredAt: "desc" }, { id: "desc" }] });
+  const events = start ? await prisma.attendanceEvent.findMany({ where: { ...key, occurredAt: { gte: start.occurredAt } }, orderBy: [{ occurredAt: "asc" }, { id: "asc" }], select: { id: true, action: true, occurredAt: true } }) : [];
+  return NextResponse.json({ status: state?.status ?? "OFF_SHIFT", since: state?.since ?? null, version: state?.version ?? 0, events, serverNow: new Date() }, { headers: { "Cache-Control": "no-store" } });
 }
 
 export async function POST(req: NextRequest, ctx: Context) {
