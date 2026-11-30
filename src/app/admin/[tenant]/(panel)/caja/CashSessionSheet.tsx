@@ -471,41 +471,45 @@ export default function CashSessionSheet({
               </div>
             )}
 
-            <div className="mt-5 grid grid-cols-2 gap-2">
-              <button
-                type="button"
-                onClick={() => {
-                  setMoveKind("OUT");
-                  setAmount("");
-                  setError("");
-                  setStep("move");
-                }}
-                className="p-press rounded-2xl bg-black/[0.05] px-3 py-3 text-sm font-semibold"
-              >
-                − Sale dinero
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setMoveKind("IN");
-                  setAmount("");
-                  setError("");
-                  setStep("move");
-                }}
-                className="p-press rounded-2xl bg-black/[0.05] px-3 py-3 text-sm font-semibold"
-              >
-                + Entra dinero
-              </button>
-            </div>
-            <button type="button" onClick={() => startClose("X")} className="p-press mt-3 w-full rounded-full bg-[var(--p-ink)] py-3.5 text-base font-semibold text-white">
-              Cerrar turno (X)
-            </button>
+            {state.canOpenShift && (
+              <>
+                <div className="mt-5 grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMoveKind("OUT");
+                      setAmount("");
+                      setError("");
+                      setStep("move");
+                    }}
+                    className="p-press rounded-2xl bg-black/[0.05] px-3 py-3 text-sm font-semibold"
+                  >
+                    − Sale dinero
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMoveKind("IN");
+                      setAmount("");
+                      setError("");
+                      setStep("move");
+                    }}
+                    className="p-press rounded-2xl bg-black/[0.05] px-3 py-3 text-sm font-semibold"
+                  >
+                    + Entra dinero
+                  </button>
+                </div>
+                <button type="button" onClick={() => startClose("X")} className="p-press mt-3 w-full rounded-full bg-[var(--p-ink)] py-3.5 text-base font-semibold text-white">
+                  Cerrar turno (X)
+                </button>
+              </>
+            )}
             {state.canCloseDay ? (
               <button type="button" onClick={() => startClose("Z")} className="p-press mt-2 w-full rounded-full bg-[var(--p-accent)] py-3.5 text-base font-semibold text-white">
                 Cerrar caja del día (Z)
               </button>
             ) : (
-              <p className="mt-2 text-center text-xs text-[var(--p-muted)]">El cierre del día (Z) lo hace el encargado o el gerente.</p>
+              <p className="mt-2 text-center text-xs text-[var(--p-muted)]">Tu perfil no tiene permiso para cerrar el día.</p>
             )}
             {state.history.length > 0 && <History items={state.history} />}
           </div>
