@@ -95,9 +95,14 @@ try {
   for (const result of await Promise.all([1, 2].map(() => call(cash + "/devoluciones", refund)))) check(result);
   assert.equal(await db.cashRefund.count({ where: { sessionId: journey } }), 1);
   check(await call(cash + "/devoluciones", { ...refund, cashCents: 301, requestId: randomUUID() }), 409);
+  check(await call(cash + "/devoluciones", { ...refund, cashCents: 0, otherCents: 401, requestId: randomUUID() }), 409);
+  assert.equal(await db.cashRefund.count({ where: { orderId: sale.orderId } }), 1);
   const competing = await Promise.all([1, 2].map(() => call(cash + "/devoluciones", { ...refund, cashCents: 300, otherCents: 400, requestId: randomUUID() })));
   assert.deepEqual(competing.map((attempt) => attempt.status).sort(), [200, 409]);
   assert.equal((await db.order.findUniqueOrThrow({ where: { id: sale.orderId } })).paymentStatus, "REFUNDED");
+  check(await call(cash + "/devoluciones", { ...refund, cashCents: 1, otherCents: 0, requestId: randomUUID() }), 409);
+  const totals = await db.cashRefund.aggregate({ where: { orderId: sale.orderId }, _sum: { cashCents: true, otherCents: true } });
+  assert.deepEqual(totals._sum, { cashCents: 400, otherCents: 600 });
   assert.equal(await db.invoice.count({ where: { tenantId: tenant.id } }), 0);
 
   const mismatch = check(await call(registerUrl, { action: "shift", sessionId: journey, shiftNumber: 1, countedCents: 4750 }), 400);
@@ -108,7 +113,12 @@ try {
   assert.equal(shift.closed.differenceCents, -50);
   assert.equal(shift.closed.figures.byPayment.CARD_TERMINAL, 600);
   check(await call(registerUrl, { action: "shift", sessionId: journey, shiftNumber: 1, countedCents: 4750 }), 400);
-  const closed = check(await call(registerUrl, { action: "close", sessionId: journey, shiftNumber: 2, countedCents: 4825, notes: "Sobran 75 céntimos" }));
+  const closeBody = { action: "close", sessionId: journey, shiftNumber: 2, countedCents: 4825, notes: "Sobran 75 céntimos" };
+  const concurrentCloses = await Promise.all([call(registerUrl, closeBody, new Map(cookies)), call(registerUrl, closeBody, new Map(cookies))]);
+  assert.deepEqual(concurrentCloses.map((result) => result.status).sort(), [200, 400]);
+  const closed = check(concurrentCloses.find((result) => result.status === 200));
+  assert.equal(await db.cashShift.count({ where: { sessionId: journey, number: 2 } }), 1);
+  assert.equal(await db.employeeOperation.count({ where: { tenantId: tenant.id, targetId: journey, action: "CASH_CLOSE_DAY" } }), 1);
   assert.equal(closed.closed.differenceCents, 75);
   assert.equal(closed.closed.dayDifferenceCents, 25);
   const history = cash + "/historico?store=" + store.id + "&register=" + register + "&employee=" + manager.id;
@@ -141,6 +151,20 @@ try {
   check(await call(till, { action: "close", countedCents: 0 }, device), 403);
   check(await call(history, undefined, device), 403);
   check(await call(cash + "/sesion?store=" + north.id, undefined, device), 403);
+  const firstSession = new Map(device);
+  const operator = await db.user.create({ data: {
+    tenantId: tenant.id, storeId: store.id, role: "STORE_MANAGER", position: "CAJA", name: "Luis", password: passwordHash,
+  } });
+  check(await call(prefix + "/users", { id: operator.id, cashPin: "0051" }, cookies, "PATCH"));
+  check(await call(terminal, { action: "unlock", employeeId: operator.id, pin: "0051" }, device));
+  const principal = check(await call(till, undefined, device)).open;
+  const handoverMove = { action: "move", sessionId: principal.id, kind: "IN", amountCents: 100, reason: "Cambio de operador", requestId: randomUUID() };
+  check(await call(till, handoverMove, firstSession), 401);
+  check(await call(till, handoverMove, device));
+  const handover = await db.cashMovement.findUniqueOrThrow({ where: { sessionId_requestId: { sessionId: principal.id, requestId: handoverMove.requestId } } });
+  assert.equal(handover.userId, operator.id);
+  assert.equal(await db.employeeOperation.count({ where: { tenantId: tenant.id, storeId: store.id, employeeId: operator.id, targetId: handover.id, action: "CASH_MOVE_IN" } }), 1);
+
   const currentSettings = (await db.tenant.findUniqueOrThrow({ where: { id: tenant.id } })).settings;
   await db.tenant.update({ where: { id: tenant.id }, data: { settings: {
     ...currentSettings,
