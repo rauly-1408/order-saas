@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse, after } from "next/server";
 import type { OrderStatus, PaymentMethod } from "@prisma/client";
 import { employeeOperation } from "@/app/lib/employeeAudit";
+import { CashClosedError, cashSessionForPayment } from "@/app/lib/cashRegister";
 import { prisma } from "@/app/lib/prisma";
 import { getSessionFromRequest } from "@/app/lib/auth";
 import { STATION_STATUSES, accessOf, canCancelOrder } from "@/app/lib/roles";
@@ -73,7 +74,9 @@ export async function PATCH(req: NextRequest) {
           if (order.status === "AWAITING_PAYMENT") return NextResponse.json({ error: "Este pedido está pendiente de pago online" }, { status: 400 });
           if (order.paymentStatus === "PAID") return NextResponse.json({ error: "El pedido ya está cobrado" }, { status: 400 });
           const changed = await prisma.$transaction(async (tx) => {
-            const result = await tx.order.updateMany({ where: { id: orderId, status: order.status, paymentStatus: order.paymentStatus }, data: { paymentStatus: "PAID", paymentMethod: paidWith as PaymentMethod, paidAt: new Date() } });
+            const cash = order.storeId ? await cashSessionForPayment(tx, order.tenantId, order.storeId) : null;
+            if (!cash) throw new CashClosedError();
+            const result = await tx.order.updateMany({ where: { id: orderId, status: order.status, paymentStatus: order.paymentStatus }, data: { cashSessionId: cash.id, paymentStatus: "PAID", paymentMethod: paidWith as PaymentMethod, paidAt: new Date() } });
             if (result.count) await employeeOperation(session, order.tenantId, order.storeId, "ORDER_COLLECT", order.id, tx);
             return Boolean(result.count);
           });
@@ -97,6 +100,33 @@ export async function PATCH(req: NextRequest) {
           if (order.paymentStatus === "PAID" && !access.refunds) return NextResponse.json({ error: "Tu puesto no puede realizar devoluciones" }, { status: 403 });
           const r = await cancelOrder(orderId, "RESTAURANT", null, {
             requireUnpaid: !access.refunds,
+            settleInPerson: async (tx, cancelled) => {
+              if (cancelled.paymentStatus !== "PAID" || cancelled.paymentProvider || !cancelled.storeId ||
+                  !["CASH", "CARD_TERMINAL", "BIZUM"].includes(cancelled.paymentMethod)) return false;
+              const original = cancelled.cashSessionId
+                ? await tx.cashSession.findFirst({ where: { id: cancelled.cashSessionId, tenantId: cancelled.tenantId, storeId: cancelled.storeId } })
+                : null;
+              const till = await cashSessionForPayment(tx, cancelled.tenantId, cancelled.storeId, original?.registerId);
+              if (!till) throw new CashClosedError();
+              const previous = await tx.cashRefund.aggregate({ where: { orderId: cancelled.id }, _sum: { cashCents: true, otherCents: true } });
+              const originalCash = cancelled.paymentMethod === "CASH" ? cancelled.totalCents : cancelled.cashPartCents;
+              const cashCents = originalCash - (previous._sum.cashCents ?? 0);
+              const otherCents = cancelled.totalCents - originalCash - (previous._sum.otherCents ?? 0);
+              if (cashCents + otherCents > 0) {
+                await tx.cashRefund.create({ data: {
+                  tenantId: cancelled.tenantId, storeId: cancelled.storeId, sessionId: till.id, orderId: cancelled.id,
+                  userId: session.userId, requestId: `cancel:${cancelled.id}`, cashCents, otherCents,
+                  method: cancelled.paymentMethod, reason: "Anulación de pedido", createdAt: new Date(),
+                } });
+              }
+              const paidAt = cancelled.paidAt ?? cancelled.createdAt;
+              const legacy = original ? null : await tx.cashSession.findFirst({
+                where: { tenantId: cancelled.tenantId, storeId: cancelled.storeId, registerId: null, openedAt: { lte: paidAt }, OR: [{ closedAt: null }, { closedAt: { gt: paidAt } }] },
+                orderBy: { openedAt: "desc" }, select: { id: true },
+              });
+              await tx.order.update({ where: { id: cancelled.id }, data: { paymentStatus: "REFUNDED", cashSessionId: original?.id ?? legacy?.id } });
+              return true;
+            },
             onCancel: async (tx, cancelled) => {
               await employeeOperation(session, order.tenantId, order.storeId, "ORDER_CANCEL", order.id, tx);
               if (cancelled.paymentStatus === "PAID") await employeeOperation(session, order.tenantId, order.storeId, "ORDER_REFUND_REQUEST", order.id, tx);
@@ -112,9 +142,11 @@ export async function PATCH(req: NextRequest) {
         // Al entregar un pedido pendiente de cobro se apunta cómo ha pagado.
         const collect = newStatus === "DELIVERED" && paidWith && order.paymentStatus !== "PAID" && order.paymentStatus !== "REFUNDED";
         const changed = await prisma.$transaction(async (tx) => {
+          const cash = collect && order.storeId ? await cashSessionForPayment(tx, order.tenantId, order.storeId) : null;
+          if (collect && !cash) throw new CashClosedError();
           const result = await tx.order.updateMany({
             where: { id: orderId, status: order.status, paymentStatus: order.paymentStatus },
-            data: { status: newStatus as OrderStatus, ...(collect && { paymentStatus: "PAID", paymentMethod: paidWith as PaymentMethod, paidAt: new Date() }) },
+            data: { status: newStatus as OrderStatus, ...(collect && { cashSessionId: cash?.id, paymentStatus: "PAID", paymentMethod: paidWith as PaymentMethod, paidAt: new Date() }) },
           });
           if (!result.count) return false;
           await employeeOperation(session, order.tenantId, order.storeId, `ORDER_${newStatus}`, order.id, tx);
@@ -136,6 +168,7 @@ export async function PATCH(req: NextRequest) {
 
         return NextResponse.json({ orderId: order.id, status: newStatus, courier: toPublicCourier(courier), refundError });
       } catch (err) {
+              if (err instanceof CashClosedError) return NextResponse.json({ error: err.message }, { status: 409 });
               if (err instanceof RefundPermissionError) return NextResponse.json({ error: "Tu puesto no puede realizar devoluciones" }, { status: 403 });
               console.error("[PATCH /api/orders/status]", err);
               return NextResponse.json({ error: "Error interno" }, { status: 500 });

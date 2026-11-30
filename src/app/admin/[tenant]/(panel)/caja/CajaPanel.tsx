@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { HoyOrder, HoyPayment, HoyResponse } from "@/app/api/admin/[tenant]/caja/hoy/route";
 import CashSessionSheet, { type CashState, type Closing, type ShiftView, type ClosingSummaryView } from "./CashSessionSheet";
+import CashRefundForm from "./CashRefundForm";
 import LendCaja from "./LendCaja";
 import CajaDia, { type TicketDetail } from "./CajaDia";
 import Link from "next/link";
@@ -54,7 +55,7 @@ const matches = (o: HoyOrder, f: Filter) => {
   const cancelled = o.status === "CANCELLED";
   if (f === "todos") return true;
   if (f === "cancelados") return cancelled;
-  if (f === "pendientes") return !o.paid && !cancelled;
+  if (f === "pendientes") return !o.paid && !o.refunded && !cancelled;
   return o.paid && !cancelled && (o.paymentMethod === f || (f === "CASH" && o.cashPartCents > 0));
 };
 
@@ -63,6 +64,11 @@ const CARD = "rounded-3xl p-5 ring-1 shadow-[0_1px_2px_rgba(0,0,0,0.04)] lg:p-6"
 const BIG = "p-press flex min-h-14 items-center justify-center gap-2 rounded-2xl px-5 text-[15px] font-semibold";
 
 export default function CajaPanel({ tenant, canSeeTakings, newOrder }: { tenant: string; canSeeTakings: boolean; newOrder: NewOrderProps }) {
+  const [selection, setSelection] = useState({ store: "", register: "" });
+  const cashApi = `/api/admin/${tenant}/caja/sesion?${new URLSearchParams({ ...(selection.store && { store: selection.store }), ...(selection.register && { register: selection.register }) })}`;
+  const [registerPrinter, setRegisterPrinter] = useState("");
+  const [registerName, setRegisterName] = useState("");
+  const [registerStatus, setRegisterStatus] = useState("");
   const [cash, setCash] = useState<CashState | null>(null);
   const [cashError, setCashError] = useState(false);
   const [drawerMessage, setDrawerMessage] = useState("");
@@ -82,7 +88,24 @@ export default function CajaPanel({ tenant, canSeeTakings, newOrder }: { tenant:
   const printer = usePrintPreview(tenant);
   // Cierres de caja anteriores (informe Z): se abren ahí mismo y se reimprimen.
   const [openClosing, setOpenClosing] = useState<string | null>(null);
-  const [allClosings, setAllClosings] = useState(false); // los 3 últimos y «Ver todos»
+  const [historyQuery, setHistoryQuery] = useState({ from: "", to: "", store: "", register: "", employee: "" });
+  const [historyPage, setHistoryPage] = useState(1);
+  const [history, setHistory] = useState<HistoryResponse>();
+  const [historyError, setHistoryError] = useState("");
+  const historyApi = `/api/admin/${tenant}/caja/historico?${new URLSearchParams(Object.entries(historyQuery).filter(([, value]) => value))}`;
+  const loadHistory = useCallback((signal?: AbortSignal) => {
+    if (!canSeeTakings) return;
+    fetch(`${historyApi}&page=${historyPage}`, { signal, cache: "no-store" })
+      .then(async (response) => { const data = await response.json(); if (!response.ok) throw new Error(data.error); return data; })
+      .then((data: HistoryResponse) => { setHistory(data); setHistoryError(""); })
+      .catch((error: Error) => { if (error.name !== "AbortError") setHistoryError(error.message || "No se pudo cargar el histórico"); });
+  }, [canSeeTakings, historyApi, historyPage]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    loadHistory(controller.signal);
+    return () => controller.abort();
+  }, [loadHistory]);
   const printHere = (id: string) => {
     setOpenClosing(id);
     setTimeout(() => {
@@ -107,7 +130,7 @@ export default function CajaPanel({ tenant, canSeeTakings, newOrder }: { tenant:
     setOpeningDrawer(true);
     setDrawerMessage("");
     try {
-      const response = await fetch(`/api/admin/${tenant}/caja/sesion`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "drawer" }) });
+      const response = await fetch(cashApi, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "drawer" }) });
       const result = await response.json();
       setDrawerMessage(response.ok ? "Orden enviada al cajón" : result.error ?? "No se pudo abrir el cajón");
     } catch {
@@ -117,17 +140,17 @@ export default function CajaPanel({ tenant, canSeeTakings, newOrder }: { tenant:
     }
   }
 
-  const loadCash = useCallback(() => {
-    fetch(`/api/admin/${tenant}/caja/sesion`, { cache: "no-store" })
+  const loadCash = useCallback((signal?: AbortSignal) => {
+    fetch(cashApi, { cache: "no-store", signal })
       .then((r) => (r.ok ? r.json() : Promise.reject()))
       .then((d: CashState) => {
         setCash(d);
         setCashError(false);
       })
-      .catch(() => setCashError(true));
-  }, [tenant]);
+      .catch((error) => { if (error?.name !== "AbortError") setCashError(true); });
+  }, [cashApi]);
 
-  const dayUrl = `/api/admin/${tenant}/caja/hoy?${new URLSearchParams({ ...(date && { fecha: date }), ...(search && { buscar: search }) })}`;
+  const dayUrl = `/api/admin/${tenant}/caja/hoy?${new URLSearchParams({ ...(date && { fecha: date }), ...(search && { buscar: search }), ...(selection.store && { store: selection.store }) })}`;
   const loadDay = useCallback(() => {
     if (!canSeeTakings) return;
     fetch(dayUrl, { cache: "no-store" })
@@ -137,7 +160,9 @@ export default function CajaPanel({ tenant, canSeeTakings, newOrder }: { tenant:
   }, [dayUrl, canSeeTakings]);
 
   useEffect(() => {
-    loadCash();
+    const controller = new AbortController();
+    loadCash(controller.signal);
+    return () => controller.abort();
   }, [loadCash]);
   useEffect(() => {
     loadDay();
@@ -150,6 +175,7 @@ export default function CajaPanel({ tenant, canSeeTakings, newOrder }: { tenant:
   const refresh = () => {
     loadCash();
     loadDay();
+    loadHistory();
   };
 
   const open = cash?.open;
@@ -177,11 +203,38 @@ export default function CajaPanel({ tenant, canSeeTakings, newOrder }: { tenant:
             </p>
           )}
         </div>
-        <button type="button" onClick={() => setComposer(true)} className="p-press flex min-h-12 items-center rounded-full bg-[var(--p-brand)] px-6 text-[15px] font-semibold text-[var(--p-on-brand)] shadow-sm">
+        <button type="button" disabled={!cash} onClick={() => setComposer(true)} className="p-press flex min-h-12 items-center rounded-full bg-[var(--p-brand)] px-6 text-[15px] font-semibold text-[var(--p-on-brand)] shadow-sm">
           ＋ Nuevo pedido
         </button>
       </header>
 
+      {cash && <div className="mb-4 flex flex-wrap items-end gap-2">
+        {(cash.stores ?? []).length > 1 && <label className="min-w-0 text-xs">Local<select className={SELECT} value={cash.storeId} onChange={(event) => { setCash(null); setSelection({ store: event.target.value, register: "" }); }}>
+          {cash.stores?.map((store) => <option key={store.id} value={store.id}>{store.name}</option>)}
+        </select></label>}
+        {cash.registers.length > 0 && <label className="min-w-0 text-xs">Caja operativa<select className={SELECT} value={cash.registerId ?? ""} onChange={(event) => { setCash(null); setSelection({ store: cash.storeId, register: event.target.value }); }}>
+          <option value="">Principal</option>{cash.registers.map((register) => <option key={register.id} value={register.id}>{register.name}</option>)}
+        </select></label>}
+        {cash.canManage && <details className="min-w-0">
+          <summary className="min-h-11 cursor-pointer px-2 py-3 text-sm font-semibold">Añadir caja</summary>
+          <form className="flex flex-wrap gap-2" onSubmit={async (event) => {
+            event.preventDefault();
+            try {
+              const response = await fetch(cashApi, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "createRegister", name: registerName, printerId: registerPrinter }) });
+              const result = await response.json();
+              if (!response.ok) throw new Error(result.error);
+              setRegisterName(""); setRegisterPrinter(""); setRegisterStatus("Caja añadida"); refresh();
+            } catch (error) { setRegisterStatus(error instanceof Error ? error.message : "No se pudo añadir la caja"); }
+          }}>
+            <input aria-label="Nombre de la caja" className={SELECT} value={registerName} onChange={(event) => setRegisterName(event.target.value)} maxLength={60} required />
+            {!!cash.drawers?.length && <select aria-label="Cajón asociado" className={SELECT} value={registerPrinter} onChange={(event) => setRegisterPrinter(event.target.value)}>
+              <option value="">Sin cajón</option>{cash.drawers.map((drawer) => <option key={drawer.id} value={drawer.id}>{drawer.name}</option>)}
+            </select>}
+            <button className="min-h-11 rounded-full bg-[var(--p-brand)] px-4 text-sm font-semibold text-[var(--p-on-brand)]">Guardar</button>
+          </form>
+          {registerStatus && <p aria-live="polite" className="mt-2 text-sm">{registerStatus}</p>}
+        </details>}
+      </div>}
       <div className="grid gap-4 lg:grid-cols-2">
         {/* 1. Tu caja */}
         <section aria-label="Estado de la caja" className={`${CARD} min-w-0 bg-[var(--p-surface)] ring-[var(--p-line)]`}>
@@ -256,6 +309,7 @@ export default function CajaPanel({ tenant, canSeeTakings, newOrder }: { tenant:
                       <dt className="text-[var(--p-muted)]">Ventas en efectivo</dt>
                       <dd className="tabular-nums">+ {euros(fig.cashSalesCents)}</dd>
                     </div>
+                    {!!fig.cashRefundsCents && <div className="flex justify-between gap-2"><dt>Devoluciones en efectivo</dt><dd className="tabular-nums">− {euros(fig.cashRefundsCents)}</dd></div>}
                     {(fig.inCents > 0 || fig.outCents > 0) && (
                       <div className="flex justify-between gap-3">
                         <dt className="text-[var(--p-muted)]">Entradas y salidas</dt>
@@ -469,6 +523,8 @@ export default function CajaPanel({ tenant, canSeeTakings, newOrder }: { tenant:
                         <span className={`font-semibold tabular-nums ${cancelled ? "line-through" : ""}`}>{euros(o.totalCents)}</span>
                         {cancelled ? (
                           <span className="rounded-full bg-red-50 px-2 py-0.5 text-[11px] font-semibold text-red-600">Cancelado</span>
+                        ) : o.refunded ? (
+                          <span className="rounded-full bg-[var(--p-bg)] px-2 py-0.5 text-[11px] font-semibold">Devuelto</span>
                         ) : o.paid ? (
                           <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--p-bg)] px-2 py-0.5 text-[11px] font-semibold">
                             <span aria-hidden className={`h-2 w-2 rounded-full ${PAY[o.paymentMethod].color}`} />
@@ -509,7 +565,7 @@ export default function CajaPanel({ tenant, canSeeTakings, newOrder }: { tenant:
                                 <span className="text-[var(--p-muted)]">Estado:</span> {STATUS[o.status] ?? o.status}
                               </p>
                               <p>
-                                <span className="text-[var(--p-muted)]">Pago:</span> {cancelled ? "Cancelado" : o.totalCents === 0 ? "Sin importe (0 €)" : o.paid ? (o.cashPartCents > 0 ? `Mixto (${euros(o.cashPartCents)} en efectivo)` : PAY[o.paymentMethod].label) : "Sin cobrar"}
+                                <span className="text-[var(--p-muted)]">Pago:</span> {cancelled ? "Cancelado" : o.refunded ? "Devuelto" : o.totalCents === 0 ? "Sin importe (0 €)" : o.paid ? (o.cashPartCents > 0 ? `Mixto (${euros(o.cashPartCents)} en efectivo)` : PAY[o.paymentMethod].label) : "Sin cobrar"}
                               </p>
                               {d.customer.phone && (
                                 <p>
@@ -527,6 +583,9 @@ export default function CajaPanel({ tenant, canSeeTakings, newOrder }: { tenant:
                                 </p>
                               )}
                             </div>
+                            {open && cash?.canRefund && o.paid && !cancelled && o.totalCents > 0 && ["CASH", "CARD_TERMINAL", "BIZUM"].includes(o.paymentMethod) && (
+                              <CashRefundForm tenant={tenant} orderId={o.id} sessionId={open.id} originalCash={Math.max(0, (o.paymentMethod === "CASH" ? o.totalCents : o.cashPartCents) - (o.returnedCashCents ?? 0))} originalOther={Math.max(0, (o.paymentMethod === "CASH" ? 0 : o.totalCents - o.cashPartCents) - (o.returnedOtherCents ?? 0))} onDone={refresh} />
+                            )}
                             {d.notes && <p className="mt-2 rounded-xl bg-amber-50 px-3 py-2 text-amber-900">Nota: {d.notes}</p>}
                             <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
                               <p className="text-base font-semibold">Total {euros(o.totalCents)}</p>
@@ -570,15 +629,31 @@ export default function CajaPanel({ tenant, canSeeTakings, newOrder }: { tenant:
       {cash?.canLend && <LendCaja tenant={tenant} />}
 
       {/* 4. Cierres de caja: qué se hizo cada día (informe Z), para verlo o imprimirlo cuando quieras */}
-      {canSeeTakings && cash && cash.history.length > 0 && (
+      {canSeeTakings && (
         <section aria-label="Cierres de caja" className={`${CARD} mt-4 bg-[var(--p-surface)] ring-[var(--p-line)]`}>
           <h2 className="text-lg font-semibold">Cierres de caja</h2>
-          <p className="mt-0.5 text-sm text-[var(--p-muted)]">Cada día cerrado (Z) con sus turnos (X): quién estuvo, si cuadró y por qué no. Toca uno para ver todas sus cifras o imprimirlo.</p>
+          <div className="mt-3 grid gap-2 sm:grid-cols-3">
+            {(["from", "to"] as const).map((key) => <label key={key} className="min-w-0 text-xs">{key === "from" ? "Desde" : "Hasta"}<input type="date" className={SELECT} value={historyQuery[key]} onChange={(event) => { setHistoryPage(1); setHistoryQuery({ ...historyQuery, [key]: event.target.value }); }} /></label>)}
+            <label className="min-w-0 text-xs">Local<select className={SELECT} value={historyQuery.store} onChange={(event) => { setHistoryPage(1); setHistoryQuery({ ...historyQuery, store: event.target.value, register: "" }); }}>
+              <option value="">Locales disponibles</option>{history?.stores.map((store) => <option key={store.id} value={store.id}>{store.name}</option>)}
+            </select></label>
+            <label className="min-w-0 text-xs">Caja<select className={SELECT} value={historyQuery.register} onChange={(event) => { setHistoryPage(1); setHistoryQuery({ ...historyQuery, register: event.target.value }); }}>
+              <option value="">Todas</option><option value="main">Principal</option>{history?.registers.filter((register) => !historyQuery.store || register.storeId === historyQuery.store).map((register) => <option key={register.id} value={register.id}>{register.name}</option>)}
+            </select></label>
+            <label className="min-w-0 text-xs">Empleado<select className={SELECT} value={historyQuery.employee} onChange={(event) => { setHistoryPage(1); setHistoryQuery({ ...historyQuery, employee: event.target.value }); }}>
+              <option value="">Todos</option>{history?.employees.map((employee) => <option key={employee.id} value={employee.id}>{employee.name}</option>)}
+            </select></label>
+            <a className="self-end rounded-xl bg-black/[0.05] px-3 py-3 text-center text-sm font-semibold" href={`${historyApi}&format=csv`}>Exportar CSV</a>
+          </div>
+          {historyError && <p role="alert" className="mt-3 text-sm">{historyError}</p>}
+          {!history && !historyError && <p className="mt-3 text-sm">Cargando jornadas…</p>}
+          {history?.rows.length === 0 && <p className="mt-3 text-sm text-[var(--p-muted)]">Sin jornadas cerradas para estos filtros.</p>}
           <ul className="mt-4 space-y-2 rounded-2xl bg-[var(--p-bg)] p-2">
-            {(allClosings ? cash.history : cash.history.slice(0, 3)).map((c) => (
+            {history?.rows.map((c) => (
               <ClosingCard
                 key={c.id}
                 c={c}
+                activityUrl={`${historyApi}&session=${c.id}`}
                 open={openClosing === c.id}
                 onToggle={() => setOpenClosing(openClosing === c.id ? null : c.id)}
                 onPrint={(detailed) => printer.printReport({ sessionId: c.id, detailed }, dayLabel(c.closedAt))}
@@ -587,11 +662,11 @@ export default function CajaPanel({ tenant, canSeeTakings, newOrder }: { tenant:
               />
             ))}
           </ul>
-          {!allClosings && cash.history.length > 3 && (
-            <button type="button" onClick={() => setAllClosings(true)} className="p-press mt-2 min-h-12 w-full rounded-2xl bg-black/[0.05] text-sm font-semibold">
-              Ver los {cash.history.length} cierres
-            </button>
-          )}
+          {history && (historyPage > 1 || history.hasMore) && <div className="mt-3 flex flex-wrap items-center gap-3">
+            <button className="min-h-11 px-3 text-sm disabled:opacity-40" disabled={historyPage === 1} onClick={() => setHistoryPage((page) => page - 1)}>Anterior</button>
+            <span className="text-sm">Página {history.page}</span>
+            <button className="min-h-11 px-3 text-sm disabled:opacity-40" disabled={!history.hasMore} onClick={() => setHistoryPage((page) => page + 1)}>Siguiente</button>
+          </div>}
         </section>
       )}
 
@@ -625,6 +700,7 @@ export default function CajaPanel({ tenant, canSeeTakings, newOrder }: { tenant:
         <NewOrder
           tenant={tenant}
           {...newOrder}
+          cashSelection={cash ? { storeId: cash.storeId, registerId: cash.registerId } : undefined}
           onClose={() => {
             setComposer(false);
             refresh();
@@ -637,6 +713,30 @@ export default function CajaPanel({ tenant, canSeeTakings, newOrder }: { tenant:
 
 // Un cierre de caja (informe Z) en la lista: fecha, horas y si cuadró; al
 // abrirlo, todas las cifras como en el papel.
+const SELECT = "block min-h-11 w-full min-w-0 rounded-xl border border-[var(--p-line)] bg-[var(--p-surface)] px-2 text-sm";
+type HistoryRow = Closing & { storeName?: string; registerName: string; reopenedFromId?: string | null };
+type HistoryResponse = { rows: HistoryRow[]; page: number; hasMore: boolean; stores: { id: string; name: string }[]; registers: { id: string; name: string; storeId: string }[]; employees: { id: string; name: string }[] };
+type JourneyRow = { id: string; reason: string; createdAt: string; userName: string | null; kind?: string; amountCents?: number; cashCents?: number; otherCents?: number };
+function JourneyActivity({ url }: { url: string }) {
+  const [rows, setRows] = useState<JourneyRow[]>();
+  const [error, setError] = useState(false);
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch(url, { signal: controller.signal }).then((response) => { if (!response.ok) throw new Error(); return response.json(); })
+      .then((data: { movements: JourneyRow[]; refunds: JourneyRow[] }) => setRows([...data.movements, ...data.refunds].sort((a, b) => a.createdAt.localeCompare(b.createdAt))))
+      .catch((error: Error) => { if (error.name !== "AbortError") setError(true); });
+    return () => controller.abort();
+  }, [url]);
+  return <div className="mt-3 rounded-xl border border-[var(--p-line)] p-3">
+    <h4 className="text-sm font-semibold">Movimientos y devoluciones</h4>
+    {error ? <p role="alert" className="text-sm">No se pudo cargar el detalle.</p> : !rows ? <p className="text-sm">Cargando…</p> : !rows.length ? <p className="text-sm">Sin movimientos manuales ni devoluciones registradas.</p> :
+      <ul className="mt-2 divide-y divide-[var(--p-line)]">{rows.map((row) => <li key={row.id} className="flex flex-wrap justify-between gap-2 py-2 text-sm">
+        <span className="min-w-0 break-words">{row.reason} · {hhmm(row.createdAt)}{row.userName && ` · ${row.userName}`}</span>
+        <span className="tabular-nums">{row.kind === "IN" ? "+" : "−"}{euros(row.amountCents ?? ((row.cashCents ?? 0) + (row.otherCents ?? 0)))}</span>
+      </li>)}</ul>}
+  </div>;
+}
+
 function ClosingRow({ k, v, strong = false }: { k: string; v: string; strong?: boolean }) {
   return (
     <div className={`flex justify-between gap-3 ${strong ? "font-semibold" : ""}`}>
@@ -696,7 +796,7 @@ function Invitations({ sm }: { sm?: ClosingSummaryView | null }) {
   );
 }
 
-function ClosingCard({ c, open, onToggle, onPrint, onPrintHere, onPrintShift }: { c: Closing; open: boolean; onToggle: () => void; onPrint: (detailed: boolean) => void; onPrintHere: () => void; onPrintShift: (sh: ShiftView) => void }) {
+function ClosingCard({ c, activityUrl, open, onToggle, onPrint, onPrintHere, onPrintShift }: { c: HistoryRow; activityUrl: string; open: boolean; onToggle: () => void; onPrint: (detailed: boolean) => void; onPrintHere: () => void; onPrintShift: (sh: ShiftView) => void }) {
   const [detail, setDetail] = useState(false); // desglose de cada turno
   const sm = c.summary;
   const diff = c.differenceCents;
@@ -718,8 +818,10 @@ function ClosingCard({ c, open, onToggle, onPrint, onPrintHere, onPrintShift }: 
           <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${diffTone(diff)}`}>{diff === 0 ? "Cuadre perfecto" : diffLabel(diff)}</span>
         </span>
       </button>
+      <p className="mt-1 text-xs text-[var(--p-muted)]">{c.storeName} · {c.registerName}{c.reopenedFromId && " · Reapertura"}</p>
       {open && (
         <div className="mb-3 rounded-2xl bg-[var(--p-bg)] p-4">
+          <JourneyActivity url={activityUrl} />
           <p className="mb-3 hidden text-base font-semibold print:block">Cierre del día (Z) · {dayLabel(c.closedAt)}</p>
           {shifts.length > 0 && (
             <div className="mb-4">
@@ -756,7 +858,7 @@ function ClosingCard({ c, open, onToggle, onPrint, onPrintHere, onPrintShift }: 
                           {!!sh.summary.inCents && <ClosingRow k="+ Entradas" v={euros(sh.summary.inCents)} />}
                           {!!sh.summary.outCents && <ClosingRow k="− Salidas" v={euros(sh.summary.outCents)} />}
                           {sh.expectedCashCents != null && <ClosingRow k="Debería haber" v={euros(sh.expectedCashCents)} />}
-                          {!!sh.summary.cancelled && <ClosingRow k={`Cancelados (${sh.summary.cancelled})`} v={sh.summary.refundedCents ? `devuelto ${euros(sh.summary.refundedCents)}` : "—"} />}
+                          {!!sh.summary.refundedCents && <ClosingRow k="Devoluciones" v={euros(sh.summary.refundedCents)} />}
                         </>
                       )}
                     </dl>
@@ -787,7 +889,7 @@ function ClosingCard({ c, open, onToggle, onPrint, onPrintHere, onPrintShift }: 
                 {!!sm?.tipsCents && <ClosingRow k="Propinas" v={euros(sm.tipsCents)} />}
                 {!!sm?.discountCents && <ClosingRow k="Descuentos hechos" v={euros(sm.discountCents)} />}
                 {!!sm?.invitedCents && <ClosingRow k={`Invitaciones (${(sm.invitations ?? []).reduce((a, i) => a + i.quantity, 0)})`} v={euros(sm.invitedCents)} />}
-                {!!sm?.cancelled && <ClosingRow k={`Cancelados (${sm.cancelled})`} v={sm.refundedCents ? `devuelto ${euros(sm.refundedCents)}` : "—"} />}
+                {!!sm?.refundedCents && <ClosingRow k="Devoluciones" v={euros(sm.refundedCents)} />}
               </dl>
               {detail && <Invitations sm={sm} />}
             </div>

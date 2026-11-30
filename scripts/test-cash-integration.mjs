@@ -1,0 +1,146 @@
+import assert from "node:assert/strict";
+import { randomBytes, randomUUID, scryptSync } from "node:crypto";
+import { PrismaClient } from "@prisma/client";
+
+const origin = new URL(process.env.CASH_TEST_ORIGIN ?? "http://127.0.0.1:3025");
+const database = new URL(process.env.DATABASE_URL ?? "postgresql://invalid.invalid/invalid");
+const loopback = new Set(["localhost", "127.0.0.1", "[::1]"]);
+assert(loopback.has(origin.hostname) && loopback.has(database.hostname), "La prueba requiere aplicación y PostgreSQL locales");
+const db = new PrismaClient();
+const password = "caja-integracion-local";
+const salt = randomBytes(16).toString("hex");
+const passwordHash = salt + ":" + scryptSync(password, salt, 64).toString("hex");
+const slug = "caja-e2e-" + Date.now();
+const prefix = "/api/admin/" + slug;
+const cookies = new Map();
+
+async function call(path, body, jar = cookies, method = body ? "POST" : "GET") {
+  const response = await fetch(new URL(path, origin), {
+    method,
+    headers: { "Content-Type": "application/json", Origin: origin.origin, Cookie: [...jar].map(([key, value]) => key + "=" + value).join("; ") },
+    ...(body && { body: JSON.stringify(body) }),
+  });
+  for (const cookie of response.headers.getSetCookie()) {
+    const entry = cookie.split(";")[0];
+    jar.set(entry.slice(0, entry.indexOf("=")), entry.slice(entry.indexOf("=") + 1));
+  }
+  const data = response.headers.get("content-type")?.includes("json") ? await response.json() : await response.text();
+  return { status: response.status, data };
+}
+function check(result, expected = 200) {
+  assert.equal(result.status, expected, JSON.stringify(result.data));
+  return result.data;
+}
+
+try {
+  const tenant = await db.tenant.create({ data: { slug, name: slug, settings: {} } });
+  const otherTenant = await db.tenant.create({ data: { slug: slug + "-otro", name: "Restaurante ajeno" } });
+  const [store, north, isolated] = await Promise.all([
+    db.store.create({ data: { tenantId: tenant.id, name: "Centro" } }),
+    db.store.create({ data: { tenantId: tenant.id, name: "Norte" } }),
+    db.store.create({ data: { tenantId: otherTenant.id, name: "Local ajeno" } }),
+  ]);
+  const category = await db.category.create({ data: { tenantId: tenant.id, slug: "carta", name: "Carta" } });
+  const product = await db.product.create({ data: { tenantId: tenant.id, categoryId: category.id, slug: "mollete", name: "Mollete", basePriceCents: 1000 } });
+  const manager = await db.user.create({ data: { tenantId: tenant.id, role: "TENANT_ADMIN", name: "Gerente", email: slug + "@example.test", password: passwordHash, seesTakings: true } });
+  const employee = await db.user.create({ data: {
+    tenantId: tenant.id, storeId: store.id, role: "STORE_MANAGER", position: "CAJA", name: "Ana", password: passwordHash,
+    employeePermissions: { cobrar: false, refunds: false, drawer: false, cierreDia: false },
+  } });
+  const login = (jar = cookies) => call("/api/auth/login", { tenant: slug, email: manager.email, password }, jar);
+  check(await login());
+  const cash = prefix + "/caja";
+  const till = cash + "/sesion?store=" + store.id;
+  check(await call(cash + "/sesion?store=" + isolated.id), 403);
+  check(await call("/api/admin/" + otherTenant.slug + "/caja/historico"), 403);
+  await db.tenant.update({ where: { id: tenant.id }, data: { settings: { printing: {
+    agentToken: "integration-only", autoKitchen: false, autoReceipt: false, printers: [
+      { id: "barra", host: "192.168.1.10", name: "Barra", storeId: store.id, roles: ["receipt"], drawer: true },
+      { id: "norte", host: "192.168.1.11", name: "Norte", storeId: north.id, roles: ["receipt"], drawer: true },
+    ],
+  } } } });
+  check(await call(till, { action: "createRegister", name: "No permitida", printerId: "norte" }), 403);
+  const register = check(await call(till, { action: "createRegister", name: "Barra", printerId: "barra" })).id;
+  const registerUrl = till + "&register=" + register;
+  check(await call(cash + "/sesion?store=" + north.id + "&register=" + register), 403);
+
+  const orderBody = { items: [{ productId: product.id, quantity: 1 }], paymentMethod: "CARD_TERMINAL",
+    cashPartCents: 400, cashTenderedCents: 400, storeId: store.id, registerId: register, requestId: randomUUID() };
+  check(await call(cash, orderBody), 409);
+  check(await call(registerUrl, { action: "open", floatCents: 5000, denominations: { 2000: 2 } }), 400);
+  const openings = await Promise.all([1, 2].map(() => call(registerUrl, { action: "open", floatCents: 5000, blindCount: true, denominations: { 5000: 1 } })));
+  assert.deepEqual(openings.map((opening) => opening.status).sort(), [200, 409]);
+  const opened = check(openings.find((opening) => opening.status === 200));
+  assert.equal(opened.figures, null);
+  check(await call(registerUrl, { action: "drawer" }));
+  const drawer = await db.printJob.findFirstOrThrow({ where: { tenantId: tenant.id, kind: "RECEIPT" } });
+  assert.equal(drawer.printerId, "barra");
+  assert.deepEqual([...drawer.data.slice(-5)], [27, 112, 0, 25, 250]);
+  const journey = opened.open.id;
+  check(await call(registerUrl, { action: "partial" }), 403);
+
+  const sold = await Promise.all([1, 2].map(() => call(cash, orderBody)));
+  check(sold.find((sale) => sale.status === 200));
+  assert(sold.every((sale) => sale.status === 200 || sale.status === 409));
+  const sale = check(await call(cash, orderBody));
+  assert.equal(await db.order.count({ where: { tenantId: tenant.id } }), 1);
+  assert.equal((await db.order.findUniqueOrThrow({ where: { id: sale.orderId } })).cashSessionId, journey);
+  check(await call(till, { action: "open", floatCents: 0 }));
+  assert.equal(check(await call(till)).figures.cashSalesCents, 0);
+
+  const withdrawal = { action: "move", kind: "WITHDRAWAL", amountCents: 200, reason: "Banco", requestId: randomUUID() };
+  for (const result of await Promise.all([1, 2].map(() => call(registerUrl, withdrawal)))) check(result);
+  assert.equal(await db.cashMovement.count({ where: { sessionId: journey } }), 1);
+  const refund = { sessionId: journey, orderId: sale.orderId, cashCents: 100, otherCents: 200, reason: "Devolución parcial", requestId: randomUUID() };
+  for (const result of await Promise.all([1, 2].map(() => call(cash + "/devoluciones", refund)))) check(result);
+  assert.equal(await db.cashRefund.count({ where: { sessionId: journey } }), 1);
+  check(await call(cash + "/devoluciones", { ...refund, cashCents: 301, requestId: randomUUID() }), 409);
+  const competing = await Promise.all([1, 2].map(() => call(cash + "/devoluciones", { ...refund, cashCents: 300, otherCents: 400, requestId: randomUUID() })));
+  assert.deepEqual(competing.map((attempt) => attempt.status).sort(), [200, 409]);
+  assert.equal((await db.order.findUniqueOrThrow({ where: { id: sale.orderId } })).paymentStatus, "REFUNDED");
+  assert.equal(await db.invoice.count({ where: { tenantId: tenant.id } }), 0);
+
+  const mismatch = check(await call(registerUrl, { action: "shift", shiftNumber: 1, countedCents: 4750 }), 400);
+  assert.equal(mismatch.needNote, true);
+  assert.equal(mismatch.differenceCents, undefined);
+  const shift = check(await call(registerUrl, { action: "shift", shiftNumber: 1, countedCents: 4750, notes: "Faltan 50 céntimos", denominations: { 2000: 2, 500: 1, 200: 1, 50: 1 } }));
+  assert.equal(shift.closed.expectedCashCents, 4800);
+  assert.equal(shift.closed.differenceCents, -50);
+  assert.equal(shift.closed.figures.byPayment.CARD_TERMINAL, 600);
+  check(await call(registerUrl, { action: "shift", shiftNumber: 1, countedCents: 4750 }), 400);
+  const closed = check(await call(registerUrl, { action: "close", shiftNumber: 2, countedCents: 4825, notes: "Sobran 75 céntimos" }));
+  assert.equal(closed.closed.differenceCents, 75);
+  assert.equal(closed.closed.dayDifferenceCents, 25);
+  const history = cash + "/historico?store=" + store.id + "&register=" + register + "&employee=" + manager.id;
+  assert.equal(check(await call(history)).rows[0].id, journey);
+  const activity = check(await call(history + "&session=" + journey));
+  assert.equal(activity.movements.length, 1);
+  assert.equal(activity.refunds.length, 2);
+  assert.match(check(await call(history + "&format=csv")), /Descuadre/);
+  check(await call(registerUrl, { action: "reopen", sessionId: journey, floatCents: 0 }));
+  const reopened = await db.cashSession.findFirstOrThrow({ where: { registerId: register, closedAt: null } });
+  assert.equal(reopened.reopenedFromId, journey);
+  const [moveAtClose, closeWithMove] = await Promise.all([
+    call(registerUrl, { action: "move", kind: "IN", amountCents: 100, reason: "Cambio", requestId: randomUUID() }),
+    call(registerUrl, { action: "close", shiftNumber: 1, countedCents: 0, notes: "Prueba concurrente" }),
+  ]);
+  const last = check(closeWithMove);
+  assert.equal(last.closed.expectedCashCents, moveAtClose.status === 200 ? 100 : 0);
+
+  check(await call(prefix + "/users", { id: employee.id, cashPin: "0042" }, cookies, "PATCH"));
+  const terminal = cash + "/terminal";
+  const device = new Map();
+  check(await login(device));
+  check(await call(terminal, { action: "setup", storeId: store.id }, device));
+  check(await call(terminal, { action: "unlock", employeeId: employee.id, pin: "0042" }, device));
+  check(await call(cash, { ...orderBody, requestId: randomUUID() }, device), 403);
+  check(await call(cash + "/devoluciones", refund, device), 403);
+  check(await call(till, { action: "drawer" }, device), 403);
+  check(await call(till, { action: "close", countedCents: 0 }, device), 403);
+  check(await call(history, undefined, device), 403);
+  check(await call(cash + "/sesion?store=" + north.id, undefined, device), 403);
+  assert(await db.employeeOperation.count({ where: { tenantId: tenant.id, storeId: store.id, employeeId: manager.id } }) >= 9);
+  console.log("Caja local OK: concurrencia, reintentos, mixto, devoluciones, retiros, arqueos, permisos PIN, aislamiento, cajón e histórico.", slug);
+} finally {
+  await db.$disconnect();
+}

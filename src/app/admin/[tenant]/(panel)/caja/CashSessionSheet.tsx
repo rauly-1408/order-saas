@@ -1,7 +1,8 @@
 "use client";
 
 import { ask } from "@/app/lib/dialog";
-import { useEffect, useState } from "react";
+import { CASH_DENOMINATIONS } from "@/app/lib/cashCount";
+import { useState } from "react";
 import PanelPortal from "../PanelPortal";
 import { usePrintPreview } from "../PrintPreview";
 
@@ -14,14 +15,21 @@ import { usePrintPreview } from "../PrintPreview";
 
 type PayKey = "CASH" | "CARD_TERMINAL" | "BIZUM" | "CARD" | "IN_STORE";
 type Invitation = { name: string; quantity: number; valueCents: number; by: string | null };
-type Figures = { orders: number; byPayment: Record<PayKey, number>; totalCents: number; cashSalesCents: number; inCents: number; outCents: number; expectedCashCents: number; invitations?: Invitation[]; invitedCents?: number };
-type Movement = { id: string; kind: "IN" | "OUT"; amountCents: number; reason: string; userName: string | null; createdAt: string };
-export type ClosingSummaryView = { orders: number; byPayment: Record<string, number>; totalCents: number; inCents: number; outCents: number; tipsCents?: number; discountCents?: number; cancelled?: number; refundedCents?: number; taxRate?: number; baseCents?: number; taxCents?: number; invitations?: Invitation[]; invitedCents?: number };
+type Figures = { orders: number; byPayment: Record<PayKey, number>; totalCents: number; cashSalesCents: number; cashRefundsCents?: number; inCents: number; outCents: number; expectedCashCents: number; invitations?: Invitation[]; invitedCents?: number };
+type Movement = { id: string; kind: "IN" | "OUT" | "WITHDRAWAL"; amountCents: number; reason: string; userName: string | null; createdAt: string };
+export type ClosingSummaryView = { orders: number; byPayment: Record<string, number>; totalCents: number; inCents: number; outCents: number; tipsCents?: number; discountCents?: number; cancelled?: number; refundedCents?: number; cashRefundsCents?: number; taxRate?: number; baseCents?: number; taxCents?: number; invitations?: Invitation[]; invitedCents?: number };
 // Un turno cerrado (informe X). Quien cuenta a ciegas solo recibe hora, quién y nota.
 export type ShiftView = { id: string; number: number; startedAt: string; endedAt: string; startedByName: string | null; closedByName: string | null; openingCashCents?: number; expectedCashCents?: number; countedCashCents?: number; differenceCents?: number; summary?: ClosingSummaryView; notes: string | null };
 export type Closing = { id: string; openedAt: string; closedAt: string; openedByName: string | null; closedByName: string | null; openingFloatCents: number; countedCashCents: number; expectedCashCents: number; differenceCents: number; notes: string | null; summary?: ClosingSummaryView | null; shifts?: ShiftView[] };
 export type CashState = {
   seesTakings: boolean;
+  storeId: string;
+  registerId: string | null;
+  registers: { id: string; name: string }[];
+  stores?: { id: string; name: string }[];
+  canManage?: boolean;
+  drawers?: { id: string; name: string }[];
+  canRefund?: boolean;
   canOpenShift: boolean;
   canDrawer: boolean;
   canReopen: boolean;
@@ -33,6 +41,7 @@ export type CashState = {
     id: string;
     openedAt: string;
     openedByName: string | null;
+    blindCount?: boolean;
     openingFloatCents: number;
     movements: Movement[];
     shift: { number: number; startedAt: string; startedByName: string | null; openingCashCents: number | null } | null; // el turno en curso
@@ -91,24 +100,23 @@ export default function CashSessionSheet({
   onClose: () => void;
   start?: "reopen" | "main" | "shift" | "close" | "in" | "out" | "movimientos";
 }) {
-  const api = `/api/admin/${tenant}/caja/sesion`;
+  const api = `/api/admin/${tenant}/caja/sesion?${new URLSearchParams({ ...(state?.storeId && { store: state.storeId }), ...(state?.registerId && { register: state.registerId }) })}`;
   const printer = usePrintPreview(tenant); // vista previa del cierre antes de imprimir
   const [step, setStep] = useState<"main" | "move" | "close" | "done" | "movimientos">(start === "close" || start === "shift" ? "close" : start === "in" || start === "out" ? "move" : start === "movimientos" ? "movimientos" : "main");
   const [amount, setAmount] = useState("");
-  const [moveKind, setMoveKind] = useState<"IN" | "OUT">(start === "in" ? "IN" : "OUT");
+  const [moveKind, setMoveKind] = useState<"IN" | "OUT" | "WITHDRAWAL">(start === "in" ? "IN" : "OUT");
   const [reason, setReason] = useState("");
   const [notes, setNotes] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [closed, setClosed] = useState<Closed | null>(null);
   const [partialMsg, setPartialMsg] = useState("");
+  const [blindCount, setBlindCount] = useState(false);
+  const [counts, setCounts] = useState<Record<string, number>>({});
+  const [moveRequestId, setMoveRequestId] = useState<string>();
   const [byCoins, setByCoins] = useState(false); // contar el cajón por billetes y monedas
   const [closeKind, setCloseKind] = useState<CloseKind>(start === "close" ? "Z" : "X");
   const [needNote, setNeedNote] = useState<{ diff: number | null } | null>(null); // no cuadra: nota obligatoria
-
-  useEffect(() => {
-    if (state?.reasons?.length && !reason) setReason(state.reasons[0]);
-  }, [state, reason]);
 
   async function post(body: Record<string, unknown>) {
     setBusy(true);
@@ -117,7 +125,7 @@ export default function CashSessionSheet({
       const res = await fetch(api, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(json.error ?? "No se pudo guardar");
-      onState(json as CashState);
+      onState({ ...state, ...json } as CashState);
       return json as CashState & { closed?: Closed };
     } catch (e) {
       setError(e instanceof Error ? e.message : "No se pudo guardar");
@@ -130,7 +138,7 @@ export default function CashSessionSheet({
   async function openCash() {
     const c = parseEuros(amount);
     if (c == null) return setError("Escribe con cuánto efectivo empiezas, por ejemplo 100. Si no dejas nada, pon 0.");
-    if (await post({ action: start === "reopen" ? "reopen" : "open", sessionId: state?.latestClosedId, floatCents: c })) {
+    if (await post({ action: start === "reopen" ? "reopen" : "open", sessionId: state?.latestClosedId, floatCents: c, blindCount, denominations: byCoins ? counts : undefined })) {
       setAmount("");
       setByCoins(false);
       setStep("main");
@@ -140,7 +148,11 @@ export default function CashSessionSheet({
   async function addMove() {
     const c = parseEuros(amount);
     if (!c) return setError("Escribe un importe.");
-    if (await post({ action: "move", kind: moveKind, amountCents: c, reason })) {
+    if (!reason.trim()) return setError("Indica un motivo para el movimiento.");
+    const requestId = moveRequestId ?? crypto.randomUUID();
+    setMoveRequestId(requestId);
+    if (await post({ action: "move", kind: moveKind, amountCents: c, reason, requestId })) {
+      setMoveRequestId(undefined);
       setAmount("");
       setStep("main");
     }
@@ -156,7 +168,7 @@ export default function CashSessionSheet({
     setBusy(true);
     setError("");
     try {
-      const res = await fetch(api, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: isDay ? "close" : "shift", countedCents: c, notes }) });
+      const res = await fetch(api, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: isDay ? "close" : "shift", countedCents: c, notes, shiftNumber: state?.open?.shift?.number, denominations: byCoins ? counts : undefined }) });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) {
         if (json.needNote) {
@@ -165,7 +177,7 @@ export default function CashSessionSheet({
         }
         throw new Error(json.error ?? "No se pudo guardar");
       }
-      onState(json as CashState);
+      onState({ ...state, ...json } as CashState);
       setClosed(json.closed as Closed);
       setAmount("");
       setNotes("");
@@ -180,6 +192,8 @@ export default function CashSessionSheet({
   }
   const startClose = (k: CloseKind) => {
     setCloseKind(k);
+    setByCoins(false);
+    setCounts({});
     setAmount("");
     setNotes("");
     setNeedNote(null);
@@ -297,7 +311,8 @@ export default function CashSessionSheet({
             <button type="button" onClick={() => setByCoins((v) => !v)} aria-expanded={byCoins} className="mt-2 min-h-11 text-sm font-semibold text-[var(--p-brand)]">
               {byCoins ? "▾ Ocultar el recuento por billetes" : "▸ Contar por billetes y monedas"}
             </button>
-            {byCoins && <CoinCounter onTotal={(c) => setAmount((c / 100).toFixed(2).replace(".", ","))} />}
+            {byCoins && <CoinCounter onTotal={(c, values) => { setCounts(values); setAmount((c / 100).toFixed(2).replace(".", ",")); }} />}
+            {state.seesTakings && <label className="mt-3 flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" checked={blindCount} onChange={(event) => setBlindCount(event.target.checked)} /> Arqueo ciego para esta jornada</label>}
             {error && <p className="mt-3 text-sm text-[var(--p-accent)]" role="alert">{error}</p>}
             <button type="button" onClick={openCash} disabled={busy || amount === ""} className="p-press mt-5 w-full rounded-full bg-[var(--p-brand)] py-3.5 text-base font-semibold text-white disabled:opacity-50">
               {busy ? "Abriendo…" : start === "reopen" ? "Reabrir último cierre" : "Abrir caja"}
@@ -311,6 +326,7 @@ export default function CashSessionSheet({
               {(
                 [
                   ["OUT", "Sale dinero"],
+                  ["WITHDRAWAL", "Retirada"],
                   ["IN", "Entra dinero"],
                 ] as const
               ).map(([k, l]) => (
@@ -330,13 +346,14 @@ export default function CashSessionSheet({
                 </button>
               ))}
             </div>
+            <input aria-label="Detalle del motivo" value={reason} maxLength={120} onChange={(event) => setReason(event.target.value)} className="mt-3 min-h-11 w-full rounded-xl border border-[var(--p-line)] px-3 text-sm" />
             {error && <p className="mt-3 text-sm text-[var(--p-accent)]" role="alert">{error}</p>}
             <div className="mt-5 flex gap-2">
               <button type="button" onClick={() => setStep("main")} className="rounded-full border border-[var(--p-line)] px-5 py-3 text-sm font-medium">
                 Volver
               </button>
-              <button type="button" onClick={addMove} disabled={busy} className="p-press flex-1 rounded-full bg-[var(--p-brand)] py-3 text-sm font-semibold text-white disabled:opacity-50">
-                {busy ? "Guardando…" : moveKind === "OUT" ? "Apuntar salida" : "Apuntar entrada"}
+              <button type="button" onClick={addMove} disabled={busy || !reason.trim()} className="p-press flex-1 rounded-full bg-[var(--p-brand)] py-3 text-sm font-semibold text-white disabled:opacity-50">
+                {busy ? "Guardando…" : moveKind === "IN" ? "Apuntar entrada" : "Apuntar salida"}
               </button>
             </div>
           </div>
@@ -354,7 +371,7 @@ export default function CashSessionSheet({
             <button type="button" onClick={() => setByCoins((v) => !v)} aria-expanded={byCoins} className="mt-2 min-h-11 text-sm font-semibold text-[var(--p-brand)]">
               {byCoins ? "▾ Ocultar el recuento por billetes" : "▸ Contar por billetes y monedas"}
             </button>
-            {byCoins && <CoinCounter onTotal={(c) => { setAmount((c / 100).toFixed(2).replace(".", ",")); setNeedNote(null); }} />}
+            {byCoins && <CoinCounter onTotal={(c, values) => { setCounts(values); setAmount((c / 100).toFixed(2).replace(".", ",")); setNeedNote(null); }} />}
             {needNote && (
               <p className="mt-3 rounded-xl bg-amber-50 px-3 py-2 text-sm font-semibold text-amber-900" role="alert">
                 La caja no cuadra{needNote.diff != null ? `: ${diffLabel(needNote.diff).toLowerCase()}` : ""}. Vuelve a contar o explica por qué en la nota.
@@ -368,6 +385,7 @@ export default function CashSessionSheet({
               placeholder={needNote ? "Nota obligatoria: un billete roto, un vale, un error de cambio…" : "Nota (si no cuadra será obligatoria)"}
               className={`mt-3 w-full resize-none rounded-xl border bg-transparent px-3 py-2.5 text-sm outline-none focus:border-[var(--p-brand)] ${needNote && !notes.trim() ? "border-amber-400" : "border-[var(--p-line)]"}`}
             />
+            <input aria-label="Detalle del motivo" value={reason} maxLength={120} onChange={(event) => setReason(event.target.value)} className="mt-3 min-h-11 w-full rounded-xl border border-[var(--p-line)] px-3 text-sm" />
             {error && <p className="mt-3 text-sm text-[var(--p-accent)]" role="alert">{error}</p>}
             <div className="mt-5 flex gap-2">
               <button type="button" onClick={() => setStep("main")} className="rounded-full border border-[var(--p-line)] px-5 py-3 text-sm font-medium">
@@ -395,8 +413,8 @@ export default function CashSessionSheet({
                         {m.userName && ` · ${m.userName}`}
                       </span>
                     </span>
-                    <span className={`shrink-0 font-semibold tabular-nums ${m.kind === "OUT" ? "text-[var(--p-accent)]" : "text-emerald-700"}`}>
-                      {m.kind === "OUT" ? "−" : "+"}
+                    <span className={`shrink-0 font-semibold tabular-nums ${m.kind !== "IN" ? "text-[var(--p-accent)]" : "text-emerald-700"}`}>
+                      {m.kind !== "IN" ? "−" : "+"}
                       {euros(m.amountCents)}
                     </span>
                   </li>
@@ -461,8 +479,8 @@ export default function CashSessionSheet({
                       <span className="min-w-0 truncate">
                         <span className="text-[var(--p-muted)]">{hhmm(m.createdAt)}</span> {m.reason}
                       </span>
-                      <span className={`shrink-0 font-semibold tabular-nums ${m.kind === "OUT" ? "text-[var(--p-accent)]" : "text-emerald-700"}`}>
-                        {m.kind === "OUT" ? "−" : "+"}
+                      <span className={`shrink-0 font-semibold tabular-nums ${m.kind !== "IN" ? "text-[var(--p-accent)]" : "text-emerald-700"}`}>
+                        {m.kind !== "IN" ? "−" : "+"}
                         {euros(m.amountCents)}
                       </span>
                     </li>
@@ -554,20 +572,20 @@ function History({ items }: { items: Closing[] }) {
 }
 
 // Recuento por billetes y monedas: cuántos hay de cada uno y la suma se pone sola.
-const DENOMS = [50000, 20000, 10000, 5000, 2000, 1000, 500, 200, 100, 50, 20, 10, 5, 2, 1];
-function CoinCounter({ onTotal }: { onTotal: (cents: number) => void }) {
+
+function CoinCounter({ onTotal }: { onTotal: (cents: number, counts: Record<string, number>) => void }) {
   const [n, setN] = useState<Record<number, string>>({});
-  const total = DENOMS.reduce((a, d) => a + d * (parseInt(n[d] || "0", 10) || 0), 0);
+  const total = CASH_DENOMINATIONS.reduce((a, d) => a + d * (parseInt(n[d] || "0", 10) || 0), 0);
   const set = (d: number, v: string) => {
     const next = { ...n, [d]: v.replace(/\D/g, "").slice(0, 4) };
     setN(next);
-    onTotal(DENOMS.reduce((a, x) => a + x * (parseInt(next[x] || "0", 10) || 0), 0));
+    onTotal(CASH_DENOMINATIONS.reduce((a, x) => a + x * (parseInt(next[x] || "0", 10) || 0), 0), Object.fromEntries(Object.entries(next).map(([key, count]) => [key, Number(count) || 0])));
   };
   const label = (d: number) => (d >= 100 ? `${d / 100} €` : `${d} cts`);
   return (
     <div className="mt-2 rounded-2xl bg-[var(--p-bg)] p-3">
       <div className="grid grid-cols-2 gap-x-3 gap-y-1.5 sm:grid-cols-3">
-        {DENOMS.map((d) => (
+        {CASH_DENOMINATIONS.map((d) => (
           <label key={d} className="flex items-center justify-between gap-2 text-sm">
             <span className={d >= 500 ? "font-semibold" : "text-[var(--p-muted)]"}>{label(d)}</span>
             <input value={n[d] ?? ""} onChange={(e) => set(d, e.target.value)} inputMode="numeric" placeholder="0" aria-label={`Cuántos de ${label(d)}`} className="w-16 rounded-lg border border-[var(--p-line)] bg-[var(--p-surface)] px-2 text-right tabular-nums" />

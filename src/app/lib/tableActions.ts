@@ -1,4 +1,5 @@
 import { NextResponse, after } from "next/server";
+import { CashClosedError } from "./cashRegister";
 import { employeeOperation } from "@/app/lib/employeeAudit";
 import type { SessionPayload } from "@/app/lib/session";
 import { prisma } from "@/app/lib/prisma";
@@ -82,9 +83,16 @@ export async function runTableAction({ tenant, session, order }: Ctx, b: TableAc
       const units = Array.isArray(b.units)
         ? b.units.filter((u): u is { lineId: string; qty: number } => typeof u?.lineId === "string" && Number.isInteger(u?.qty)).slice(0, 200)
         : null;
-      return once(tenant.id, rid, async () => {
-        const r = await payTable(tenant.id, order.id, { method, cashTenderedCents: cash, units, userId: session.userId, cashPartCents: cashPart });
-        await employeeOperation(session, tenant.id, order.storeId, "ORDER_COLLECT", r.paidOrderId);
+      return once(tenant.id, rid ? `table-pay:${order.id}:${session.userId}:${rid}` : null, async () => {
+        if (!rid) return NextResponse.json({ error: "Falta el identificador del cobro" }, { status: 400 });
+        const r = await payTable(tenant.id, order.id, {
+          method, cashTenderedCents: cash, units, userId: session.userId, cashPartCents: cashPart,
+          storeId: order.storeId, requestId: `table:${order.id}:${session.userId}:${rid}`,
+        }).catch((error: unknown) => {
+          if (error instanceof CashClosedError) return null;
+          throw error;
+        });
+        if (!r) return NextResponse.json({ error: "Abre la caja principal del local antes de cobrar." }, { status: 409 });
         // VeriFactu: la factura simplificada al cobrar (antes de responder, para enseñar el número).
         const invoice = await issueInvoiceSafe(r.paidOrderId);
         after(() => Promise.all([printTablePayment(r.paidOrderId, access.drawer), notifyCollaboratorSale(r.paidOrderId)]));

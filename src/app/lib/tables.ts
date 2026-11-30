@@ -227,14 +227,23 @@ export async function requestBill(tenantId: string, orderId: string) {
 // Cobra la cuenta entera o solo unas unidades (cuenta por separado). Lo cobrado
 // por separado va a un pedido propio, ya pagado, con su factura. Devuelve el
 // pedido cobrado y si la mesa queda libre.
+import { CashClosedError, cashSessionForPayment } from "./cashRegister";
+
 export async function payTable(
   tenantId: string,
   orderId: string,
-  opts: { method: PayMethod; cashTenderedCents: number | null; units: { lineId: string; qty: number }[] | null; userId: string; cashPartCents?: number }
+  opts: { method: PayMethod; cashTenderedCents: number | null; units: { lineId: string; qty: number }[] | null; userId: string; cashPartCents?: number; requestId?: string | null; storeId?: string | null }
 ): Promise<{ paidOrderId: string; orderNumber: number | null; totalCents: number; closed: boolean }> {
   return withRetry(() =>
     prisma.$transaction(async (tx) => {
+      const cash = opts.storeId ? await cashSessionForPayment(tx, tenantId, opts.storeId) : null;
+      if (opts.requestId) {
+        const previous = await tx.order.findUnique({ where: { tenantId_cashRequestId: { tenantId, cashRequestId: opts.requestId } } });
+        if (previous) return { paidOrderId: previous.id, orderNumber: previous.orderNumber, totalCents: previous.totalCents, closed: previous.id === orderId };
+      }
+      if (!cash) throw new CashClosedError();
       const order = await lockOpen(tx, orderId, tenantId);
+      if (order.storeId !== opts.storeId) throw new TableError("La cuenta corresponde a otro local");
       const lines = await tx.orderLine.findMany({ where: { orderId }, orderBy: { createdAt: "asc" } });
       if (!lines.length) throw new TableError("La cuenta está vacía");
       const byId = new Map(lines.map((l) => [l.id, l]));
@@ -250,7 +259,7 @@ export async function payTable(
       if (opts.units && !picks.size) throw new TableError("Elige qué se cobra");
       const all = lines.every((l) => picks.get(l.id) === l.quantity);
       const paidAt = new Date();
-      const paid = { paymentStatus: "PAID" as const, paymentMethod: opts.method, paidAt, status: "DELIVERED" as const };
+      const paid = { cashSessionId: cash.id, cashRequestId: opts.requestId, paymentStatus: "PAID" as const, paymentMethod: opts.method, paidAt, status: "DELIVERED" as const };
       // Pago mixto: parte en efectivo (lo entregado cubre esa parte) y el resto con el método elegido.
       const cashPart = opts.method === "CASH" ? 0 : Math.max(0, opts.cashPartCents ?? 0);
       const checkCash = (total: number) => {
@@ -259,10 +268,15 @@ export async function payTable(
         if (opts.cashTenderedCents != null && opts.cashTenderedCents < due) throw new TableError("El efectivo entregado no llega");
       };
 
+      const recordCollection = (id: string) => tx.employeeOperation.create({ data: {
+        tenantId, storeId: order.storeId, employeeId: opts.userId, action: "ORDER_COLLECT", targetId: id,
+      } });
+
       if (!picks.size || all) {
         const total = await recompute(tx, orderId);
         checkCash(total);
         const done = await tx.order.update({ where: { id: orderId }, data: { ...paid, cashTenderedCents: opts.cashTenderedCents, cashPartCents: cashPart } });
+        await recordCollection(done.id);
         return { paidOrderId: done.id, orderNumber: done.orderNumber, totalCents: done.totalCents, closed: true };
       }
 
@@ -301,6 +315,7 @@ export async function payTable(
           ...paid,
         },
       });
+      await recordCollection(part.id);
       for (const m of moves) {
         if (m.qty === m.line.quantity) {
           await tx.orderLine.update({ where: { id: m.line.id }, data: { orderId: part.id } });

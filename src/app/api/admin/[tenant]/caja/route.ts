@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse, after } from "next/server";
 import { Prisma } from "@prisma/client";
+import { CashClosedError } from "@/app/lib/cashRegister";
 import { prisma } from "@/app/lib/prisma";
 import { denyUnlessArea, getSessionFromRequest } from "@/app/lib/auth";
 import { storeForSession } from "@/app/lib/stores";
@@ -37,6 +38,7 @@ type Body = {
   customerPostalCode?: string;
   notes?: string;
   couponCode?: string;
+  registerId?: string;
   paymentMethod?: "CASH" | "CARD_TERMINAL" | "BIZUM" | "IN_STORE";
   cashTenderedCents?: number;
   cashPartCents?: number; // pago mixto: lo que paga en efectivo (el resto, datáfono o Bizum)
@@ -62,7 +64,27 @@ export async function POST(req: NextRequest) {
     const phoneFromPedidos = b.source === "PHONE" && !denyUnlessArea(session, "pedidos");
     if (noCaja && !phoneFromPedidos) return noCaja;
     const access = accessOf(session);
-    return await once(tenant.id, requestIdOf(b.requestId), async () => {
+    const requestId = requestIdOf(b.requestId);
+    const paid = b.paymentMethod !== "IN_STORE";
+    if (paid && !requestId) return NextResponse.json({ error: "Falta el identificador del cobro." }, { status: 400 });
+    if (paid && !access.cobrar) return NextResponse.json({ error: "No tienes permiso para cobrar" }, { status: 403 });
+    const cashRequestId = requestId ? `counter:${session.userId}:${requestId}` : null;
+    if (cashRequestId) {
+      const previous = await prisma.order.findUnique({ where: { tenantId_cashRequestId: { tenantId: tenant.id, cashRequestId } } });
+      if (previous) {
+        if ((session.storeId && session.storeId !== previous.storeId) || (b.storeId && b.storeId !== previous.storeId)) {
+          return NextResponse.json({ error: "Local no autorizado" }, { status: 403 });
+        }
+        const invoice = await prisma.invoice.findFirst({ where: { orderId: previous.id, invoiceType: "F2" }, select: { numSerie: true } });
+        const cashDue = previous.paymentMethod === "CASH" ? previous.totalCents : previous.cashPartCents;
+        return NextResponse.json({
+          orderId: previous.id, orderNumber: previous.orderNumber, totalCents: previous.totalCents, discountCents: previous.discountCents,
+          invoiceNumber: invoice?.numSerie ?? null,
+          changeCents: previous.cashTenderedCents == null ? null : previous.cashTenderedCents - cashDue,
+        });
+      }
+    }
+    return await once(tenant.id, cashRequestId, async () => {
       const items = Array.isArray(b.items) ? b.items : [];
       if (!items.length || items.some(invalidLine)) return NextResponse.json({ error: "Añade algo al pedido" }, { status: 400 });
       const source = b.source === "PHONE" ? "PHONE" : "COUNTER";
@@ -81,6 +103,9 @@ export async function POST(req: NextRequest) {
       // Local: el de la sesión (rol «Pedidos» limitado) o el elegido / el primero.
       const storeId = await storeForSession(tenant.id, session.storeId, b.storeId);
       if (!storeId) return NextResponse.json({ error: session.storeId ? "Tu local no está activo. Habla con el gerente." : "No hay ningún local activo" }, { status: 400 });
+      if (typeof b.storeId === "string" && b.storeId !== storeId) return NextResponse.json({ error: "Local no autorizado" }, { status: 403 });
+      const registerId = typeof b.registerId === "string" && b.registerId ? b.registerId : null;
+      if (registerId && !await prisma.cashRegister.findFirst({ where: { id: registerId, tenantId: tenant.id, storeId } })) return NextResponse.json({ error: "Caja no autorizada" }, { status: 403 });
       const ops = await getStoreOps(tenant.id, tenant.settings, new Date(), storeId);
       if (!ops) return NextResponse.json({ error: "Local no encontrado" }, { status: 404 });
 
@@ -167,6 +192,7 @@ export async function POST(req: NextRequest) {
             costs: tenant.addons.includes("COSTS"),
             source,
             dineIn,
+            registerId, cashRequestId,
             createdByUserId: session.userId,
             auditActions: ["ORDER_CREATE", ...(paymentMethod !== "IN_STORE" ? ["ORDER_COLLECT"] : []),
               ...(discountCents || linesCreate.some((line) => Number(line.discountCents) > 0) ? ["ORDER_DISCOUNT"] : [])],
@@ -176,6 +202,7 @@ export async function POST(req: NextRequest) {
           });
           break;
         } catch (err) {
+          if (err instanceof CashClosedError) return NextResponse.json({ error: err.message }, { status: 409 });
           if (err instanceof CouponError) return NextResponse.json({ error: err.message }, { status: 400 });
           const collision = err instanceof Prisma.PrismaClientKnownRequestError && (err.code === "P2002" || err.code === "P2034");
           if (!collision || attempt === RETRIES - 1) throw err;
@@ -185,7 +212,7 @@ export async function POST(req: NextRequest) {
       if (!order) throw new Error("No se pudo crear el pedido");
       // VeriFactu: la factura simplificada se emite al cobrar (si está activo).
       const invoice = await issueInvoiceSafe(order.id);
-      after(() => Promise.all([notifyNewOrder(order!.id), printOnNewOrder(order!.id, access.drawer)]));
+      after(() => Promise.all([notifyNewOrder(order!.id), printOnNewOrder(order!.id, access.drawer && !registerId)]));
       return NextResponse.json({
         invoiceNumber: invoice?.numSerie ?? null,
         orderId: order.id,

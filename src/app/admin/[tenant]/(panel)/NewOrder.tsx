@@ -8,7 +8,7 @@ import CajaClient from "./caja/CajaClient";
 // tomar pedidos se abre encima, dejando el menú lateral a la vista, y se
 // cierra con «✕ Cerrar» o Esc. Mientras está abierta, <html> lleva la clase
 // «pedido-abierto» (la burbuja de NORA se esconde para no tapar «Cobrar»).
-export type NewOrderProps = { canSeeTakings: boolean; canDiscount: boolean; canCharge: boolean; canCounter: boolean; canPhone: boolean };
+export type NewOrderProps = { canSeeTakings: boolean; canDiscount: boolean; canCharge: boolean; canCounter: boolean; canPhone: boolean; cashSelection?: { storeId: string; registerId: string | null } };
 
 const noop = () => () => {};
 

@@ -114,6 +114,7 @@ export default function CajaClient({
   canCounter = true,
   canPhone = true,
   startPhone = false,
+  cashSelection,
   onClose,
 }: {
   tenant: string;
@@ -123,6 +124,7 @@ export default function CajaClient({
   canCounter?: boolean;
   canPhone?: boolean;
   startPhone?: boolean;
+  cashSelection?: { storeId: string; registerId: string | null };
   onClose?: () => void; // abierta encima de Pedidos o Caja (NewOrder.tsx)
 }) {
   const [categories, setCategories] = useState<Category[] | null>(null);
@@ -198,7 +200,7 @@ export default function CajaClient({
   const [cashOpen, setCashOpen] = useState(false);
   const loadCash = useCallback(() => {
     if (!canCounter) return; // sin Caja en su puesto: solo pedidos por teléfono
-    fetch(`/api/admin/${tenant}/caja/sesion`, { cache: "no-store" })
+    fetch(`/api/admin/${tenant}/caja/sesion?${new URLSearchParams({ ...(cashSelection?.storeId && { store: cashSelection.storeId }), ...(cashSelection?.registerId && { register: cashSelection.registerId }) })}`, { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : null))
       .then((d: CashState | null) => {
         if (!d) return;
@@ -206,7 +208,7 @@ export default function CajaClient({
         if (!d.open && !startPhone) setCashOpen(true); // sin abrir la caja no se vende en el local: se pide el fondo nada más entrar
       })
       .catch(() => {});
-  }, [tenant, canCounter, startPhone]);
+  }, [tenant, canCounter, startPhone, cashSelection]);
   // Caja cerrada = no se puede vender (sin conexión no se sabe: no se bloquea).
   const locked = !phoneMode && cash != null && !cash.open;
   useEffect(() => {
@@ -428,7 +430,9 @@ export default function CajaClient({
       setParked((ps) => ps.filter((x) => x.id !== p.id));
     }
   }
+  const cashRequest = useRef<string | null>(null);
   function reset() {
+    cashRequest.current = null;
     setEditing(null);
     setLines([]);
     setName("");
@@ -462,6 +466,7 @@ export default function CajaClient({
 
   async function submit() {
     if (!canConfirm) return;
+    cashRequest.current ??= crypto.randomUUID();
     setSending(true);
     setError("");
     try {
@@ -479,6 +484,9 @@ export default function CajaClient({
           couponCode: canDiscount ? coupon : "",
           ...(canDiscount && collabCode && { collaboratorCode: collabCode }),
           paymentMethod: payment,
+          requestId: cashRequest.current,
+          storeId: cashSelection?.storeId,
+          registerId: cashSelection?.registerId,
           ...(tenderedCents != null && { cashTenderedCents: tenderedCents }),
           ...(mixed && { cashPartCents, cashTenderedCents: cashPartCents }),
         },

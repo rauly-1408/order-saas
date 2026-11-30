@@ -493,6 +493,10 @@ model DeliveryZone {
 }
 
 model Order {
+  cashSessionId String?
+  cashRequestId String?
+  @@unique([tenantId, cashRequestId])
+  @@index([cashSessionId, paidAt])
   id       String @id @default(cuid())
   tenantId String
   tenant   Tenant @relation(fields: [tenantId], references: [id])
@@ -1359,6 +1363,19 @@ model PrintJob {
 
 // Cierre de caja: una sesión por local desde que se abre con un fondo hasta
 // que se cierra contando el cajón. Ver docs/CAJA.md
+model CashRegister {
+  printerId String?
+  id        String        @id @default(cuid())
+  tenantId  String
+  storeId   String
+  name      String
+  createdAt DateTime      @default(now())
+  sessions  CashSession[]
+
+  @@unique([storeId, name])
+  @@index([tenantId, storeId])
+}
+
 model CashSession {
   id                String         @id @default(cuid())
   tenantId          String
@@ -1368,6 +1385,12 @@ model CashSession {
   openedByName      String?
   openingFloatCents Int
   reopenedFromId    String?
+  registerId        String?
+  register          CashRegister?  @relation(fields: [registerId], references: [id], onDelete: Restrict)
+  blindCount        Boolean        @default(false)
+  openingDenominations Json?
+  refunds           CashRefund[]
+  @@index([tenantId, storeId, registerId, closedAt])
   closedAt          DateTime?
   closedByUserId    String?
   closedByName      String?
@@ -1399,6 +1422,7 @@ model CashShift {
   closedByName      String?
   openingCashCents  Int // efectivo en el cajón al empezar el turno
   expectedCashCents Int
+  countedDenominations Json?
   countedCashCents  Int
   differenceCents   Int // contado − esperado
   summary           Json // ventas por forma de pago, pedidos, invitaciones, movimientos…
@@ -1418,6 +1442,29 @@ model CashMovement {
   reason      String
   userName    String?
   createdAt   DateTime    @default(now())
+  userId      String?
+  requestId   String?
+  @@unique([sessionId, requestId])
+}
+
+model CashRefund {
+  id         String        @id @default(cuid())
+  tenantId   String
+  storeId    String
+  sessionId  String
+  session    CashSession   @relation(fields: [sessionId], references: [id], onDelete: Restrict)
+  orderId    String
+  userId     String
+  requestId  String
+  cashCents  Int
+  otherCents Int
+  method     PaymentMethod
+  reason     String
+  createdAt  DateTime      @default(now())
+
+  @@unique([tenantId, requestId])
+  @@index([sessionId, createdAt])
+  @@index([orderId])
 }
 
 // VeriFactu: registro de facturación inalterable (RD 1007/2023 y Orden

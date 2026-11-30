@@ -599,6 +599,7 @@ export type ClosingSummary = {
   discountCents?: number;
   cancelled?: number;
   refundedCents?: number;
+  cashRefundsCents?: number;
   taxRate?: number;
   baseCents?: number;
   taxCents?: number;
@@ -633,7 +634,8 @@ function salesBlock(t: Escpos, sm: ClosingSummary, detail = true) {
   if (sm.tipsCents) t.row("Propinas", euros(sm.tipsCents));
   if (sm.discountCents) t.row("Descuentos", euros(sm.discountCents));
   if (sm.invitedCents) t.row(`Invitaciones (${(sm.invitations ?? []).reduce((a, i) => a + i.quantity, 0)})`, euros(sm.invitedCents));
-  if (sm.cancelled) t.row(`Cancelados (${sm.cancelled})`, sm.refundedCents ? `dev. ${euros(sm.refundedCents)}` : "");
+  if (sm.cancelled) t.row("Cancelados", String(sm.cancelled));
+  if (sm.refundedCents) t.row("Devoluciones", euros(sm.refundedCents));
 }
 
 function invitationsBlock(t: Escpos, sm: ClosingSummary) {
@@ -660,6 +662,7 @@ export function renderShift(sh: ShiftForPrint & { tenantName: string; storeName:
   t.row("+ Ventas en efectivo", euros(sh.summary.byPayment.CASH ?? 0));
   if (sh.summary.inCents) t.row("+ Entradas", euros(sh.summary.inCents));
   if (sh.summary.outCents) t.row("- Salidas", euros(sh.summary.outCents));
+  if (sh.summary.cashRefundsCents) t.row("- Devoluciones en efectivo", euros(sh.summary.cashRefundsCents));
   t.bold(true).row("Debería haber", euros(sh.expectedCashCents)).bold(false);
   t.row("Contado", euros(sh.countedCashCents));
   t.bold(true).size(1, 2).row(sh.differenceCents === 0 ? "Cuadra" : sh.differenceCents > 0 ? "Sobra" : "Falta", euros(Math.abs(sh.differenceCents))).size(1, 1).bold(false);
@@ -726,8 +729,10 @@ export function renderClosing(
   t.row("+ Ventas en efectivo", euros(c.summary.byPayment.CASH ?? 0));
   if (c.summary.inCents) t.row("+ Entradas", euros(c.summary.inCents));
   if (c.summary.outCents) t.row("- Salidas", euros(c.summary.outCents));
+  if (c.summary.cashRefundsCents) t.row("- Devoluciones en efectivo", euros(c.summary.cashRefundsCents));
+  t.row("Debería haber", euros(c.expectedCashCents));
   if (c.countedCashCents != null) t.row("Contado al cerrar", euros(c.countedCashCents));
-  else t.bold(true).row("Debería haber", euros(c.expectedCashCents)).bold(false);
+
   if (c.differenceCents != null) {
     t.bold(true).size(1, 2).row(c.differenceCents === 0 ? "Cuadre perfecto" : c.differenceCents > 0 ? "Sobra en el día" : "Descuadre del día", c.differenceCents === 0 ? "" : euros(Math.abs(c.differenceCents))).size(1, 1).bold(false);
   }
@@ -747,9 +752,11 @@ async function receiptPrinters(tenantId: string, storeId: string) {
   return { printers, skipPreview: cfg.skipPreview, tenantName: tenant.name, storeName: store?.name ?? "", tz: tenantTimeZone(tenant.settings) };
 }
 
-export async function enqueueCashDrawer(tenantId: string, storeId: string, db: Prisma.TransactionClient): Promise<string | null> {
+export async function enqueueCashDrawer(tenantId: string, storeId: string, db: Prisma.TransactionClient, printerId?: string | null): Promise<string | null> {
   const config = await receiptPrinters(tenantId, storeId);
-  const p = config?.printers.find((printer) => printer.drawer && printer.storeId === storeId) ?? config?.printers.find((printer) => printer.drawer);
+  const p = printerId
+    ? config?.printers.find((printer) => printer.id === printerId && printer.drawer && printer.storeId === storeId)
+    : config?.printers.find((printer) => printer.drawer && printer.storeId === storeId) ?? config?.printers.find((printer) => printer.drawer);
   if (!p) return null;
   const job = await db.printJob.create({
     data: { tenantId, kind: "RECEIPT", printerId: p.id, host: p.host, port: p.port, data: Buffer.from(new Escpos().drawer().bytes()) },

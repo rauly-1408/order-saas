@@ -64,7 +64,7 @@ async function attempt(url: string, body: Record<string, unknown>): Promise<Resp
 // Envía; si no hay conexión, lo deja en la cola y devuelve { queued: true }.
 // Un error del servidor (mesa ya cobrada, producto agotado…) se lanza como siempre.
 export async function sendOrQueue<T>(url: string, body: Record<string, unknown>, label: string): Promise<Sent<T>> {
-  const id = newId();
+  const id = typeof body.requestId === "string" ? body.requestId : newId();
   const withId = { ...body, requestId: id };
   // Con envíos aún en cola, este va detrás para no adelantarlos (ronda 2 tras la 1).
   const behind = read().some((p) => !p.error);
