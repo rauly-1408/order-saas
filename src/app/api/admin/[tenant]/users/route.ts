@@ -68,7 +68,9 @@ async function list(tenantId: string, me: string) {
     orderBy: [{ role: "asc" }, { createdAt: "asc" }],
     select: { id: true, email: true, name: true, role: true, position: true, canCharge: true, stationCategoryIds: true, active: true, storeId: true, seesTakings: true, lastLoginAt: true, cashPinHash: true, employeePermissions: true },
   });
-  return users.map(({ cashPinHash, ...u }) => ({ ...u, hasCashPin: Boolean(cashPinHash), me: u.id === me }));
+  const states = await prisma.attendanceState.findMany({ where: { tenantId, userId: { in: users.map(u => u.id) } }, select: { userId: true, status: true, since: true } });
+  const byUser = new Map(states.map(s => [s.userId, s]));
+  return users.map(({ cashPinHash, ...u }) => ({ ...u, hasCashPin: Boolean(cashPinHash), me: u.id === me, attendanceStatus: byUser.get(u.id)?.status ?? "OFF_SHIFT", attendanceSince: byUser.get(u.id)?.since ?? null }));
 }
 
 export async function GET(req: NextRequest) {
