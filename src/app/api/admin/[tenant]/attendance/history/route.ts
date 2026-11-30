@@ -40,7 +40,7 @@ export async function GET(req: NextRequest, context: Context) {
   if (session.storeId && q.has("store") && q.get("store") !== session.storeId) return errors("Local no autorizado", 403);
   const position = !personal ? q.get("position") : null;
   const [employees, stores] = await Promise.all([
-    prisma.user.findMany({ where: { tenantId: tenant.id, ...(personal && { id: session.userId }) }, select: { id: true, name: true, position: true, role: true } }),
+    prisma.user.findMany({ where: { tenantId: tenant.id, ...(personal && { id: session.userId }), ...(!personal && session.storeId && { OR: [{ storeId: session.storeId }, { storeId: null }] }) }, select: { id: true, name: true, position: true, role: true } }),
     prisma.store.findMany({ where: { tenantId: tenant.id, ...(session.storeId && { id: session.storeId }) }, select: { id: true, name: true } }),
   ]);
   if (store && !stores.some(s => s.id === store)) return errors("Local no autorizado", 403);
@@ -128,7 +128,7 @@ export async function POST(req: NextRequest, context: Context) {
     if (typeof body.shiftId !== "string") {
       const employee = await tx.user.findFirst({ where: { id: body.employeeId, tenantId: actor.tenant.id }, select: { id: true, storeId: true } });
       const storeId = typeof body.storeId === "string" ? body.storeId : employee?.storeId;
-      if (!employee || !storeId || (actor.session.storeId && actor.session.storeId !== storeId) ||
+      if (!employee || !storeId || (actor.session.storeId && (actor.session.storeId !== storeId || (employee.storeId && employee.storeId !== actor.session.storeId))) ||
           !await tx.store.findFirst({ where: { id: storeId, tenantId: actor.tenant.id } })) return 404;
       const now = new Date();
       const totals = attendanceTimeline(events, now.getTime());
