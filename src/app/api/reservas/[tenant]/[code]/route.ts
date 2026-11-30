@@ -26,7 +26,15 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ ten
 
   if (r.status === "CANCELLED") return NextResponse.json({ ok: true });
   if (!["PENDING", "CONFIRMED", "WAITLIST"].includes(r.status) || r.startsAt.getTime() < Date.now()) return NextResponse.json({ error: "Esta reserva ya no se puede cancelar. Llama al restaurante." }, { status: 409 });
-  await prisma.reservation.update({ where: { id: r.id }, data: { status: "CANCELLED", cancelledAt: new Date(), cancelledBy: "CUSTOMER" } });
+  const changed = await prisma.reservation.updateMany({
+    where: { id: r.id, tenantId: r.tenant.id, storeId: r.storeId, status: r.status },
+    data: { status: "CANCELLED", cancelledAt: new Date(), cancelledBy: "CUSTOMER" },
+  });
+  if (!changed.count) {
+    const current = await prisma.reservation.findUnique({ where: { id: r.id }, select: { status: true } });
+    if (current?.status === "CANCELLED") return NextResponse.json({ ok: true });
+    return NextResponse.json({ error: "La reserva cambió. Actualiza e inténtalo de nuevo." }, { status: 409 });
+  }
   if (r.status !== "WAITLIST") {
     after(() => notifyReservation(r.id, "cancelled", b.lang === "en" ? "en" : "es"));
     after(() => notifyWaitlist(r.tenant, r.storeId, r.startsAt));

@@ -9,18 +9,19 @@ export function emailConfigured(): boolean {
 
 const FROM_DEFAULT = "Pedidos <onboarding@resend.dev>";
 
-export async function sendEmail(msg: { to: string; subject: string; html: string; text: string; replyTo?: string }): Promise<boolean> {
+export async function sendEmail(msg: { to: string; subject: string; html: string; text: string; replyTo?: string }, idempotencyKey?: string): Promise<boolean> {
   const key = process.env.RESEND_API_KEY;
   if (!key) return false;
   try {
     const res = await fetch("https://api.resend.com/emails", {
       method: "POST",
-      headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+      headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json", ...(idempotencyKey && { "Idempotency-Key": idempotencyKey }) },
       body: JSON.stringify({ from: process.env.EMAIL_FROM || FROM_DEFAULT, to: [msg.to], subject: msg.subject, html: msg.html, text: msg.text, ...(msg.replyTo && { reply_to: msg.replyTo }) }),
       cache: "no-store",
+      signal: AbortSignal.timeout(10_000),
     });
     if (!res.ok) {
-      console.error("[email] Resend respondió", res.status, (await res.text()).slice(0, 300));
+      console.error("[email] Resend respondió", res.status);
       return false;
     }
     return true;
