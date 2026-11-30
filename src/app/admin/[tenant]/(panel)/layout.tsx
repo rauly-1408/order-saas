@@ -17,6 +17,7 @@ import OutboxBar from "./OutboxBar";
 import PanelOffline from "./PanelOffline";
 import PanelTour from "./PanelTour";
 import Assistant from "./Assistant";
+import AttendanceCard from "./equipo/AttendanceCard";
 
 // Texto: tipografía del sistema de Apple (SF) con Inter como respaldo fuera de
 // Apple. Titulares de marca: condensada en mayúsculas, como la carta impresa.
@@ -77,7 +78,7 @@ export default async function AdminLayout({
       <AdminSidebar tenant={tenant} tenantName={tenantName} logoUrl={logoUrl} user={{ email: session.email, puesto: puestoLabel(session) }} ownBrand={ownBrand} canManage={canManageTenant(session.role)} seesTakings={Boolean(session.seesTakings)} areas={{ pedidos: access.pedidos, caja: access.caja, mesas: access.mesas, facturas: access.facturas }} />
       {/* pt-20 en móvil deja sitio a la barra superior fija */}
       <main className="min-w-0 flex-1 overflow-y-auto px-4 pt-20 pb-12 lg:px-10 lg:pt-10">
-        <div className="p-page mx-auto max-w-6xl">{children}</div>
+        <div className="p-page mx-auto max-w-6xl">{session.tenantId === tenantData.id && !canManageTenant(session.role) && <details className="mb-4 rounded-xl border border-[var(--p-line)] p-3"><summary className="cursor-pointer text-sm font-semibold">Mi jornada · Fichar</summary><div className="mt-3"><AttendanceCard tenant={tenant} /></div></details>}{children}</div>
       </main>
       <OrderAlerts tenant={tenant} canManage={canManageTenant(session.role)} />
       <DragScroll />
