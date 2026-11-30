@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 // Factura completa a nombre del cliente en tres pasos: buscar su ticket, poner
 // sus datos y emitir. Después se abre la hoja para imprimir o enviar por email.
@@ -23,6 +23,7 @@ type Recent = { id: string; invoiceType: string; aeatStatus: string | null; numS
 type Lookup = { enabled: boolean; email: boolean; order?: OrderInfo | null; recent?: Recent[]; hasMore?: boolean; error?: string };
 
 const euros = (c: number) => new Intl.NumberFormat("es-ES", { style: "currency", currency: "EUR" }).format(c / 100);
+const documentLabel = (type: string) => ({ F2: "Ticket", F1: "Factura", F3: "Factura sustitutiva", R1: "Rectificativa", R5: "Ticket rectificativo" } as Record<string, string>)[type] ?? type;
 const FIELD = "mt-1 min-h-11 min-w-0 max-w-full w-full rounded-xl border border-[var(--p-line)] bg-[var(--p-surface)] px-3 text-[15px]";
 const CARD = "rounded-2xl bg-[var(--p-surface)] p-4 shadow-[0_1px_2px_rgba(0,0,0,0.04)] sm:p-5";
 
@@ -36,16 +37,21 @@ export default function FacturasClient({ tenant, initialOrder, initialTicket }: 
   const [page, setPage] = useState(1);
   const [loadingMore, setLoadingMore] = useState(false);
   const [historyError, setHistoryError] = useState("");
+  const historyRequest = useRef<AbortController | null>(null);
   async function loadMore() {
+    if (historyRequest.current) return;
+    const controller = new AbortController();
+    historyRequest.current = controller;
     setLoadingMore(true); setHistoryError("");
     try {
-      const res = await fetch(`${api}?${historyParams}&page=${page + 1}`, { cache: "no-store" });
+      const res = await fetch(`${api}?${historyParams}&page=${page + 1}`, { cache: "no-store", signal: controller.signal });
       const data = await res.json() as Lookup;
       if (!res.ok) throw new Error(data.error || "No se pudo cargar");
+      if (controller.signal.aborted) return;
       setInfo(old => ({ ...data, order: old?.order, recent: [...(old?.recent ?? []), ...(data.recent ?? []).filter(r => !old?.recent?.some(o => o.id === r.id))] }));
       setPage(p => p + 1);
-    } catch (e) { setHistoryError(e instanceof Error ? e.message : "No se pudo cargar"); }
-    finally { setLoadingMore(false); }
+    } catch (e) { if (!controller.signal.aborted) setHistoryError(e instanceof Error ? e.message : "No se pudo cargar"); }
+    finally { if (historyRequest.current === controller) { historyRequest.current = null; setLoadingMore(false); } }
   }
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [historyType, setHistoryType] = useState("all");
@@ -54,6 +60,11 @@ export default function FacturasClient({ tenant, initialOrder, initialTicket }: 
   const history = info?.recent ?? [];
   const historyParams = new URLSearchParams({ type: historyType, search: historyQuery, date: historyDate }).toString();
   useEffect(() => {
+    historyRequest.current?.abort();
+    historyRequest.current = null;
+    setLoadingMore(false);
+    setSelectedIds([]);
+    setInfo(old => old ? { ...old, recent: [], hasMore: false } : old);
     const controller = new AbortController();
     const timer = setTimeout(async () => {
       try {
@@ -66,6 +77,16 @@ export default function FacturasClient({ tenant, initialOrder, initialTicket }: 
     return () => { clearTimeout(timer); controller.abort(); };
   }, [api, historyParams]);
   const selected = history.filter(r => selectedIds.includes(r.id));
+  function exportSummary(rows: Recent[]) {
+    const cell = (value: string) => '"' + (/^[\s]*[=+@-]/.test(value) ? "'" + value : value).replace(/"/g, '""') + '"';
+    const lines = [["Documento", "Fecha", "Tipo", "Importe EUR", "Estado AEAT"], ...rows.map(r => [r.numSerie, r.issueDate, r.invoiceType, (r.totalCents / 100).toFixed(2).replace(".", ","), r.aeatStatus ?? ""])];
+    const blob = new Blob(["\uFEFF" + lines.map(row => row.map(cell).join(";")).join("\r\n")], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url; link.download = "resumen-documental.csv";
+    document.body.append(link); link.click(); link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
   function printSummary(rows: Recent[]) {
     const win = window.open("", "_blank");
     if (!win) { window.alert("Permite las ventanas emergentes para imprimir."); return; }
@@ -259,7 +280,7 @@ export default function FacturasClient({ tenant, initialOrder, initialTicket }: 
           </div>
           {showFilters && <div className="min-w-0 rounded-xl bg-[var(--p-bg)] p-3"><label className="block min-w-0 text-xs font-medium">Fecha de emisión<input aria-label="Fecha de emisión" type="date" value={historyDate} onChange={e => setHistoryDate(e.target.value)} className={FIELD + " block appearance-none box-border"} /></label><button type="button" onClick={() => {setHistoryDate("");setHistoryQuery("");setHistoryType("all");}} className="mt-2 min-h-10 text-sm font-medium underline">Limpiar filtros</button></div>}
           <div className="flex items-center justify-between gap-2 text-xs text-[var(--p-muted)]"><span>{history.length} documentos{info?.hasMore ? " cargados" : ""}</span>{history.length > 0 && <button type="button" onClick={() => {setSelecting(v => !v);setSelectedIds([]);}} className="min-h-10 font-semibold text-[var(--p-ink)]">{selecting ? "Cancelar selección" : "Seleccionar"}</button>}</div>
-          {selecting && history.length > 0 && <div className="flex flex-wrap items-center gap-2"><button type="button" className="min-h-11 rounded-full border border-[var(--p-line)] px-3 text-sm" onClick={() => setSelectedIds(history.every(r => selectedIds.includes(r.id)) ? [] : history.map(r => r.id))}>{history.every(r => selectedIds.includes(r.id)) ? "Deseleccionar todos" : "Seleccionar todos"}</button>{selected.length > 0 && <button type="button" onClick={() => printSummary(selected)} className="min-h-11 rounded-full bg-[var(--p-brand)] px-4 text-sm font-semibold text-white">Imprimir resumen ({selected.length})</button>}</div>}
+          {selecting && history.length > 0 && <div className="flex flex-wrap items-center gap-2"><button type="button" className="min-h-11 rounded-full border border-[var(--p-line)] px-3 text-sm" onClick={() => setSelectedIds(history.every(r => selectedIds.includes(r.id)) ? [] : history.map(r => r.id))}>{history.every(r => selectedIds.includes(r.id)) ? "Deseleccionar todos" : "Seleccionar todos"}</button>{selected.length > 0 && <button type="button" onClick={() => printSummary(selected)} className="min-h-11 rounded-full bg-[var(--p-brand)] px-4 text-sm font-semibold text-white">Imprimir resumen ({selected.length})</button>}{selected.length > 0 && <button type="button" onClick={() => exportSummary(selected)} className="min-h-11 rounded-full border border-[var(--p-line)] px-4 text-sm font-semibold">Exportar CSV</button>}</div>}
         </div>
         {!info ? (
           <p className="px-5 py-6 text-sm text-[var(--p-muted)]">Cargando…</p>
@@ -272,9 +293,9 @@ export default function FacturasClient({ tenant, initialOrder, initialTicket }: 
                 {selecting && <input type="checkbox" className="h-5 w-5 shrink-0" aria-label={`Seleccionar ${r.numSerie}`} checked={selectedIds.includes(r.id)} onChange={e => setSelectedIds(old => e.target.checked ? [...old, r.id] : old.filter(id => id !== r.id))} />}
                 <Link href={`/admin/${tenant}/factura/${r.id}`} className="flex min-w-0 flex-1 min-h-14 items-center gap-3 px-4 py-2.5 hover:bg-black/[0.02] sm:px-5">
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate font-semibold">{r.recipientName || (r.invoiceType === "F2" ? "Ticket" : "Documento fiscal")}</span>
+                    <span className="block truncate font-semibold">{r.recipientName || documentLabel(r.invoiceType)}</span>
                     <span className="block truncate text-xs text-[var(--p-muted)]">
-                      {r.numSerie} · {r.invoiceType} · {String(r.issueDate).slice(0, 10)}{r.recipientNif ? ` · NIF ${r.recipientNif}` : ""}{r.aeatStatus ? ` · ${r.aeatStatus}` : ""}
+                      {r.numSerie} · {documentLabel(r.invoiceType)} · {String(r.issueDate).slice(0, 10)}{r.recipientNif ? ` · NIF ${r.recipientNif}` : ""}{r.aeatStatus ? ` · ${r.aeatStatus}` : ""}
                     </span>
                   </span>
                   <span className="shrink-0 font-semibold tabular-nums">{euros(r.totalCents)}</span>

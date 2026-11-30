@@ -1739,3 +1739,29 @@ model EmployeeOperation {
   @@index([tenantId, createdAt])
   @@index([tenantId, storeId, createdAt])
 }
+
+// Registro de eventos laborales, independiente de los turnos de caja.
+model AttendanceEvent {
+  id         String   @id @default(cuid())
+  tenantId   String
+  userId     String
+  storeId    String?
+  action     String
+  occurredAt DateTime @default(now())
+  recordedBy String
+  createdAt  DateTime @default(now())
+
+  @@index([tenantId, userId, occurredAt])
+  @@index([tenantId, occurredAt])
+}
+
+// Estado actual y versión para transiciones concurrentes.
+model AttendanceState {
+  tenantId String
+  userId   String
+  status   String   @default("OFF_SHIFT")
+  version  Int      @default(0)
+  since    DateTime @default(now())
+
+  @@id([tenantId, userId])
+}
