@@ -7,7 +7,7 @@ import { accessOf } from "@/app/lib/roles";
 import { once, requestIdOf } from "@/app/lib/idempotency";
 import { prepareRound, roundHasDiscount, type CustomInput } from "@/app/lib/tableRound";
 import type { OrderLineInput } from "@/app/lib/orderPricing";
-import { enqueueTablePrint, printTablePayment } from "@/app/lib/printing";
+import { enqueueTablePrint, printTablePayment, readPrinting } from "@/app/lib/printing";
 import { issueInvoiceSafe } from "@/app/lib/verifactu";
 import { cancelOrder } from "@/app/lib/cancelOrder";
 import { notifyCollaboratorSale } from "@/app/lib/push";
@@ -37,7 +37,7 @@ export type TableActionBody = {
 };
 
 type Ctx = {
-  tenant: { id: string; addons: string[] };
+  tenant: { id: string; addons: string[]; settings?: unknown };
   session: SessionPayload;
   order: { id: string; storeId: string | null; tableId: string | null; orderNumber: number | null };
 };
@@ -96,7 +96,8 @@ export async function runTableAction({ tenant, session, order }: Ctx, b: TableAc
         // VeriFactu: la factura simplificada al cobrar (antes de responder, para enseñar el número).
         const invoice = await issueInvoiceSafe(r.paidOrderId);
         after(() => Promise.all([printTablePayment(r.paidOrderId, access.drawer), notifyCollaboratorSale(r.paidOrderId)]));
-        return NextResponse.json({ ...r, invoiceNumber: invoice?.numSerie ?? null, changeCents: cash != null ? cash - (cashPart || r.totalCents) : null });
+        const settings = tenant.settings ?? (await prisma.tenant.findUnique({ where: { id: tenant.id }, select: { settings: true } }))?.settings;
+        return NextResponse.json({ ...r, askReceipt: !readPrinting(settings).autoReceipt, invoiceNumber: invoice?.numSerie ?? null, changeCents: cash != null ? cash - (cashPart || r.totalCents) : null });
       });
     }
     case "collab": {

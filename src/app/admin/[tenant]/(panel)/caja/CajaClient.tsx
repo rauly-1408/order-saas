@@ -15,6 +15,7 @@ import type { TopResponse } from "@/app/api/admin/[tenant]/caja/top/route";
 import type { ClienteResponse } from "@/app/api/admin/[tenant]/caja/cliente/route";
 import CashSessionSheet, { type CashState } from "./CashSessionSheet";
 import CajaDia from "./CajaDia";
+import ReceiptChoice from "../ReceiptChoice";
 import { STORE_VARS } from "../storeVars";
 import { OUTBOX_SENT, loadLocal, saveLocal, sendOrQueue } from "../outbox";
 import { ask } from "@/app/lib/dialog";
@@ -159,7 +160,7 @@ export default function CajaClient({
   const [mixed, setMixed] = useState(false); // pago mixto: «tendered» es la parte en efectivo y el resto va con «payment»
   const [sending, setSending] = useState(false);
   const [step, setStep] = useState<Step>("order");
-  const [done, setDone] = useState<{ orderNumber: number | null; totalCents: number; changeCents: number | null; payment: Payment; cashPart?: number; invoiceNumber?: string | null; queued?: boolean } | null>(null);
+  const [done, setDone] = useState<{ orderId?: string; askReceipt?: boolean; orderNumber: number | null; totalCents: number; changeCents: number | null; payment: Payment; cashPart?: number; invoiceNumber?: string | null; queued?: boolean } | null>(null);
   const [sheetOpen, setSheetOpen] = useState(false); // ticket en el móvil
   const [hoy, setHoy] = useState<HoyResponse | null>(null);
   const [hideTakings, setHideTakings] = useState(false); // ojo tachado: importes tapados
@@ -470,7 +471,7 @@ export default function CajaClient({
     setSending(true);
     setError("");
     try {
-      const sent = await sendOrQueue<{ orderNumber: number | null; totalCents: number; changeCents: number | null; invoiceNumber?: string | null }>(
+      const sent = await sendOrQueue<{ orderId: string; askReceipt: boolean; orderNumber: number | null; totalCents: number; changeCents: number | null; invoiceNumber?: string | null }>(
         `/api/admin/${tenant}/caja`,
         {
           items: lines.map((l) => ({ productId: l.productId, quantity: l.quantity, optionIds: l.optionIds, ...(l.comboChoices && { comboChoices: l.comboChoices }), ...(l.note && { note: l.note }), ...(l.discountCents && { discountCents: l.discountCents }) })),
@@ -493,7 +494,7 @@ export default function CajaClient({
         `Caja · ${count} ${count === 1 ? "producto" : "productos"} · ${euros(subtotal)}`
       );
       if (sent.queued) setDone({ orderNumber: null, totalCents: subtotal, changeCents: change, payment, cashPart: cashPartCents, queued: true });
-      else setDone({ orderNumber: sent.data.orderNumber, totalCents: sent.data.totalCents, changeCents: sent.data.changeCents, payment, cashPart: cashPartCents, invoiceNumber: sent.data.invoiceNumber ?? null });
+      else setDone({ orderId: sent.data.orderId, askReceipt: sent.data.askReceipt, orderNumber: sent.data.orderNumber, totalCents: sent.data.totalCents, changeCents: sent.data.changeCents, payment, cashPart: cashPartCents, invoiceNumber: sent.data.invoiceNumber ?? null });
       reset();
       setStep("done");
       loadHoy();
@@ -930,9 +931,10 @@ export default function CajaClient({
       <p className="mt-2 text-sm text-[var(--p-muted)]">
         {done.payment === "IN_STORE" ? "Pendiente de cobrar" : done.cashPart ? `Pagado · ${euros(done.cashPart)} en efectivo y ${euros(done.totalCents - done.cashPart)} con ${PAYMENT_LABEL[done.payment].toLowerCase()}` : `Pagado · ${PAYMENT_LABEL[done.payment].toLowerCase()}`} · {euros(done.totalCents)}
       </p>
-      <button type="button" onClick={newOrder} className="p-press mt-8 w-full rounded-full bg-[var(--p-brand)] py-4 text-base font-semibold text-white">
-        Nuevo pedido
-      </button>
+      {done.askReceipt && done.orderId ? <ReceiptChoice tenant={tenant} orderId={done.orderId} onContinue={newOrder} /> : <>
+        {done.queued && done.payment !== "IN_STORE" && <p className="mt-2 text-sm text-[var(--p-muted)]">Para imprimir el ticket, búscalo en Caja cuando se sincronice.</p>}
+        <button type="button" onClick={newOrder} className="p-press mt-8 w-full rounded-full bg-[var(--p-brand)] py-4 text-base font-semibold text-white">Nuevo pedido</button>
+      </>}
       {done.invoiceNumber && (
         <Link href={`/admin/${tenant}/facturas?ticket=${encodeURIComponent(done.invoiceNumber)}`} className="p-press mt-2 flex min-h-11 w-full items-center justify-center rounded-full text-sm font-semibold text-[var(--p-muted)] hover:bg-black/[0.04]">
           ¿Quiere factura a su nombre?

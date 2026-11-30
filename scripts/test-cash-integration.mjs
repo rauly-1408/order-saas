@@ -85,6 +85,12 @@ try {
   const sale = check(await call(cash, orderBody));
   assert.equal(await db.order.count({ where: { tenantId: tenant.id } }), 1);
   assert.equal((await db.order.findUniqueOrThrow({ where: { id: sale.orderId } })).cashSessionId, journey);
+  assert.equal(sale.askReceipt, true);
+  assert.equal(await db.printJob.count({ where: { orderId: sale.orderId, kind: "RECEIPT" } }), 0, "No se imprime antes de confirmar");
+  const receipt = check(await call(prefix + "/print/" + sale.orderId, { kind: "RECEIPT" }));
+  assert.equal(receipt.jobs.length, 1);
+  assert.equal(await db.printJob.count({ where: { orderId: sale.orderId, kind: "RECEIPT" } }), 1, "Solo se encola al confirmar");
+
   check(await call(till, { action: "open", floatCents: 0 }));
   assert.equal(check(await call(till)).figures.cashSalesCents, 0);
 

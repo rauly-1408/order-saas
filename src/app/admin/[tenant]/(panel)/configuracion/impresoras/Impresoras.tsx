@@ -239,7 +239,7 @@ export default function Impresoras({ tenant }: { tenant: string }) {
 
       <Card title="Qué se imprime solo" description="Además, en Pedidos puedes reimprimir la comanda o el ticket de cualquier pedido.">
         <Toggle checked={form.autoKitchen} onChange={(v) => setEdits({ ...form, autoKitchen: v })} label="Comanda a cocina al entrar un pedido" hint="Online (ya pagado o al recoger) y de la Caja." />
-        <Toggle checked={form.autoReceipt} onChange={(v) => setEdits({ ...form, autoReceipt: v })} label="Ticket al cliente al cobrar en la Caja" hint="Efectivo, datáfono o Bizum. Los pedidos online no imprimen ticket solos." />
+        <Toggle checked={form.autoReceipt} onChange={(v) => setEdits({ ...form, autoReceipt: v })} label="Imprimir ticket automáticamente al cobrar" hint="Si está desactivado, Caja y Mesas preguntan si quieres imprimir. Los pedidos online no imprimen ticket solos." />
         <Toggle checked={form.skipPreview} onChange={(v) => setEdits({ ...form, skipPreview: v })} label="Imprimir sin vista previa" hint="Al tocar «Comanda» o «Ticket» en Pedidos o en la Caja se imprime al momento, sin enseñar antes cómo queda." />
       </Card>
 

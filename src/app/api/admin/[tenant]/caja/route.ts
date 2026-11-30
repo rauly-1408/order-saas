@@ -14,7 +14,7 @@ import { invalidLine, priceOrderItems, type OrderLineInput } from "@/app/lib/ord
 import { CouponError, createOrderWithNumber } from "@/app/lib/createOrder";
 import { notifyNewOrder } from "@/app/lib/notifyOrder";
 import { cleanText } from "@/app/lib/text";
-import { printOnNewOrder } from "@/app/lib/printing";
+import { printOnNewOrder, readPrinting } from "@/app/lib/printing";
 import { issueInvoiceSafe } from "@/app/lib/verifactu";
 import { bestDiscount, collaboratorByCode, collaboratorDiscountCents, commissionCents } from "@/app/lib/collaborators";
 import { once, requestIdOf } from "@/app/lib/idempotency";
@@ -78,6 +78,7 @@ export async function POST(req: NextRequest) {
         const invoice = await prisma.invoice.findFirst({ where: { orderId: previous.id, invoiceType: "F2" }, select: { numSerie: true } });
         const cashDue = previous.paymentMethod === "CASH" ? previous.totalCents : previous.cashPartCents;
         return NextResponse.json({
+          askReceipt: previous.paymentStatus === "PAID" && !readPrinting(tenant.settings).autoReceipt,
           orderId: previous.id, orderNumber: previous.orderNumber, totalCents: previous.totalCents, discountCents: previous.discountCents,
           invoiceNumber: invoice?.numSerie ?? null,
           changeCents: previous.cashTenderedCents == null ? null : previous.cashTenderedCents - cashDue,
@@ -215,6 +216,7 @@ export async function POST(req: NextRequest) {
       after(() => Promise.all([notifyNewOrder(order!.id), printOnNewOrder(order!.id, access.drawer && !registerId)]));
       return NextResponse.json({
         invoiceNumber: invoice?.numSerie ?? null,
+        askReceipt: order.paymentStatus === "PAID" && !readPrinting(tenant.settings).autoReceipt,
         orderId: order.id,
         orderNumber: order.orderNumber,
         totalCents: order.totalCents,
