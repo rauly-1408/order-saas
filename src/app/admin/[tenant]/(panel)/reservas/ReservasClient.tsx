@@ -29,11 +29,6 @@ const primary = "p-press inline-flex min-h-11 items-center justify-center rounde
 const secondary = "p-press inline-flex min-h-11 items-center justify-center rounded-full bg-black/[0.05] px-4 text-sm font-semibold text-[var(--p-ink)] disabled:opacity-50";
 const input = "mt-1 w-full rounded-xl border border-[var(--p-line)] bg-transparent px-3 py-2.5 text-sm outline-none focus:border-[var(--p-brand)]";
 
-const addDays = (ymd: string, n: number) => {
-  const d = new Date(`${ymd}T12:00:00Z`);
-  d.setUTCDate(d.getUTCDate() + n);
-  return d.toISOString().slice(0, 10);
-};
 
 export default function ReservasClient({ tenant, initialDate, canConfigure }: { tenant: string; initialDate: string | null; canConfigure: boolean }) {
   const api = `/api/admin/${tenant}/reservas`;
@@ -48,11 +43,11 @@ export default function ReservasClient({ tenant, initialDate, canConfigure }: { 
   const [tableFor, setTableFor] = useState<Reservation | null>(null);
   const [notice, setNotice] = useState<{ text: string; link?: boolean } | null>(null);
   const [now, setNow] = useState(() => Date.now());
-  const [picking, setPicking] = useState(false); // calendario de «Otro día» abierto
+  const [calendarMonth, setCalendarMonth] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     try {
-      const q = new URLSearchParams({ ...(date && { fecha: date }), ...(store && { local: store }) });
+      const q = new URLSearchParams({ ...(date && { fecha: date }), ...(store && { local: store }), ...(calendarMonth && { mes: calendarMonth }) });
       const res = await fetch(`${api}?${q}`, { cache: "no-store" });
       const d = await res.json();
       if (!res.ok) throw new Error(d.error ?? "No se pudieron cargar las reservas");
@@ -63,7 +58,7 @@ export default function ReservasClient({ tenant, initialDate, canConfigure }: { 
     } catch (e) {
       setError(e instanceof Error ? e.message : "No se pudieron cargar las reservas");
     }
-  }, [api, date, store]);
+  }, [api, date, store, calendarMonth]);
 
   useEffect(() => {
     load();
@@ -169,7 +164,6 @@ export default function ReservasClient({ tenant, initialDate, canConfigure }: { 
       </section>
     ) : null;
 
-  const strip = data ? Object.entries(data.days) : [];
 
   return (
     <div className="mx-auto w-full max-w-4xl">
@@ -185,38 +179,15 @@ export default function ReservasClient({ tenant, initialDate, canConfigure }: { 
         <button type="button" onClick={() => setAdding(true)} className={primary}>+ Nueva reserva</button>
       </div>
 
-      {/* Tira de días: toca un día; el número es cuántas reservas tiene */}
-      <div className="mt-5 grid grid-cols-5 gap-1.5 sm:flex sm:flex-wrap sm:gap-2">
-        {strip.map(([ymd, c]) => {
-          const d = new Date(`${ymd}T12:00:00`);
-          const on = ymd === day;
-          const top = ymd === data?.today ? "Hoy" : data && ymd === addDays(data.today, 1) ? "Mañana" : ymd === (data && addDays(data.today, -1)) ? "Ayer" : d.toLocaleDateString("es-ES", { weekday: "short" });
-          return (
-            <button key={ymd} type="button" onClick={() => setDate(ymd)} aria-pressed={on} className={`p-press relative flex w-full flex-col sm:w-[72px] sm:shrink-0 items-center rounded-2xl px-2 py-2.5 ${on ? "bg-[var(--p-brand)] text-white" : "bg-[var(--p-surface)] shadow-[0_1px_2px_rgba(0,0,0,0.04)]"}`}>
-              <span className={`text-xs font-semibold first-letter:uppercase ${on ? "text-white/85" : "text-[var(--p-muted)]"}`}>{top}</span>
-              <span className="text-xl font-semibold tabular-nums">{d.getDate()}</span>
-              <span className={`text-[11px] tabular-nums ${on ? "text-white/85" : c.count ? "text-[var(--p-ink)]" : "text-[var(--p-faint)]"}`}>{c.count ? `${c.count} res.` : "—"}</span>
-              {c.pending > 0 && <span className="absolute right-1.5 top-1.5 h-2.5 w-2.5 rounded-full bg-amber-500 ring-2 ring-white" aria-label="Con reservas por confirmar o nuevas" />}
-            </button>
-          );
-        })}
-        <button type="button" onClick={() => setPicking((v) => !v)} aria-expanded={picking} className={`p-press flex w-[72px] shrink-0 flex-col items-center justify-center rounded-2xl px-2 py-2.5 text-xs font-semibold shadow-[0_1px_2px_rgba(0,0,0,0.04)] ${picking || (day && data && !data.days[day]) ? "bg-[var(--p-brand)] text-white" : "bg-[var(--p-surface)] text-[var(--p-muted)]"}`}>
-          <span aria-hidden className="text-base">📅</span>
-          <span className="mt-1">{day && data && !data.days[day] ? new Date(`${day}T12:00:00`).toLocaleDateString("es-ES", { day: "numeric", month: "short" }) : "Otro día"}</span>
-        </button>
-      </div>
-
-      {picking && data && (
-        <div className="mt-3 rounded-2xl bg-[var(--p-surface)] p-4 shadow-[0_8px_24px_-12px_rgba(0,0,0,0.25)] ring-1 ring-black/5">
-          <MiniCalendar
-            value={day}
-            min={data.today}
-            counts={Object.fromEntries(Object.entries(data.days).map(([k, v]) => [k, v.count]))}
-            onPick={(ymd) => {
-              setDate(ymd);
-              setPicking(false);
-            }}
-          />
+      {data && (
+        <div className="mt-5 rounded-2xl bg-[var(--p-surface)] p-3 sm:p-5 shadow-[0_1px_2px_rgba(0,0,0,0.04)]">
+          <div className="mb-2 flex items-center justify-between">
+            <span className="text-xs font-medium text-[var(--p-muted)]">Calendario de reservas</span>
+            <button type="button" className={secondary} onClick={() => { setDate(data.today); setCalendarMonth(data.today.slice(0, 7)); }}>Hoy</button>
+          </div>
+          <MiniCalendar value={day} min="1900-01-01" month={calendarMonth ?? data.date.slice(0, 7)}
+            onMonthChange={setCalendarMonth} counts={Object.fromEntries(Object.entries(data.days).map(([k, v]) => [k, v.count]))}
+            onPick={setDate} />
         </div>
       )}
 
