@@ -1765,3 +1765,22 @@ model AttendanceState {
 
   @@id([tenantId, userId])
 }
+
+
+// Immutable audit snapshot of a transfer between open table accounts.
+model TableTransfer {
+  id String @id @default(cuid())
+  tenantId String
+  storeId String
+  fromOrderId String
+  toOrderId String
+  employeeId String
+  requestId String
+  lines Json
+  createdAt DateTime @default(now())
+
+  @@unique([tenantId, requestId])
+  @@index([tenantId, storeId, createdAt])
+  @@index([tenantId, fromOrderId])
+  @@index([tenantId, toOrderId])
+}
