@@ -47,7 +47,6 @@ export default function Reservas({ tenant }: { tenant: string }) {
           <Toggle checked={r.enabled} onChange={(v) => set({ enabled: v })} label="Aceptar reservas desde la tienda" hint="Sale el botón «Reservar mesa» en tu carta. Las reservas por teléfono las apuntas en Reservas aunque esto esté apagado." />
           <Toggle checked={r.autoConfirm} onChange={(v) => set({ autoConfirm: v })} label="Confirmarlas al momento" hint="Si lo apagas, cada reserva queda pendiente hasta que la aceptes en Reservas." />
           <Toggle checked={r.notifyEmail} onChange={(v) => set({ notifyEmail: v })} label="Avisarme por email de cada reserva" hint="Al email de Información del negocio." />
-          <Toggle checked={r.remindEmail} onChange={(v) => set({ remindEmail: v })} label="Recordatorio al cliente el día antes" hint="Le llega un email por la mañana con «Confirmo que vamos» o «Cancelar». En Reservas verás quién confirmó." />
           <Toggle checked={r.waitlist} onChange={(v) => set({ waitlist: v })} label="Lista de espera cuando esté completo" hint="El cliente puede apuntarse a una hora llena. Si alguien cancela, le avisamos por email para que reserve." />
         </div>
         {r.enabled && (
@@ -56,6 +55,26 @@ export default function Reservas({ tenant }: { tenant: string }) {
             <button type="button" className={ghostBtn} onClick={() => navigator.clipboard?.writeText(link).then(() => toast("Enlace copiado")).catch(() => toast("Selecciona el enlace y cópialo", false))}>Copiar enlace</button>
           </div>
         )}
+      </Card>
+
+      <Card title="NORA Connect" description="Acompaña a tus clientes en cada etapa de su visita.">
+        <div className="space-y-4">
+          <div className="rounded-xl border border-[var(--p-line)] p-4">
+            <p className="text-xs font-semibold uppercase tracking-wide text-[var(--p-muted)]">01 · Antes de la visita</p>
+            <div className="divide-y divide-[var(--p-line)]">
+              <Toggle checked={r.confirmationEmail !== false} onChange={(v) => set({ confirmationEmail: v })} label="Confirmación y solicitud" hint="Correo con los datos y enlace de la reserva." />
+              <Toggle checked={r.remindEmail} onChange={(v) => set({ remindEmail: v })} label="Recordatorio de asistencia" hint="Correo el día antes con opciones de confirmar o cancelar." />
+              <Toggle checked={r.waitlistEmail !== false} onChange={(v) => set({ waitlistEmail: v })} label="Recuperación de mesas libres" hint="Avisos de inscripción y disponibilidad en lista de espera." />
+              <Toggle checked={r.cancellationEmail !== false} onChange={(v) => set({ cancellationEmail: v })} label="Cancelación" hint="Informa al cliente cuando se cancela su reserva." />
+            </div>
+          </div>
+          <div className="rounded-xl border border-[var(--p-line)] p-4">
+            <p className="text-xs font-semibold uppercase tracking-wide text-[var(--p-muted)]">Canales de comunicación</p>
+            <p className="mt-2 text-sm font-medium">Correo electrónico</p>
+            <p className="text-xs text-[var(--p-muted)]">Utiliza el servicio de correo configurado en NORA.</p>
+            <p className="mt-3 text-sm text-[var(--p-muted)]">SMS y WhatsApp · Requieren conexión con un proveedor.</p>
+          </div>
+        </div>
       </Card>
 
       <Card title="Reglas" description="Las horas se ofrecen dentro de tu horario de apertura (Horario y zonas), sin reservas en la última media hora.">
