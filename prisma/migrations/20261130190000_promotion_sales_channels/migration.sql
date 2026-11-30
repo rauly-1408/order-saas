@@ -1,0 +1,1 @@
+ALTER TABLE "Promotion" ADD COLUMN "salesChannels" TEXT[] NOT NULL DEFAULT ARRAY[]::TEXT[];
