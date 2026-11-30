@@ -462,7 +462,7 @@ async function loadOrder(orderId: string): Promise<OrderForPrint | null> {
 // Lo que sale de cada impresora para la comanda y/o el ticket de un pedido.
 // Lo usan la cola (enqueueOrderPrints) y la vista previa, así que coinciden siempre.
 type OrderPrint = { kind: "KITCHEN" | "RECEIPT"; printer: Printer; data: Uint8Array; copies: number };
-async function orderPrints(orderId: string, kinds: ("KITCHEN" | "RECEIPT")[], opts: { reprint?: boolean } = {}): Promise<{ order: OrderForPrint; prints: OrderPrint[] } | null> {
+async function orderPrints(orderId: string, kinds: ("KITCHEN" | "RECEIPT")[], opts: { reprint?: boolean; drawer?: boolean } = {}): Promise<{ order: OrderForPrint; prints: OrderPrint[] } | null> {
   const o = await loadOrder(orderId);
   if (!o) return null;
   const cfg = readPrinting(o.tenant.settings);
@@ -477,7 +477,7 @@ async function orderPrints(orderId: string, kinds: ("KITCHEN" | "RECEIPT")[], op
       // Comanda: solo lo de las categorías de esta impresora (si no le toca nada, no se imprime).
       const lines = kind === "KITCHEN" && cats ? linesForPrinter(o.items, p, cats) : null;
       if (lines && !lines.length) continue;
-      const data = kind === "KITCHEN" ? renderKitchen(o, p, lines ? { lines } : {}) : await receiptBytes(o, p, { drawer: !opts.reprint });
+      const data = kind === "KITCHEN" ? renderKitchen(o, p, lines ? { lines } : {}) : await receiptBytes(o, p, { drawer: !opts.reprint && opts.drawer !== false });
       prints.push({ kind, printer: p, data, copies: kind === "KITCHEN" ? p.copies : 1 });
     }
   }
@@ -486,7 +486,7 @@ async function orderPrints(orderId: string, kinds: ("KITCHEN" | "RECEIPT")[], op
 
 // Encola la comanda y/o el ticket de un pedido en las impresoras con ese uso.
 // Devuelve los ids de los trabajos (para seguir si ya se han impreso).
-export async function enqueueOrderPrintJobs(orderId: string, kinds: ("KITCHEN" | "RECEIPT")[], opts: { reprint?: boolean } = {}): Promise<string[]> {
+export async function enqueueOrderPrintJobs(orderId: string, kinds: ("KITCHEN" | "RECEIPT")[], opts: { reprint?: boolean; drawer?: boolean } = {}): Promise<string[]> {
   const r = await orderPrints(orderId, kinds, opts);
   if (!r?.prints.length) return [];
   const data: Prisma.PrintJobCreateManyInput[] = r.prints.flatMap((x) =>
@@ -494,7 +494,7 @@ export async function enqueueOrderPrintJobs(orderId: string, kinds: ("KITCHEN" |
   );
   return (await prisma.printJob.createManyAndReturn({ data, select: { id: true } })).map((j) => j.id);
 }
-export async function enqueueOrderPrints(orderId: string, kinds: ("KITCHEN" | "RECEIPT")[], opts: { reprint?: boolean } = {}): Promise<number> {
+export async function enqueueOrderPrints(orderId: string, kinds: ("KITCHEN" | "RECEIPT")[], opts: { reprint?: boolean; drawer?: boolean } = {}): Promise<number> {
   return (await enqueueOrderPrintJobs(orderId, kinds, opts)).length;
 }
 
@@ -521,7 +521,7 @@ export async function previewOrderPrint(orderId: string, kind: "KITCHEN" | "RECE
 }
 
 // Al entrar un pedido (ya pagado si era online): comanda; y ticket si se cobró en la Caja.
-export async function printOnNewOrder(orderId: string): Promise<void> {
+export async function printOnNewOrder(orderId: string, drawer = true): Promise<void> {
   try {
     const o = await prisma.order.findUnique({ where: { id: orderId }, select: { status: true, source: true, paymentStatus: true, kitchenAt: true, tenant: { select: { settings: true } } } });
     if (!o || o.status === "AWAITING_PAYMENT" || o.status === "CANCELLED") return;
@@ -534,7 +534,7 @@ export async function printOnNewOrder(orderId: string): Promise<void> {
       if (o.kitchenAt) await prisma.order.update({ where: { id: orderId }, data: { kitchenPrintedAt: new Date() } });
     }
     if (cfg.autoReceipt && o.source !== "ONLINE" && o.paymentStatus === "PAID") kinds.push("RECEIPT");
-    if (kinds.length) await enqueueOrderPrints(orderId, kinds);
+    if (kinds.length) await enqueueOrderPrints(orderId, kinds, { drawer });
   } catch (err) {
     console.error("[printOnNewOrder]", err instanceof Error ? err.message : err);
   }
@@ -569,10 +569,10 @@ export async function enqueueTablePrint(orderId: string, what: { kind: "ROUND"; 
 }
 
 // Mesas: al cobrar, el ticket (factura simplificada) si se imprime solo al cobrar.
-export async function printTablePayment(orderId: string): Promise<void> {
+export async function printTablePayment(orderId: string, drawer = true): Promise<void> {
   try {
     const o = await prisma.order.findUnique({ where: { id: orderId }, select: { tenant: { select: { settings: true } } } });
-    if (o && readPrinting(o.tenant.settings).autoReceipt) await enqueueOrderPrints(orderId, ["RECEIPT"]);
+    if (o && readPrinting(o.tenant.settings).autoReceipt) await enqueueOrderPrints(orderId, ["RECEIPT"], { drawer });
   } catch (err) {
     console.error("[printTablePayment]", err instanceof Error ? err.message : err);
   }
@@ -599,6 +599,7 @@ export type ClosingSummary = {
   discountCents?: number;
   cancelled?: number;
   refundedCents?: number;
+  cashRefundsCents?: number;
   taxRate?: number;
   baseCents?: number;
   taxCents?: number;
@@ -633,7 +634,8 @@ function salesBlock(t: Escpos, sm: ClosingSummary, detail = true) {
   if (sm.tipsCents) t.row("Propinas", euros(sm.tipsCents));
   if (sm.discountCents) t.row("Descuentos", euros(sm.discountCents));
   if (sm.invitedCents) t.row(`Invitaciones (${(sm.invitations ?? []).reduce((a, i) => a + i.quantity, 0)})`, euros(sm.invitedCents));
-  if (sm.cancelled) t.row(`Cancelados (${sm.cancelled})`, sm.refundedCents ? `dev. ${euros(sm.refundedCents)}` : "");
+  if (sm.cancelled) t.row("Cancelados", String(sm.cancelled));
+  if (sm.refundedCents) t.row("Devoluciones", euros(sm.refundedCents));
 }
 
 function invitationsBlock(t: Escpos, sm: ClosingSummary) {
@@ -660,6 +662,7 @@ export function renderShift(sh: ShiftForPrint & { tenantName: string; storeName:
   t.row("+ Ventas en efectivo", euros(sh.summary.byPayment.CASH ?? 0));
   if (sh.summary.inCents) t.row("+ Entradas", euros(sh.summary.inCents));
   if (sh.summary.outCents) t.row("- Salidas", euros(sh.summary.outCents));
+  if (sh.summary.cashRefundsCents) t.row("- Devoluciones en efectivo", euros(sh.summary.cashRefundsCents));
   t.bold(true).row("Debería haber", euros(sh.expectedCashCents)).bold(false);
   t.row("Contado", euros(sh.countedCashCents));
   t.bold(true).size(1, 2).row(sh.differenceCents === 0 ? "Cuadra" : sh.differenceCents > 0 ? "Sobra" : "Falta", euros(Math.abs(sh.differenceCents))).size(1, 1).bold(false);
@@ -726,8 +729,10 @@ export function renderClosing(
   t.row("+ Ventas en efectivo", euros(c.summary.byPayment.CASH ?? 0));
   if (c.summary.inCents) t.row("+ Entradas", euros(c.summary.inCents));
   if (c.summary.outCents) t.row("- Salidas", euros(c.summary.outCents));
+  if (c.summary.cashRefundsCents) t.row("- Devoluciones en efectivo", euros(c.summary.cashRefundsCents));
+  t.row("Debería haber", euros(c.expectedCashCents));
   if (c.countedCashCents != null) t.row("Contado al cerrar", euros(c.countedCashCents));
-  else t.bold(true).row("Debería haber", euros(c.expectedCashCents)).bold(false);
+
   if (c.differenceCents != null) {
     t.bold(true).size(1, 2).row(c.differenceCents === 0 ? "Cuadre perfecto" : c.differenceCents > 0 ? "Sobra en el día" : "Descuadre del día", c.differenceCents === 0 ? "" : euros(Math.abs(c.differenceCents))).size(1, 1).bold(false);
   }
@@ -745,6 +750,19 @@ async function receiptPrinters(tenantId: string, storeId: string) {
   const cfg = readPrinting(tenant.settings);
   const printers = cfg.agentToken ? cfg.printers.filter((x) => x.roles.includes("receipt") && (!x.storeId || x.storeId === storeId)) : [];
   return { printers, skipPreview: cfg.skipPreview, tenantName: tenant.name, storeName: store?.name ?? "", tz: tenantTimeZone(tenant.settings) };
+}
+
+export async function enqueueCashDrawer(tenantId: string, storeId: string, db: Prisma.TransactionClient, printerId?: string | null): Promise<string | null> {
+  const config = await receiptPrinters(tenantId, storeId);
+  const p = printerId
+    ? config?.printers.find((printer) => printer.id === printerId && printer.drawer && printer.storeId === storeId)
+    : config?.printers.find((printer) => printer.drawer && printer.storeId === storeId) ?? config?.printers.find((printer) => printer.drawer);
+  if (!p) return null;
+  const job = await db.printJob.create({
+    data: { tenantId, kind: "RECEIPT", printerId: p.id, host: p.host, port: p.port, data: Buffer.from(new Escpos().drawer().bytes()) },
+    select: { id: true },
+  });
+  return job.id;
 }
 
 const shiftForPrint = (sh: { number: number; startedAt: Date; endedAt: Date; startedByName: string | null; closedByName: string | null; openingCashCents: number; expectedCashCents: number; countedCashCents: number; differenceCents: number; summary: unknown; notes: string | null }): ShiftForPrint => ({ ...sh, summary: sh.summary as ClosingSummary });

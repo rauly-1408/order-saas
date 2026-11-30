@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { prisma } from "@/app/lib/prisma";
 import { getSession } from "@/app/lib/auth";
+import CashTerminalControls from "./caja/CashTerminalControls";
 import CashTerminalIdle from "./CashTerminalIdle";
 import { accessOf, canManageTenant, puestoLabel } from "@/app/lib/roles";
 import { Anton, Inter } from "next/font/google";
@@ -65,6 +66,7 @@ export default async function AdminLayout({
     redirect(`/admin/${tenant}/login`);
   }
 
+  const operator = session.terminalId ? await prisma.user.findUnique({ where: { id: session.userId }, select: { name: true } }) : null;
   const tenantName = tenantData.name;
   const ownBrand = isOwnBrand(tenant); // Estafetén y su franquicia: sin marca NorApp
   const access = accessOf(session); // qué pantallas del día a día ve su puesto
@@ -75,10 +77,14 @@ export default async function AdminLayout({
   return (
     <div data-shared-terminal={session.terminalId ? "" : undefined} className={`panel ${inter.variable} ${display.variable} ${brandFontsClass} flex min-h-screen`} style={panelCssVars(panelBrand(branding))}>
       {!ownBrand && !session.terminalId && <DailySplash />}
-      <AdminSidebar tenant={tenant} tenantName={tenantName} logoUrl={logoUrl} user={{ email: session.email, puesto: puestoLabel(session) }} ownBrand={ownBrand} canManage={canManageTenant(session.role)} seesTakings={Boolean(session.seesTakings)} areas={{ pedidos: access.pedidos, caja: access.caja, mesas: access.mesas, facturas: access.facturas }} />
+      <AdminSidebar tenant={tenant} tenantName={tenantName} logoUrl={logoUrl} user={{ email: session.email, puesto: puestoLabel(session) }} ownBrand={ownBrand} canManage={canManageTenant(session.role)} seesTakings={Boolean(session.seesTakings)} areas={{ pedidos: access.pedidos, caja: access.caja, mesas: access.mesas, facturas: access.facturas, reports: access.reports }} />
       {/* pt-20 en móvil deja sitio a la barra superior fija */}
       <main className="min-w-0 flex-1 overflow-y-auto px-4 pt-20 pb-12 lg:px-10 lg:pt-10">
-        <div className="p-page mx-auto max-w-6xl">{session.tenantId === tenantData.id && !canManageTenant(session.role) && <details className="mb-4 rounded-xl border border-[var(--p-line)] p-3"><summary className="cursor-pointer text-sm font-semibold">Mi jornada · Fichar</summary><div className="mt-3"><AttendanceCard tenant={tenant} /></div></details>}{children}</div>
+        <div className="p-page mx-auto max-w-6xl">
+          {session.terminalId && <CashTerminalControls tenant={tenant} operator={operator?.name || session.email.split("@")[0] || "Empleado"} stores={[]} registered />}
+          {session.tenantId === tenantData.id && !canManageTenant(session.role) && <details className="mb-4 rounded-xl border border-[var(--p-line)] p-3"><summary className="cursor-pointer text-sm font-semibold">Mi jornada · Fichar</summary><div className="mt-3"><AttendanceCard tenant={tenant} /></div></details>}
+          {children}
+        </div>
       </main>
       <OrderAlerts tenant={tenant} canManage={canManageTenant(session.role)} />
       <DragScroll />

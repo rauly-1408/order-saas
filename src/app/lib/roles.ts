@@ -27,7 +27,32 @@ export const PUESTOS: { key: Puesto; label: string; hint: string }[] = [
 export const puestoOf = (u: { role: string; position?: string | null }): Puesto => (canManageTenant(u.role) ? "GERENTE" : (asPosition(u.position) ?? "CAJA"));
 export const puestoLabel = (u: { role: string; position?: string | null }) => (u.role === "SUPERADMIN" ? "Soporte de la plataforma" : PUESTOS.find((p) => p.key === puestoOf(u))!.label);
 
-export type Access = {
+export const EMPLOYEE_PERMISSIONS = {
+  caja: "Acceso a Caja",
+  cobrar: "Realizar cobros",
+  discounts: "Aplicar descuentos",
+  anular: "Anular pedidos",
+  refunds: "Realizar devoluciones",
+  drawer: "Abrir el cajón de efectivo",
+  cashShift: "Abrir caja y cerrar turnos",
+  cierreDia: "Cerrar caja del día",
+  reopen: "Reabrir jornadas",
+  takings: "Consultar recaudación",
+  facturas: "Acceder a facturas",
+  reports: "Acceder a informes",
+} as const;
+
+export type EmployeePermission = keyof typeof EMPLOYEE_PERMISSIONS;
+export type EmployeePermissions = Partial<Record<EmployeePermission, boolean>>;
+
+export function parseEmployeePermissions(value: unknown): EmployeePermissions | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const entries = Object.entries(value);
+  if (entries.some(([key, enabled]) => !Object.hasOwn(EMPLOYEE_PERMISSIONS, key) || typeof enabled !== "boolean")) return null;
+  return Object.fromEntries(entries);
+}
+
+export type Access = Record<EmployeePermission, boolean> & {
   manager: boolean; // gerente: todo
   pedidos: boolean;
   caja: boolean;
@@ -44,18 +69,29 @@ export type Access = {
 // Caja prestada: vigente si no ha caducado.
 export const cajaPrestada = (u: { cajaUntil?: Date | string | null }, now = new Date()) => !!u.cajaUntil && new Date(u.cajaUntil) > now;
 
-export function accessOf(u: { role: string; position?: string | null; canCharge?: boolean | null; cajaUntil?: Date | string | null; cajaCloseDay?: boolean | null }): Access {
-  const a = baseAccess(u);
-  // El encargado o el gerente puede prestar la caja a un camarero (abrir y
-  // cerrar turno) y, si quiere, también el cierre del día.
-  if (!a.manager && !a.station && cajaPrestada(u)) {
-    const prestada = !a.caja;
-    return { ...a, caja: true, facturas: true, cobrar: true, cierreDia: a.cierreDia || !!u.cajaCloseDay, prestada };
-  }
-  return a;
+export function canCancelOrder(user: Parameters<typeof accessOf>[0]): boolean {
+  const access = accessOf(user);
+  return access.manager || (parseEmployeePermissions(user.employeePermissions)?.anular ?? (access.anular || access.caja));
 }
 
-function baseAccess(u: { role: string; position?: string | null; canCharge?: boolean | null }): Access {
+export function accessOf(u: { role: string; position?: string | null; canCharge?: boolean | null; cajaUntil?: Date | string | null; cajaCloseDay?: boolean | null; seesTakings?: boolean; employeePermissions?: unknown }): Access {
+  const base = baseAccess(u);
+  let access = { ...base, discounts: base.manager || base.anular, refunds: base.manager || base.anular || base.caja, drawer: base.manager || base.caja, cashShift: base.manager || base.caja, reopen: base.manager, takings: u.role === "SUPERADMIN" || Boolean(u.seesTakings), reports: base.manager };
+  if (!base.manager && !base.station && cajaPrestada(u)) {
+    access = { ...access, caja: true, cobrar: true, facturas: true, cashShift: true, drawer: true, cierreDia: base.cierreDia || !!u.cajaCloseDay, prestada: !base.caja };
+  }
+  if (!base.manager) {
+    const overrides = parseEmployeePermissions(u.employeePermissions) ?? {};
+    access = { ...access, ...overrides };
+    // Conserva la restricción de las pantallas de estación; un permiso
+    // individual amplía lo explícitamente concedido, nunca el rol de gerente.
+    if (!access.caja && access.home === "caja") access.home = access.mesas ? "mesas" : "pedidos";
+    if (access.caja && access.station) access.home = "caja";
+  }
+  return access;
+}
+
+function baseAccess(u: { role: string; position?: string | null; canCharge?: boolean | null }): Omit<Access, "discounts" | "refunds" | "drawer" | "cashShift" | "reopen" | "takings" | "reports"> {
   const puesto = puestoOf(u);
   const base = { manager: false, pedidos: true, caja: false, mesas: false, facturas: false, cobrar: false, anular: false, cierreDia: false, prestada: false, station: null };
   switch (puesto) {

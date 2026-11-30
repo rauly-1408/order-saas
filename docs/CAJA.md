@@ -1,5 +1,7 @@
 # Caja
 
+La [guía de Caja profesional](./CAJA-PROFESIONAL.md) documenta las cajas adicionales, el arqueo, los nuevos movimientos y la reconciliación fiscal. Las notas con fecha de esta página describen etapas anteriores.
+
 > **Vista previa de los cierres (2026-11-25):** «Imprimir resumen», «Imprimir detallado» e «Imprimir este turno» abren la misma vista previa que los tickets (`usePrintPreview().printReport`): el papel tal como saldrá, en qué impresora, y al imprimir si ha salido. API `GET/POST /api/admin/[tenant]/caja/informe` (`previewCashReport` / `enqueueCashReport` en `lib/printing.ts`). Respeta «Imprimir sin vista previa». La tarjeta de caja cerrada enseña el estado («Cerrada»), qué hacer y el último cierre con si cuadró.
 >
 > **Cliente y dirección en «＋ Nuevo pedido» (2026-11-25):** nombre y teléfono del cliente siempre a la vista arriba del pedido (para llevar, opcionales; a domicilio, teléfono obligatorio). La dirección a domicilio usa el mismo buscador que la tienda (`AddressInput` con `panel`, `GET /api/address/[tenant]`): CartoCiudad filtrado por la provincia del restaurante (`provincia_filter`, sacada de sus códigos postales: zonas de reparto, datos del negocio y locales) y con su ciudad primero. «＋ Cupón o nota» ya no lleva nombre ni teléfono.

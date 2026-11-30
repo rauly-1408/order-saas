@@ -36,6 +36,9 @@ export type CreateOrderInput = {
   // Caja: origen del pedido, «para comer aquí», quién lo tomó y efectivo entregado.
   source?: "ONLINE" | "COUNTER" | "PHONE";
   dineIn?: boolean;
+  auditActions?: string[];
+  registerId?: string | null;
+  cashRequestId?: string | null;
   createdByUserId?: string | null;
   cashTenderedCents?: number | null;
   cashPartCents?: number; // pago mixto (Caja): lo pagado en efectivo
@@ -50,8 +53,14 @@ export type CreateOrderInput = {
   costs?: boolean; // módulo Costes: también se gastan los consumibles por pedido
 };
 
+import { CashClosedError, cashSessionForPayment } from "./cashRegister";
+
 export async function createOrderWithNumber(input: CreateOrderInput) {
   return prisma.$transaction(async (tx) => {
+    const cash = input.auditActions?.includes("ORDER_COLLECT") && input.storeId
+      ? await cashSessionForPayment(tx, input.tenantId, input.storeId, input.registerId)
+      : null;
+    if (input.auditActions?.includes("ORDER_COLLECT") && !cash) throw new CashClosedError();
     const orderNumberAgg = await tx.order.aggregate({
       where: { tenantId: input.tenantId },
       _max: { orderNumber: true },
@@ -145,6 +154,8 @@ export async function createOrderWithNumber(input: CreateOrderInput) {
         channel: input.channel,
         source: input.source ?? "ONLINE",
         dineIn: input.dineIn ?? false,
+        cashSessionId: cash?.id,
+        cashRequestId: input.cashRequestId,
         createdByUserId: input.createdByUserId ?? null,
         cashTenderedCents: input.cashTenderedCents ?? null,
         cashPartCents: input.cashPartCents ?? 0,
@@ -183,6 +194,13 @@ export async function createOrderWithNumber(input: CreateOrderInput) {
       },
       include: { items: true },
     });
+
+    if (input.createdByUserId && input.auditActions?.length) {
+      const employeeId = input.createdByUserId;
+      await tx.employeeOperation.createMany({ data: input.auditActions.map((action) => ({
+        employeeId, tenantId: input.tenantId, storeId: input.storeId, action, targetId: order.id,
+      })) });
+    }
 
     // Atribución: si el cliente recibió una campaña hace poco, ese envío se
     // marca como convertido. Gana la campaña del cupón usado; si no, la última.

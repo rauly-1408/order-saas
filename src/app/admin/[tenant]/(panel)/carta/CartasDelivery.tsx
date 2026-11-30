@@ -146,6 +146,7 @@ export default function CartasDelivery({ tenant }: { tenant: string }) {
             className="mt-1 w-full rounded-xl bg-black/[0.04] px-3 py-2.5 text-lg font-semibold outline-none focus:ring-2 focus:ring-[var(--p-brand)]"
           />
           <WebDeliveryAssignment
+            key={`${list.id}:${list.webDelivery}`}
             assigned={list.webDelivery}
             anotherAssigned={data.lists.some((l) => l.id !== list.id && l.webDelivery)}
             busy={busy}
@@ -339,7 +340,6 @@ function ItemSheet({ tenant, list, product, onClose, onSaved }: { tenant: string
 
 function WebDeliveryAssignment({ assigned, anotherAssigned, busy, onSave }: { assigned: boolean; anotherAssigned: boolean; busy: boolean; onSave: (value: boolean) => Promise<void> }) {
   const [draft, setDraft] = useState(assigned);
-  useEffect(() => setDraft(assigned), [assigned]);
   const changed = draft !== assigned;
   return (
     <div className="mt-5 rounded-2xl border border-[var(--p-line)] p-3 sm:p-4">

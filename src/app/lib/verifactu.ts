@@ -6,6 +6,7 @@
 // Cada registro nace «PENDIENTE_ENVIO» y se envía a la AEAT en segundo plano con
 // el certificado digital del restaurante (lib/aeatSend.ts). Ver docs/VERIFACTU.md
 import { createHash } from "crypto";
+import type { Invoice, Prisma } from "@prisma/client";
 import { prisma } from "@/app/lib/prisma";
 import { normalizeTaxId, readBusiness, TAX_ID } from "@/app/lib/business";
 import { readTax } from "@/app/lib/storePolicies";
@@ -112,10 +113,11 @@ type RecordData = {
   rectifiedInvoiceId?: string | null;
   substitutedInvoiceId?: string | null;
   recipient?: Recipient | null;
+  cashRefundId?: string;
 };
 
-// Añade un registro al final de la cadena del emisor. Idempotente por (pedido, tipo).
-async function appendRecord(order: IssuedOrder, cfg: VerifactuSettings, d: RecordData) {
+// La serie y la cadena se asignan bajo el mismo bloqueo para todas las emisiones.
+async function appendRecordInTransaction(tx: Prisma.TransactionClient, order: IssuedOrder, cfg: VerifactuSettings, d: RecordData) {
   const biz = readBusiness(order.tenant.settings);
   const nif = (biz.taxId ?? "").replace(/\s|-/g, "").toUpperCase();
   const name = (biz.legalName ?? "").trim();
@@ -123,61 +125,105 @@ async function appendRecord(order: IssuedOrder, cfg: VerifactuSettings, d: Recor
   const tz = tenantTimeZone(order.tenant.settings);
 
   // Un registro detrás de otro: el bloqueo evita dos huellas sobre la misma anterior.
-  const rec = await prisma.$transaction(async (tx) => {
-    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${"verifactu:" + order.tenantId}))`;
-    const again = await tx.invoice.findUnique({ where: { orderId_invoiceType: { orderId: order.id, invoiceType: d.kind } } });
-    if (again) return again;
-    const prev = await tx.invoice.findFirst({ where: { tenantId: order.tenantId }, orderBy: { chainIndex: "desc" } });
-    const now = new Date();
-    const year = parts(now, tz).y;
-    const series = `${d.seriesLetter}${year}`;
-    const lastInSeries = await tx.invoice.findFirst({ where: { tenantId: order.tenantId, series }, orderBy: { number: "desc" }, select: { number: true } });
-    const number = (lastInSeries?.number ?? 0) + 1;
-    const numSerie = `${series}-${pad6(number)}`;
-    const issueDate = issueDateOf(now, tz);
-    const genTimestamp = timestampOf(now, tz);
-    const prevHash = prev?.hash ?? null;
-    const hash = altaHash({ nif, numSerie, issueDate, invoiceType: d.kind, taxCents: d.taxCents, totalCents: d.totalCents, prevHash, genTimestamp });
-    return tx.invoice.create({
-      data: {
-        tenantId: order.tenantId,
-        storeId: order.storeId,
-        orderId: order.id,
-        chainIndex: (prev?.chainIndex ?? 0) + 1,
-        invoiceType: d.kind,
-        series,
-        number,
-        numSerie,
-        issueDate,
-        genTimestamp,
-        issuerNif: nif,
-        issuerName: name,
-        taxRate: d.rate,
-        baseCents: d.baseCents,
-        taxCents: d.taxCents,
-        totalCents: d.totalCents,
-        rectifiedInvoiceId: d.rectifiedInvoiceId ?? null,
-        substitutedInvoiceId: d.substitutedInvoiceId ?? null,
-        recipientNif: d.recipient?.nif ?? null,
-        recipientName: d.recipient?.name ?? null,
-        recipientAddress: d.recipient?.address ?? null,
-        prevHash,
-        hash,
-        qrUrl: qrUrlOf(cfg.environment, nif, numSerie, issueDate, d.totalCents),
-        mode: cfg.mode,
-        environment: cfg.environment,
-      },
-    });
-  });
-  // A la AEAT en segundo plano (si falta el certificado, se queda pendiente).
-  if (rec.mode === "VERIFACTU" && rec.aeatStatus === "PENDIENTE_ENVIO") {
-    void import("@/app/lib/aeatSend").then((m) => m.queueAeatSend(order.tenantId)).catch(() => {});
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${"verifactu:" + order.tenantId}))`;
+  const again = await tx.invoice.findFirst({ where: { orderId: order.id, invoiceType: d.kind, cashRefundId: d.cashRefundId ?? null } });
+  if (again) return again;
+  if (["F1", "F3"].includes(d.kind) && await tx.invoice.findFirst({ where: { orderId: order.id, invoiceType: { in: ["R1", "R5"] } } })) {
+    throw new VerifactuError("Este pedido está devuelto: no se puede sustituir su factura");
   }
-  return rec;
+  const prev = await tx.invoice.findFirst({ where: { tenantId: order.tenantId }, orderBy: { chainIndex: "desc" } });
+  const now = new Date();
+  const year = parts(now, tz).y;
+  const series = `${d.seriesLetter}${year}`;
+  const lastInSeries = await tx.invoice.findFirst({ where: { tenantId: order.tenantId, series }, orderBy: { number: "desc" }, select: { number: true } });
+  const number = (lastInSeries?.number ?? 0) + 1;
+  const numSerie = `${series}-${pad6(number)}`;
+  const issueDate = issueDateOf(now, tz);
+  const genTimestamp = timestampOf(now, tz);
+  const prevHash = prev?.hash ?? null;
+  const hash = altaHash({ nif, numSerie, issueDate, invoiceType: d.kind, taxCents: d.taxCents, totalCents: d.totalCents, prevHash, genTimestamp });
+  return tx.invoice.create({
+    data: {
+      tenantId: order.tenantId,
+      storeId: order.storeId,
+      orderId: order.id,
+      chainIndex: (prev?.chainIndex ?? 0) + 1,
+      invoiceType: d.kind,
+      series,
+      number,
+      numSerie,
+      issueDate,
+      genTimestamp,
+      issuerNif: nif,
+      issuerName: name,
+      taxRate: d.rate,
+      baseCents: d.baseCents,
+      taxCents: d.taxCents,
+      totalCents: d.totalCents,
+      cashRefundId: d.cashRefundId,
+      rectifiedInvoiceId: d.rectifiedInvoiceId ?? null,
+      substitutedInvoiceId: d.substitutedInvoiceId ?? null,
+      recipientNif: d.recipient?.nif ?? null,
+      recipientName: d.recipient?.name ?? null,
+      recipientAddress: d.recipient?.address ?? null,
+      prevHash,
+      hash,
+      qrUrl: qrUrlOf(cfg.environment, nif, numSerie, issueDate, d.totalCents),
+      mode: cfg.mode,
+      environment: cfg.environment,
+    },
+  });
+}
+
+export async function queueInvoiceSubmission(rec: Pick<Invoice, "tenantId" | "mode" | "aeatStatus">) {
+  if (rec.mode === "VERIFACTU" && rec.aeatStatus === "PENDIENTE_ENVIO") {
+    await import("@/app/lib/aeatSend").then((module) => module.queueAeatSend(rec.tenantId)).catch(() => {});
+  }
+}
+
+async function appendRecord(order: IssuedOrder, cfg: VerifactuSettings, data: RecordData) {
+  const invoice = await prisma.$transaction((tx) => appendRecordInTransaction(tx, order, cfg, data));
+  void queueInvoiceSubmission(invoice);
+  return invoice;
 }
 
 const FULL_TYPES = ["F1", "F3"];
 const orderSelect = { id: true, tenantId: true, storeId: true, paymentStatus: true, status: true, totalCents: true, tipCents: true, giftCardCents: true, invoices: true, tenant: { select: { settings: true } } } as const;
+
+// El importe gravado se reparte acumulativamente para que una serie de
+// devoluciones nunca pierda ni duplique céntimos de base o cuota.
+function correctionAmounts(original: Invoice, returned: { totalCents: number; baseCents: number }, amountCents: number) {
+  const target = -returned.totalCents + amountCents;
+  if (amountCents <= 0 || target > original.totalCents) throw new VerifactuError("La devolución supera el importe fiscal pendiente");
+  const cumulativeBase = Math.round(original.baseCents * target / original.totalCents);
+  const baseCents = -cumulativeBase - returned.baseCents;
+  return { baseCents, taxCents: -amountCents - baseCents, totalCents: -amountCents };
+}
+
+export async function rectifyCashRefund(tx: Prisma.TransactionClient, order: IssuedOrder, cashRefundId: string, amountCents: number) {
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${"verifactu:" + order.tenantId}))`;
+  const cfg = readVerifactu(order.tenant.settings);
+  const invoices = await tx.invoice.findMany({ where: { orderId: order.id, tenantId: order.tenantId } });
+  if (!cfg.enabled && !invoices.length) return null;
+  if (!cfg.enabled) throw new VerifactuError("Activa la facturación antes de rectificar un documento emitido");
+  const existing = invoices.find((invoice) => invoice.cashRefundId === cashRefundId);
+  if (existing) return existing;
+  const full = invoices.find((invoice) => FULL_TYPES.includes(invoice.invoiceType));
+  const original = full ?? invoices.find((invoice) => invoice.invoiceType === "F2");
+  if (!original) throw new VerifactuError("El pedido necesita una factura emitida antes de devolver el cobro");
+  const issuer = normalizeTaxId(readBusiness(order.tenant.settings).taxId ?? "");
+  if (original.environment !== cfg.environment || original.mode !== cfg.mode || original.issuerNif !== issuer) {
+    throw new VerifactuError("La configuración fiscal difiere de la factura original");
+  }
+  const returned = invoices.filter((invoice) => invoice.rectifiedInvoiceId === original.id).reduce(
+    (total, invoice) => ({ totalCents: total.totalCents + invoice.totalCents, baseCents: total.baseCents + invoice.baseCents }),
+    { totalCents: 0, baseCents: 0 },
+  );
+  return appendRecordInTransaction(tx, order, cfg, {
+    kind: full ? "R1" : "R5", seriesLetter: "R", rate: original.taxRate,
+    ...correctionAmounts(original, returned, amountCents), rectifiedInvoiceId: original.id, cashRefundId,
+  });
+}
 
 // Emite la factura simplificada (F2) de un pedido cobrado o, con kind R5, la
 // rectificativa de uno ya facturado (R1 si tenía factura completa). Idempotente:
@@ -198,14 +244,26 @@ export async function issueInvoice(orderId: string, kind: "F2" | "R5" = "F2") {
     return appendRecord(order, cfg, { kind: "F2", seriesLetter: cfg.seriesPrefix, rate, ...splitTax(total, rate), totalCents: total });
   }
 
-  // Se rectifica la factura vigente: la completa si se hizo, si no la simplificada.
-  const full = order.invoices.find((i) => FULL_TYPES.includes(i.invoiceType)) ?? null;
-  const original = full ?? order.invoices.find((i) => i.invoiceType === "F2") ?? null;
-  if (!original) return null; // no hay nada que rectificar
-  const rKind = full ? "R1" : "R5";
-  const existing = order.invoices.find((i) => i.invoiceType === rKind);
-  if (existing) return existing;
-  return appendRecord(order, cfg, { kind: rKind, seriesLetter: "R", rate: original.taxRate, baseCents: -original.baseCents, taxCents: -original.taxCents, totalCents: -original.totalCents, rectifiedInvoiceId: original.id });
+  const rectified = await prisma.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${"verifactu:" + order.tenantId}))`;
+    const invoices = await tx.invoice.findMany({ where: { orderId: order.id } });
+    const full = invoices.find((invoice) => FULL_TYPES.includes(invoice.invoiceType));
+    const original = full ?? invoices.find((invoice) => invoice.invoiceType === "F2");
+    if (!original) return null;
+    const kind = full ? "R1" : "R5";
+    const existing = invoices.find((invoice) => invoice.invoiceType === kind && !invoice.cashRefundId);
+    if (existing) return existing;
+    const returned = invoices.filter((invoice) => invoice.rectifiedInvoiceId === original.id).reduce(
+      (total, invoice) => ({ totalCents: total.totalCents + invoice.totalCents, baseCents: total.baseCents + invoice.baseCents }),
+      { totalCents: 0, baseCents: 0 },
+    );
+    const remaining = original.totalCents + returned.totalCents;
+    if (remaining <= 0) return null;
+    return appendRecordInTransaction(tx, order, cfg, { kind, seriesLetter: "R", rate: original.taxRate,
+      ...correctionAmounts(original, returned, remaining), rectifiedInvoiceId: original.id });
+  });
+  if (rectified) void queueInvoiceSubmission(rectified);
+  return rectified;
 }
 
 // ─── Factura completa a nombre del cliente ─────────────────────────────────

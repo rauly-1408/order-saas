@@ -19,6 +19,7 @@ export type SessionPayload = {
   cajaUntil?: Date | string | null; // caja prestada hasta (se lee de la base de datos)
   cajaCloseDay?: boolean; // con la caja prestada, también el cierre del día
   stationCategoryIds?: string[]; // cocina y barra: sus secciones de la carta (se lee de la base de datos)
+  employeePermissions?: import("./roles").EmployeePermissions;
   issuedAt?: number; // segundos (iat): las sesiones anteriores a un cambio de contraseña no valen
   terminalId?: string;
   terminalNonce?: string;

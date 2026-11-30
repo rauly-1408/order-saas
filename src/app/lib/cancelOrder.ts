@@ -7,6 +7,7 @@ import type { CancelReason, CancelledBy, Order } from "@prisma/client";
 import { prisma } from "@/app/lib/prisma";
 import { returnOrderStock } from "@/app/lib/inventory";
 import { cancelCourier } from "@/app/lib/couriers";
+import { lockCashStore } from "./cashRegister";
 import { refundOrder } from "@/app/lib/gateways";
 import { restoreGiftCard } from "@/app/lib/giftCards";
 import { issueInvoiceSafe } from "@/app/lib/verifactu";
@@ -37,24 +38,37 @@ export function customerCanCancel(order: Pick<Order, "status" | "scheduledFor">,
   return order.scheduledFor.getTime() - now.getTime() >= SCHEDULED_CANCEL_MARGIN_MS;
 }
 
+export class RefundPermissionError extends Error {}
+
 export type CancelResult = { order: Order; courier: Awaited<ReturnType<typeof cancelCourier>>; refundError: string | null };
 
 // Cancela y deshace todo. Lanza si el pedido no existe o ya no se puede cancelar.
-export async function cancelOrder(orderId: string, by: CancelledBy, reason: CancelReason | null = null): Promise<CancelResult> {
-  const updated = await prisma.$transaction(async (tx) => {
+export async function cancelOrder(orderId: string, by: CancelledBy, reason: CancelReason | null = null, options?: {
+  requireUnpaid?: boolean;
+  settleInPerson?: (tx: import("@prisma/client").Prisma.TransactionClient, order: Order) => Promise<boolean>;
+  onCancel?: (tx: import("@prisma/client").Prisma.TransactionClient, order: Order) => Promise<unknown>;
+}): Promise<CancelResult> {
+  const { updated, settled } = await prisma.$transaction(async (tx) => {
+    const scope = await tx.order.findUnique({ where: { id: orderId }, select: { storeId: true } });
+    if (scope?.storeId) await lockCashStore(tx, scope.storeId);
     const order = await tx.order.findUnique({ where: { id: orderId } });
     if (!order) throw new Error("Pedido no encontrado");
     if (!(CANCELLABLE as readonly string[]).includes(order.status)) throw new Error(`Transicion invalida: ${order.status} -> CANCELLED`);
+    if (options?.requireUnpaid && order.paymentStatus === "PAID") throw new RefundPermissionError();
     // Cambio condicionado al estado leído: dos cancelaciones a la vez (panel y
     // cliente, o dos toques) no pueden devolver dos veces el stock ni la tarjeta regalo.
-    const r = await tx.order.updateMany({ where: { id: orderId, status: order.status }, data: { status: "CANCELLED", cancelledBy: by, cancelReason: reason } });
+    const r = await tx.order.updateMany({ where: { id: orderId, status: order.status, paymentStatus: order.paymentStatus }, data: { status: "CANCELLED", cancelledBy: by, cancelReason: reason } });
     if (r.count === 0) throw new Error("Transicion invalida: el pedido acaba de cambiar de estado");
     if ((STOCK_RETURNABLE as readonly string[]).includes(order.status)) await returnOrderStock(tx, order.tenantId, orderId);
     await restoreGiftCard(tx, order); // el saldo vuelve a la tarjeta regalo
-    return { ...order, status: "CANCELLED" as const, cancelledBy: by, cancelReason: reason };
+    await options?.onCancel?.(tx, order);
+    const settled = await options?.settleInPerson?.(tx, order) ?? false;
+    return { updated: { ...order, status: "CANCELLED" as const, cancelledBy: by, cancelReason: reason }, settled };
   });
   const courier = await cancelCourier(orderId); // viaje del repartidor externo, si lo había
-  const refundError = await refundOrder(orderId); // pagado online: se devuelve por la pasarela
-  after(() => issueInvoiceSafe(orderId, "R5")); // facturado: rectificativa
+  const refundError = settled
+    ? updated.paymentMethod === "CASH" ? "Devuelve el efectivo al cliente en caja." : "Devuelve al cliente el importe en efectivo y/o a través del datáfono o Bizum."
+    : await refundOrder(orderId); // pagado online: se devuelve por la pasarela
+  if (!settled) after(() => issueInvoiceSafe(orderId, "R5")); // facturado: rectificativa
   return { order: updated, courier, refundError };
 }

@@ -23,7 +23,10 @@ export type HoyOrder = {
   channel: "TAKEAWAY" | "DELIVERY";
   dineIn: boolean;
   paymentMethod: HoyPayment;
-  cashPartCents: number; // pago mixto: lo pagado en efectivo
+  cashPartCents: number;
+  returnedCashCents?: number;
+  returnedOtherCents?: number;
+  refunded?: boolean; // pago mixto: lo pagado en efectivo
   paid: boolean;
   status: string;
   totalCents: number;
@@ -58,6 +61,10 @@ export async function GET(req: NextRequest) {
     if (noArea) return noArea;
     if (!session.seesTakings) return NextResponse.json({ error: "No tienes permiso para ver lo recaudado" }, { status: 403 });
 
+    const local = new URL(req.url).searchParams.get("store") || session.storeId;
+    if (local && (session.storeId && local !== session.storeId || !await prisma.store.findFirst({ where: { id: local, tenantId: tenant.id } }))) {
+      return NextResponse.json({ error: "Local no autorizado" }, { status: 403 });
+    }
     const tz = tenantTimeZone(tenant.settings);
     const today = localParts(new Date(), tz).ymd;
     const asked = new URL(req.url).searchParams.get("fecha") ?? "";
@@ -85,7 +92,7 @@ export async function GET(req: NextRequest) {
       byText = { id: { in: hits.map((h) => h.id) } };
     }
     const rows = await prisma.order.findMany({
-      where: { tenantId: tenant.id, ...(byText ?? { createdAt: { gte: dayStart, lt: dayEnd } }), status: { not: "AWAITING_PAYMENT" }, ...(session.storeId ? { storeId: session.storeId } : {}) },
+      where: { tenantId: tenant.id, ...(byText ?? { createdAt: { gte: dayStart, lt: dayEnd } }), status: { not: "AWAITING_PAYMENT" }, ...(local ? { storeId: local } : {}) },
       orderBy: { createdAt: "desc" },
       select: { id: true, orderNumber: true, customerName: true, customerPhone: true, source: true, channel: true, dineIn: true, paymentMethod: true, cashPartCents: true, paymentStatus: true, status: true, totalCents: true, createdAt: true },
     });
@@ -93,18 +100,23 @@ export async function GET(req: NextRequest) {
     const byPayment: Record<HoyPayment, number> = { CASH: 0, CARD_TERMINAL: 0, BIZUM: 0, CARD: 0, IN_STORE: 0 };
     let sales = 0;
     let totalCents = 0;
+    const [refundsToday, refundsByOrder] = await Promise.all([
+      prisma.cashRefund.aggregate({ where: { tenantId: tenant.id, ...(local && { storeId: local }), createdAt: { gte: dayStart, lt: dayEnd } }, _sum: { cashCents: true, otherCents: true } }),
+      prisma.cashRefund.groupBy({ by: ["orderId"], where: { tenantId: tenant.id, orderId: { in: rows.map((order) => order.id) } }, _sum: { cashCents: true, otherCents: true } }),
+    ]);
+    const returned = new Map(refundsByOrder.map((refund) => [refund.orderId, refund._sum]));
     let pendingCents = 0;
     let cancelled = 0;
-    let refundedCents = 0;
+    let refundedCents = (refundsToday._sum.cashCents ?? 0) + (refundsToday._sum.otherCents ?? 0);
     for (const o of rows) {
       if (o.status === "CANCELLED") {
         cancelled++;
-        if (o.paymentStatus === "REFUNDED") refundedCents += o.totalCents;
+        if (o.paymentStatus === "REFUNDED" && !returned.has(o.id)) refundedCents += o.totalCents;
         continue;
       }
       sales++;
       totalCents += o.totalCents;
-      if (o.paymentStatus === "PAID") {
+      if (o.paymentStatus === "PAID" || o.paymentStatus === "REFUNDED") {
         // Pago mixto: la parte en efectivo va al efectivo y el resto a su método.
         const cashPart = o.paymentMethod === "CASH" ? 0 : o.cashPartCents;
         byPayment[o.paymentMethod] += o.totalCents - cashPart;
@@ -136,6 +148,9 @@ export async function GET(req: NextRequest) {
         paymentMethod: o.paymentMethod,
         cashPartCents: o.paymentMethod === "CASH" ? 0 : o.cashPartCents,
         paid: o.paymentStatus === "PAID",
+        refunded: o.paymentStatus === "REFUNDED",
+        returnedCashCents: returned.get(o.id)?.cashCents ?? 0,
+        returnedOtherCents: returned.get(o.id)?.otherCents ?? 0,
         status: o.status,
         totalCents: o.totalCents,
         createdAt: o.createdAt.toISOString(),

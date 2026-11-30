@@ -1,5 +1,6 @@
 import type { Prisma } from "@prisma/client";
 import { NextRequest, NextResponse } from "next/server";
+import { employeeOperation } from "@/app/lib/employeeAudit";
 import { prisma } from "@/app/lib/prisma";
 import { denyUnlessArea, getSessionFromRequest } from "@/app/lib/auth";
 import { emailConfigured, sendEmail } from "@/app/lib/email";
@@ -27,7 +28,7 @@ async function ctx(req: NextRequest) {
   if (session.role !== "SUPERADMIN" && session.tenantId !== tenant.id) return { error: NextResponse.json({ error: "Prohibido" }, { status: 403 }) };
   const noArea = denyUnlessArea(session, "facturas");
   if (noArea) return { error: noArea };
-  return { tenant, storeId: session.storeId ?? null };
+  return { tenant, session, storeId: session.storeId ?? null };
 }
 
 const orderView = {
@@ -65,6 +66,7 @@ export async function GET(req: NextRequest) {
         order = await prisma.order.findFirst({ where: { tenantId: c.tenant.id, orderNumber: Number(q), ...store }, orderBy: { createdAt: "desc" }, select: orderView });
       }
       if (!order) return NextResponse.json({ ...base, order: null, error: "No encontramos ese ticket. Prueba con el número del ticket (T2026-000012) o del pedido (83)." });
+      await employeeOperation(c.session, c.tenant.id, order.storeId, "INVOICE_LOOKUP", order.id);
       return NextResponse.json({ ...base, order });
     }
 
@@ -95,6 +97,7 @@ export async function GET(req: NextRequest) {
       take: 101,
       select: { id: true, invoiceType: true, aeatStatus: true, numSerie: true, issueDate: true, totalCents: true, recipientName: true, recipientNif: true, order: { select: { orderNumber: true } } },
     });
+    await employeeOperation(c.session, c.tenant.id, c.storeId, "INVOICE_LIST");
     return NextResponse.json({ ...base, recent: recent.slice(0, 100), hasMore: recent.length > 100 });
   } catch (err) {
     console.error("[GET /api/admin/facturas]", err);
@@ -117,6 +120,7 @@ export async function POST(req: NextRequest) {
     if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return NextResponse.json({ error: "El email no es válido" }, { status: 400 });
 
     const invoice = await issueFullInvoice(order.id, recipient);
+    await employeeOperation(c.session, c.tenant.id, order.storeId, "INVOICE_ISSUE", invoice.id);
     let sent = false;
     if (email) {
       const doc = await loadInvoiceDoc(c.tenant.id, invoice.id);

@@ -7,7 +7,7 @@ import { listStores, storeForSession } from "@/app/lib/stores";
 import { cleanText } from "@/app/lib/text";
 import { MAX_TABLES_PER_STORE, TableError, addRound, openOn, openTable, setTableLabel, tableLabel, tableNames } from "@/app/lib/tables";
 import { once, requestIdOf } from "@/app/lib/idempotency";
-import { prepareRound, type RoundInput } from "@/app/lib/tableRound";
+import { prepareRound, roundHasDiscount, type RoundInput } from "@/app/lib/tableRound";
 import { enqueueTablePrint } from "@/app/lib/printing";
 import { runTableAction, type TableActionBody } from "@/app/lib/tableActions";
 import { readCombos } from "@/app/lib/tableCombos";
@@ -78,7 +78,7 @@ function readFixtures(raw: unknown): Record<string, Fixture[]> {
   return out;
 }
 
-const nameOf = (u: { name: string | null; email: string } | undefined) => (u ? u.name?.trim() || u.email.split("@")[0] : null);
+const nameOf = (u: { name: string | null; email: string | null } | undefined) => (u ? u.name?.trim() || u.email?.split("@")[0] || "Empleado" : null);
 
 export async function GET(req: NextRequest) {
   try {
@@ -235,7 +235,8 @@ export async function POST(req: NextRequest) {
       }
       const tableId = b.tableId;
       return await once(tenant.id, requestIdOf(b.requestId), async () => {
-        const prepared = await prepareRound(tenant.id, round, accessOf(session).anular); // bajar el precio: gerente o encargado
+        if (!accessOf(session).discounts && roundHasDiscount(round)) return NextResponse.json({ error: "No tienes permiso para aplicar descuentos" }, { status: 403 });
+        const prepared = await prepareRound(tenant.id, round, accessOf(session).discounts);
         if ("error" in prepared) return NextResponse.json({ error: prepared.error }, { status: 400 });
         // Si otro camarero la abrió mientras no había conexión, la ronda se suma a esa cuenta.
         const openOrder = () => prisma.order.findFirst({ where: { tenantId: tenant.id, ...openOn(tableId) }, select: { id: true, orderNumber: true } });

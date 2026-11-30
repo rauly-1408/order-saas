@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { employeeOperation } from "@/app/lib/employeeAudit";
 import { prisma } from "@/app/lib/prisma";
-import { denyUnlessTenantAdmin, getSessionFromRequest } from "@/app/lib/auth";
+import { denyUnlessArea, getSessionFromRequest } from "@/app/lib/auth";
 import { addDays, daysBetween, localParts, startOfDayIn, tenantTimeZone } from "@/app/lib/time";
 import { MAX_RANGE_DAYS, type ReportOrder } from "@/app/lib/reports";
 
@@ -11,17 +12,18 @@ export type ReportRange = { from: string; to: string; start: Date; end: Date; pr
 // Guard + periodo pedido (?from=AAAA-MM-DD&to=AAAA-MM-DD, por defecto los últimos 7 días).
 export async function reportContext(
   req: NextRequest
-): Promise<{ tenant: { id: string; name: string; settings: unknown }; range: ReportRange } | { error: NextResponse }> {
+): Promise<{ tenant: { id: string; name: string; settings: unknown }; range: ReportRange; storeId: string | null } | { error: NextResponse }> {
   const url = new URL(req.url);
   const parts = url.pathname.split("/");
   const slug = parts[parts.indexOf("admin") + 1];
   const tenant = await prisma.tenant.findUnique({ where: { slug }, select: { id: true, name: true, settings: true } });
   if (!tenant) return { error: NextResponse.json({ error: "Tenant no encontrado" }, { status: 404 }) };
-  const denied = await denyUnlessTenantAdmin(req, tenant.id);
-  if (denied) return { error: denied };
   // Las ventas son recaudación: solo con el permiso «Ve lo recaudado».
   const session = await getSessionFromRequest(req);
-  if (!session?.seesTakings) return { error: NextResponse.json({ error: "No tienes permiso para ver las ventas" }, { status: 403 }) };
+  if (!session || (session.role !== "SUPERADMIN" && session.tenantId !== tenant.id)) return { error: NextResponse.json({ error: "Prohibido" }, { status: 403 }) };
+  const denied = denyUnlessArea(session, "reports");
+  if (denied) return { error: denied };
+  if (!session.seesTakings) return { error: NextResponse.json({ error: "No tienes permiso para ver las ventas" }, { status: 403 }) };
 
   const timeZone = tenantTimeZone(tenant.settings);
   const today = localParts(new Date(), timeZone).ymd;
@@ -35,13 +37,15 @@ export async function reportContext(
   const start = startOfDayIn(timeZone, from);
   const end = startOfDayIn(timeZone, addDays(to, 1));
   const prevStart = startOfDayIn(timeZone, addDays(from, -days));
-  return { tenant: { id: tenant.id, name: tenant.name, settings: tenant.settings }, range: { from, to, start, end, prevStart, timeZone } };
+  const storeId = session.storeId ?? null;
+  await employeeOperation(session, tenant.id, storeId, url.pathname.endsWith("/export") ? "REPORT_EXPORT" : "REPORT_VIEW");
+  return { storeId, tenant: { id: tenant.id, name: tenant.name, settings: tenant.settings }, range: { from, to, start, end, prevStart, timeZone } };
 }
 
 // Pedidos de [desde, hasta) con lo que necesita el informe.
-export async function loadReportOrders(tenantId: string, from: Date, to: Date): Promise<(ReportOrder & { orderNumber: number | null; customerName: string; customerPhone: string; subtotalCents: number })[]> {
+export async function loadReportOrders(tenantId: string, from: Date, to: Date, storeId: string | null = null): Promise<(ReportOrder & { orderNumber: number | null; customerName: string; customerPhone: string; subtotalCents: number })[]> {
   const orders = await prisma.order.findMany({
-    where: { tenantId, createdAt: { gte: from, lt: to }, status: { not: "AWAITING_PAYMENT" } },
+    where: { tenantId, ...(storeId && { storeId }), createdAt: { gte: from, lt: to }, status: { not: "AWAITING_PAYMENT" } },
     orderBy: { createdAt: "asc" },
     select: {
       createdAt: true, status: true, channel: true, orderNumber: true, customerName: true, customerPhone: true,

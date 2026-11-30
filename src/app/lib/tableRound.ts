@@ -13,6 +13,11 @@ export type RoundInput = { items?: OrderLineInput[]; custom?: CustomInput[] };
 // takeaway: lo que se pide para llevar desde la mesa (gasta su packaging).
 export type PreparedRound = { lines: Prisma.OrderLineCreateWithoutOrderInput[]; consumption: ConsumptionItem[]; takeaway: { productId: string; quantity: number }[] };
 
+export function roundHasDiscount(b: RoundInput): boolean {
+  return (Array.isArray(b.items) && b.items.some((line) => Number(line?.discountCents) > 0)) ||
+    (Array.isArray(b.custom) && b.custom.some((line) => line?.free === true || Number(line?.priceCents) === 0));
+}
+
 export async function prepareRound(tenantId: string, b: RoundInput, allowDiscount: boolean): Promise<PreparedRound | { error: string }> {
   const items = Array.isArray(b.items) ? b.items : [];
   const custom = Array.isArray(b.custom) ? b.custom.slice(0, 20) : [];

@@ -24,6 +24,7 @@ export type Cuenta = {
   parts: { id: string; orderNumber: number | null; totalCents: number; paymentMethod: string; paidAt: string | null }[];
   freeTables: { id: string; name: string; zone: string }[];
   busyTables?: { id: string; name: string; zone: string; label: string | null; totalCents: number }[]; // para juntar mesas
+  canDiscount: boolean;
   canVoid: boolean;
   canCharge?: boolean; // el puesto puede cobrar (camarero sin permiso: no)
 };

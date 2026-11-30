@@ -40,10 +40,14 @@ Se configura en **Configuración → Usuarios**. El cambio vale al momento, porq
   - las APIs (`denyUnlessArea`, `lib/tableActions.ts`, `api/orders/status`);
   - el filtro de líneas de `GET /api/orders/[tenant]`.
 - Una petición sin permiso responde **403** con el texto «Tu puesto no tiene acceso a esto. Pídeselo al gerente.».
-## PIN en un terminal de Caja compartido
+## Acceso por PIN y permisos individuales
 
-1. En **Equipo**, abre el empleado y asígnale un **PIN de Caja** de cuatro cifras.
-2. En el dispositivo compartido, entra como gerente, abre **Caja → Terminal compartido** y habilítalo para su local. La sesión del gerente se cierra en ese dispositivo.
-3. Cada empleado elige su nombre e introduce su PIN. **Atendiendo** muestra quién opera. Para pasar el terminal a otra persona, pulsa **Cambiar empleado**.
+Desde **Equipo**, añade a la persona con su nombre y puesto. El correo es opcional para empleados y obligatorio para gerentes. Abre **Editar** para asignar un PIN de cuatro cifras y ajustar los permisos individuales. Los puestos existentes conservan sus permisos predeterminados hasta que el gerente los personaliza. Los gerentes y administradores siguen entrando con correo y contraseña.
 
-La caja vuelve a pedir el PIN tras cinco minutos sin pulsaciones ni uso del teclado. El terminal funciona con conexión y caduca a los 30 días. El gerente puede entrar con correo y contraseña y deshabilitarlo desde Caja. Los puestos, permisos y límites por local del empleado siguen aplicándose.
+En un dispositivo del restaurante, el gerente habilita **Terminal compartido** desde Caja y selecciona un local. El empleado selecciona su nombre e introduce su PIN. El terminal y las operaciones quedan vinculados al local. **Cambiar empleado** está disponible en el panel y el terminal se bloquea tras cinco minutos de inactividad. El registro del dispositivo caduca a los 30 días y el gerente puede deshabilitarlo desde Caja. Los PIN anteriores de seis cifras siguen funcionando hasta que el gerente los cambia. El PIN usa scrypt con sal y un secreto del servidor. Cinco fallos bloquean temporalmente el terminal o la identidad durante 15 minutos. Restablecer el PIN invalida la sesión anterior del empleado y borra el bloqueo de su identidad.
+
+Los permisos se comprueban al ejecutar la operación. Los informes de ventas requieren acceso a informes y recaudación. La anulación de un pedido cobrado requiere también permiso de devoluciones y utiliza la pasarela o el flujo presencial existente. El botón del cajón envía una orden a la impresora configurada para el local. **Reabrir último cierre** abre una nueva sesión vinculada al cierre anterior mediante `reopenedFromId`.
+
+En **Equipo → Actividad del equipo**, el gerente puede consultar las últimas 50 operaciones. El registro `EmployeeOperation` guarda quién actuó, cuándo, en qué restaurante y local, y qué operación realizó. Cuando existe un registro asociado, guarda también su identificador. Las operaciones de ámbito general, como editar a un empleado de todos los locales, pueden tener el local vacío. No se guardan PIN, contraseñas ni datos de facturación en este registro.
+
+La migración `20261130110000_employee_access` añade campos y el registro de operaciones. Conserva cuentas, pedidos, cierres y documentos fiscales existentes.

@@ -139,6 +139,7 @@ export default function CuentaView({ tenant, table, overlay, offlineFreeTables, 
       parts: server?.parts ?? [],
       freeTables: offlineFreeTables ?? server?.freeTables ?? [],
       busyTables: offline ? [] : (server?.busyTables ?? []),
+      canDiscount: !offline && (server?.canDiscount ?? false),
       canVoid: !offline && (server?.canVoid ?? false),
     };
   }, [server, table, overlay, orderId, offline, offlineFreeTables]);
@@ -271,7 +272,7 @@ export default function CuentaView({ tenant, table, overlay, offlineFreeTables, 
           {o.label ? "Cambiar el nombre" : "Ponerle nombre"}
         </button>
       )}
-      {!offline && (
+      {!offline && (!lineCount || data.canVoid) && (
         <button type="button" onClick={closeEmpty} disabled={busy} className={`p-press min-h-11 font-medium text-[var(--p-accent)] hover:bg-[var(--p-accent-soft)] ${cls}`}>
           Cerrar sin cobrar
         </button>
@@ -379,7 +380,7 @@ export default function CuentaView({ tenant, table, overlay, offlineFreeTables, 
         </section>
       )}
 
-      {!closed && !offline && data.rounds.length > 0 && <CollabRow order={o} busy={busy} onApply={(code) => act({ action: "collab", code }, code ? "Colaborador aplicado a la cuenta" : "Colaborador quitado")} />}
+      {!closed && !offline && data.canDiscount && data.rounds.length > 0 && <CollabRow order={o} busy={busy} onApply={(code) => act({ action: "collab", code }, code ? "Colaborador aplicado a la cuenta" : "Colaborador quitado")} />}
 
       {!closed && !panel && <div className="mt-5 flex flex-wrap gap-2 text-sm">{sideActions("rounded-full px-4 py-2 first:bg-[var(--p-surface)] first:shadow-[0_1px_2px_rgba(0,0,0,0.05)]")}</div>}
       </div>
@@ -428,7 +429,7 @@ export default function CuentaView({ tenant, table, overlay, offlineFreeTables, 
           tableName={o.table.name}
           label={o.label ?? null}
           onLabel={orderId && !offline ? (label) => act({ action: "label", label }, label ? `Mesa ${o.table.name}: «${label}»` : "Nombre quitado") : undefined}
-          canDiscount={Boolean(data.canVoid)}
+          canDiscount={data.canDiscount}
           onClose={() => setComposing(false)}
           onSent={(round) => {
             setComposing(false);

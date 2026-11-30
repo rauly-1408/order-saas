@@ -1,5 +1,5 @@
 import { getSession, requireAreaPage } from "@/app/lib/auth";
-import { canManageTenant } from "@/app/lib/roles";
+import { canCancelOrder } from "@/app/lib/roles";
 import AdminPanel from "./AdminPanel";
 
 // Pedidos: todos los puestos. Cocina y barra ven solo sus líneas y solo
@@ -13,8 +13,8 @@ export default async function PedidosPage({ params }: { params: Promise<{ tenant
   return (
     <AdminPanel
       tenant={tenant}
-      perms={{ station: access.station, canCharge: access.cobrar, canCancel: access.anular || access.caja, canInvoice: access.facturas }}
-      newOrder={access.station ? null : { canSeeTakings: Boolean(session?.seesTakings), canDiscount: canManageTenant(session?.role ?? ""), canCounter: access.caja, canPhone: access.pedidos }}
+      perms={{ station: access.station, canCharge: access.cobrar, canCancel: session ? canCancelOrder(session) : false, canRefund: access.refunds, canInvoice: access.facturas }}
+      newOrder={access.station ? null : { canSeeTakings: Boolean(session?.seesTakings), canDiscount: access.discounts, canCharge: access.cobrar, canCounter: access.caja, canPhone: access.pedidos }}
     />
   );
 }
