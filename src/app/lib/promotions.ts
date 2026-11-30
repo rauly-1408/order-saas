@@ -5,6 +5,8 @@ import { toMinutes } from "@/app/lib/storeStatus";
 
 export type PromotionKind = "ORDER_PERCENT" | "ORDER_FIXED" | "FREE_DELIVERY" | "SECOND_UNIT_PERCENT";
 export type Channel = "DELIVERY" | "TAKEAWAY";
+export const PROMOTION_CHANNELS = ["WEB_DELIVERY", "WEB_PICKUP", "WEB_DINE_IN", "POS", "TABLE"] as const;
+export type PromotionChannel = typeof PROMOTION_CHANNELS[number];
 
 export type PromotionRule = {
   id: string;
@@ -17,6 +19,7 @@ export type PromotionRule = {
   startTime: string | null; // "HH:MM"
   endTime: string | null;
   channel: Channel | null;
+  salesChannels?: PromotionChannel[];
   firstOrderOnly: boolean;
   startsAt: Date | string | null;
   endsAt: Date | string | null;
@@ -44,12 +47,14 @@ export function promotionLiveAt(p: PromotionRule, now: Date, clock: { isoWeekday
   return true;
 }
 
-export type PromoContext = { subtotalCents: number; feesCents: number; channel: Channel; firstOrder: boolean | null; lines?: CartLine[] };
+export type PromoContext = { subtotalCents: number; feesCents: number; channel: Channel; firstOrder: boolean | null; salesChannel?: PromotionChannel; lines?: CartLine[] };
 
 // Descuento de una promoción ya en vigor (0 si no se cumplen sus condiciones).
 // firstOrder = null cuando aún no sabemos quién pide (checkout sin teléfono).
 export function promotionDiscount(p: PromotionRule, ctx: PromoContext): number {
-  if (p.channel && p.channel !== ctx.channel) return 0;
+  if (p.salesChannels?.length) {
+    if (!ctx.salesChannel || !p.salesChannels.includes(ctx.salesChannel)) return 0;
+  } else if (p.channel && p.channel !== ctx.channel) return 0;
   if (ctx.subtotalCents < p.minOrderCents) return 0;
   if (p.firstOrderOnly && ctx.firstOrder !== true) return 0;
   if (p.kind === "FREE_DELIVERY") return ctx.channel === "DELIVERY" ? ctx.feesCents : 0;
