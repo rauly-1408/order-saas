@@ -218,8 +218,9 @@ export async function notifyWaitlist(tenant: { id: string; slug: string; name: s
       const slot = slots.find((s) => s.at === w.startsAt.toISOString());
       if (!slot || slot.free < w.guests) continue;
       const link = `${appOrigin()}/pedir/${tenant.slug}/reservar?fecha=${ymd}&personas=${w.guests}`;
-      await sendEmail({ to: w.email!, ...waitlistEmail({ restaurant: tenant.name, when: reservationLabel(w.startsAt, ctx.tz), guests: w.guests, kind: "spot", link, lang: "es" }) });
-      await prisma.reservation.update({ where: { id: w.id }, data: { waitlistNotifiedAt: new Date() } });
+      if (await sendEmail({ to: w.email!, ...waitlistEmail({ restaurant: tenant.name, when: reservationLabel(w.startsAt, ctx.tz), guests: w.guests, kind: "spot", link, lang: "es" }) })) {
+        await prisma.reservation.update({ where: { id: w.id }, data: { waitlistNotifiedAt: new Date() } });
+      }
     }
   } catch (err) {
     console.error("[notifyWaitlist]", err);
