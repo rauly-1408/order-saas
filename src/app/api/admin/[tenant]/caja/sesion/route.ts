@@ -197,6 +197,7 @@ export async function POST(req: NextRequest) {
 
     if (b.action === "move") {
       if (!c.who.canOpenShift) return NextResponse.json({ error: "No tienes permiso para registrar movimientos" }, { status: 403 });
+      if (b.sessionId !== current.id) return NextResponse.json({ error: "La jornada de esta operación ya no está abierta" }, { status: 409 });
       const amount = cents(b.amountCents);
       if (!amount) return NextResponse.json({ error: "Escribe un importe" }, { status: 400 });
       const kind = b.kind === "IN" || b.kind === "OUT" || b.kind === "WITHDRAWAL" ? b.kind : null;
@@ -232,6 +233,7 @@ export async function POST(req: NextRequest) {
       const isDay = b.action === "close";
       if (!isDay && !c.who.canOpenShift) return NextResponse.json({ error: "No tienes permiso para cerrar turnos" }, { status: 403 });
       if (isDay && !canCloseDay) return NextResponse.json({ error: "El cierre del día lo hace el encargado o el gerente. Tú puedes cerrar tu turno." }, { status: 403 });
+      if (b.sessionId !== current.id || !Number.isInteger(b.shiftNumber)) return NextResponse.json({ error: "La jornada o el turno ha cambiado. Actualiza la caja." }, { status: 409 });
       const counted = cents(b.countedCents);
       if (counted == null) return NextResponse.json({ error: "Escribe el efectivo que has contado en el cajón" }, { status: 400 });
       const denominations = parseCount(b.denominations, counted);
@@ -241,7 +243,7 @@ export async function POST(req: NextRequest) {
         await lockCashStore(tx, storeId);
         const fresh = await tx.cashSession.findFirst({ where: { id: current.id, closedAt: null }, include: { shifts: true, movements: true } });
         if (!fresh) return { error: "Esta caja ya se ha cerrado" };
-        if (fresh.shifts.length !== current.shifts.length || (b.shiftNumber !== undefined && b.shiftNumber !== fresh.shifts.length + 1)) return { error: "Alguien acaba de cerrar este turno. Vuelve a mirar la caja." };
+        if (fresh.shifts.length !== current.shifts.length || b.shiftNumber !== fresh.shifts.length + 1) return { error: "Alguien acaba de cerrar este turno. Vuelve a mirar la caja." };
         const endedAt = new Date();
         const { shift, figures } = await shiftFigures(fresh, endedAt, tx);
         const difference = counted - figures.expectedCashCents;

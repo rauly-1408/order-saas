@@ -88,7 +88,7 @@ try {
   check(await call(till, { action: "open", floatCents: 0 }));
   assert.equal(check(await call(till)).figures.cashSalesCents, 0);
 
-  const withdrawal = { action: "move", kind: "WITHDRAWAL", amountCents: 200, reason: "Banco", requestId: randomUUID() };
+  const withdrawal = { action: "move", sessionId: journey, kind: "WITHDRAWAL", amountCents: 200, reason: "Banco", requestId: randomUUID() };
   for (const result of await Promise.all([1, 2].map(() => call(registerUrl, withdrawal)))) check(result);
   assert.equal(await db.cashMovement.count({ where: { sessionId: journey } }), 1);
   const refund = { sessionId: journey, orderId: sale.orderId, cashCents: 100, otherCents: 200, reason: "Devolución parcial", requestId: randomUUID() };
@@ -100,15 +100,15 @@ try {
   assert.equal((await db.order.findUniqueOrThrow({ where: { id: sale.orderId } })).paymentStatus, "REFUNDED");
   assert.equal(await db.invoice.count({ where: { tenantId: tenant.id } }), 0);
 
-  const mismatch = check(await call(registerUrl, { action: "shift", shiftNumber: 1, countedCents: 4750 }), 400);
+  const mismatch = check(await call(registerUrl, { action: "shift", sessionId: journey, shiftNumber: 1, countedCents: 4750 }), 400);
   assert.equal(mismatch.needNote, true);
   assert.equal(mismatch.differenceCents, undefined);
-  const shift = check(await call(registerUrl, { action: "shift", shiftNumber: 1, countedCents: 4750, notes: "Faltan 50 céntimos", denominations: { 2000: 2, 500: 1, 200: 1, 50: 1 } }));
+  const shift = check(await call(registerUrl, { action: "shift", sessionId: journey, shiftNumber: 1, countedCents: 4750, notes: "Faltan 50 céntimos", denominations: { 2000: 2, 500: 1, 200: 1, 50: 1 } }));
   assert.equal(shift.closed.expectedCashCents, 4800);
   assert.equal(shift.closed.differenceCents, -50);
   assert.equal(shift.closed.figures.byPayment.CARD_TERMINAL, 600);
-  check(await call(registerUrl, { action: "shift", shiftNumber: 1, countedCents: 4750 }), 400);
-  const closed = check(await call(registerUrl, { action: "close", shiftNumber: 2, countedCents: 4825, notes: "Sobran 75 céntimos" }));
+  check(await call(registerUrl, { action: "shift", sessionId: journey, shiftNumber: 1, countedCents: 4750 }), 400);
+  const closed = check(await call(registerUrl, { action: "close", sessionId: journey, shiftNumber: 2, countedCents: 4825, notes: "Sobran 75 céntimos" }));
   assert.equal(closed.closed.differenceCents, 75);
   assert.equal(closed.closed.dayDifferenceCents, 25);
   const history = cash + "/historico?store=" + store.id + "&register=" + register + "&employee=" + manager.id;
@@ -116,13 +116,15 @@ try {
   const activity = check(await call(history + "&session=" + journey));
   assert.equal(activity.movements.length, 1);
   assert.equal(activity.refunds.length, 2);
+  assert.equal(activity.collections.length, 1);
+  assert.deepEqual(activity.openingDenominations, { 5000: 1 });
   assert.match(check(await call(history + "&format=csv")), /Descuadre/);
   check(await call(registerUrl, { action: "reopen", sessionId: journey, floatCents: 0 }));
   const reopened = await db.cashSession.findFirstOrThrow({ where: { registerId: register, closedAt: null } });
   assert.equal(reopened.reopenedFromId, journey);
   const [moveAtClose, closeWithMove] = await Promise.all([
-    call(registerUrl, { action: "move", kind: "IN", amountCents: 100, reason: "Cambio", requestId: randomUUID() }),
-    call(registerUrl, { action: "close", shiftNumber: 1, countedCents: 0, notes: "Prueba concurrente" }),
+    call(registerUrl, { action: "move", sessionId: reopened.id, kind: "IN", amountCents: 100, reason: "Cambio", requestId: randomUUID() }),
+    call(registerUrl, { action: "close", sessionId: reopened.id, shiftNumber: 1, countedCents: 0, notes: "Prueba concurrente" }),
   ]);
   const last = check(closeWithMove);
   assert.equal(last.closed.expectedCashCents, moveAtClose.status === 200 ? 100 : 0);
@@ -139,8 +141,44 @@ try {
   check(await call(till, { action: "close", countedCents: 0 }, device), 403);
   check(await call(history, undefined, device), 403);
   check(await call(cash + "/sesion?store=" + north.id, undefined, device), 403);
+  const currentSettings = (await db.tenant.findUniqueOrThrow({ where: { id: tenant.id } })).settings;
+  await db.tenant.update({ where: { id: tenant.id }, data: { settings: {
+    ...currentSettings,
+    business: { taxId: "00000000T", legalName: "Caja E2E - uso exclusivamente local" },
+    verifactu: { enabled: true, mode: "NO_VERIFACTU", environment: "PRUEBAS" },
+  } } });
+  const fiscalSale = check(await call(cash, { ...orderBody, registerId: null, requestId: randomUUID() }));
+  const invoice = await db.invoice.findFirstOrThrow({ where: { orderId: fiscalSale.orderId, invoiceType: "F2" } });
+  const main = check(await call(till)).open;
+  const fiscalFirst = { sessionId: main.id, orderId: fiscalSale.orderId, cashCents: 123, otherCents: 210, reason: "Primera rectificación", requestId: randomUUID() };
+  const fiscalRefund = check(await call(cash + "/devoluciones", fiscalFirst));
+  assert.equal(check(await call(cash + "/devoluciones", fiscalFirst)).invoiceNumber, fiscalRefund.invoiceNumber);
+  const fiscalSecond = { ...fiscalFirst, cashCents: 277, otherCents: 390, reason: "Importe restante", requestId: randomUUID() };
+  check(await call(cash + "/devoluciones", fiscalSecond));
+  const credits = await db.invoice.findMany({ where: { orderId: fiscalSale.orderId, invoiceType: "R5" }, orderBy: { chainIndex: "asc" } });
+  assert.equal(credits.length, 2);
+  assert.deepEqual(credits.map((credit) => credit.totalCents), [-333, -667]);
+  assert(credits.every((credit) => credit.rectifiedInvoiceId === invoice.id && credit.environment === "PRUEBAS"));
+  assert.equal(credits[0].prevHash, invoice.hash);
+  assert.equal(credits[1].prevHash, credits[0].hash);
+  assert.equal(credits[1].number, credits[0].number + 1);
+  assert.equal(credits.reduce((total, credit) => total + credit.baseCents, 0), -invoice.baseCents);
+  assert.equal(credits.reduce((total, credit) => total + credit.taxCents, 0), -invoice.taxCents);
+  assert.deepEqual(await db.invoice.findUnique({ where: { id: invoice.id } }), invoice);
+
+  const fullSale = check(await call(cash, { ...orderBody, registerId: null, requestId: randomUUID() }));
+  const full = check(await call(prefix + "/facturas", { orderId: fullSale.orderId, nif: "12345678Z", name: "Cliente local", address: "Calle de pruebas 1" }));
+  const firstOfFull = { sessionId: main.id, orderId: fullSale.orderId, cashCents: 100, otherCents: 0, reason: "Primera devolución de factura completa", requestId: randomUUID() };
+  check(await call(cash + "/devoluciones", firstOfFull));
+  check(await call("/api/orders/status/" + fullSale.orderId, { status: "CANCELLED" }, cookies, "PATCH"));
+  const fullCredits = await db.invoice.findMany({ where: { orderId: fullSale.orderId, invoiceType: "R1" }, orderBy: { chainIndex: "asc" } });
+  assert.deepEqual(fullCredits.map((credit) => credit.totalCents), [-100, -900]);
+  assert(fullCredits.every((credit) => credit.rectifiedInvoiceId === full.id));
+  assert.equal((await db.order.findUniqueOrThrow({ where: { id: fullSale.orderId } })).paymentStatus, "REFUNDED");
+
+
   assert(await db.employeeOperation.count({ where: { tenantId: tenant.id, storeId: store.id, employeeId: manager.id } }) >= 9);
-  console.log("Caja local OK: concurrencia, reintentos, mixto, devoluciones, retiros, arqueos, permisos PIN, aislamiento, cajón e histórico.", slug);
+  console.log("Caja local OK: concurrencia, reintentos, mixto, devoluciones, retiros, arqueos, permisos PIN, aislamiento, cajón, histórico y rectificativas locales.", slug);
 } finally {
   await db.$disconnect();
 }

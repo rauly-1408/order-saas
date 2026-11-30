@@ -1459,6 +1459,7 @@ model CashRefund {
   cashCents  Int
   otherCents Int
   method     PaymentMethod
+  invoice    Invoice?
   reason     String
   createdAt  DateTime      @default(now())
 
@@ -1490,6 +1491,8 @@ model Invoice {
   baseCents            Int
   taxCents             Int // CuotaTotal
   totalCents           Int // ImporteTotal (negativo en una rectificativa por diferencias)
+  cashRefundId         String?  @unique
+  cashRefund           CashRefund? @relation(fields: [cashRefundId], references: [id], onDelete: Restrict)
   rectifiedInvoiceId   String? // R5/R1: la factura que rectifica
   // Factura completa (F1, o F3 si sustituye a la simplificada F2): datos del cliente.
   substitutedInvoiceId String? // F3: la simplificada que sustituye
@@ -1507,7 +1510,7 @@ model Invoice {
 
   @@unique([tenantId, chainIndex])
   @@unique([tenantId, numSerie])
-  @@unique([orderId, invoiceType])
+  @@index([orderId, invoiceType])
   @@index([tenantId, createdAt])
 }
 

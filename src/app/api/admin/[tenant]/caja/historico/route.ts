@@ -42,11 +42,19 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ tena
   if ((from && !date.test(from)) || (to && !date.test(to)) || (from && to && from > to)) return NextResponse.json({ error: "Revisa el intervalo de fechas" }, { status: 400 });
   const timezone = tenantTimeZone(tenant.settings);
   const employee = q.get("employee");
+  const collected = employee ? await prisma.$queryRaw<{ id: string }[]>`
+    SELECT DISTINCT sale."cashSessionId" AS id
+    FROM "EmployeeOperation" log
+    JOIN "Order" sale ON sale.id = log."targetId" AND sale."tenantId" = log."tenantId"
+    WHERE log."tenantId" = ${tenant.id} AND log."employeeId" = ${employee} AND log.action = 'ORDER_COLLECT'
+      AND sale."cashSessionId" IS NOT NULL
+  ` : [];
+
   const where: Prisma.CashSessionWhereInput = {
     tenantId: tenant.id, ...(storeId && { storeId }),
     ...(registerId && { registerId: registerId === "main" ? null : registerId }),
     closedAt: { not: null, ...(from && { gte: startOfDayIn(timezone, from) }), ...(to && { lt: startOfDayIn(timezone, addDays(to, 1)) }) },
-    ...(employee && { OR: [{ openedByUserId: employee }, { closedByUserId: employee }, { shifts: { some: { closedByUserId: employee } } }, { movements: { some: { userId: employee } } }, { refunds: { some: { userId: employee } } }] }),
+    ...(employee && { OR: [{ openedByUserId: employee }, { closedByUserId: employee }, { shifts: { some: { closedByUserId: employee } } }, { movements: { some: { userId: employee } } }, { refunds: { some: { userId: employee } } }, { id: { in: collected.map((row) => row.id) } }] }),
   };
   const detail = q.get("session");
   if (detail) {
@@ -58,9 +66,29 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ tena
       },
     });
     if (!close) return NextResponse.json({ error: "Jornada no encontrada" }, { status: 404 });
-    const ids = [...new Set(close.refunds.map((refund) => refund.userId))];
+    const sales = await prisma.order.findMany({
+      where: { tenantId: tenant.id, storeId: close.storeId, cashSessionId: close.id, paidAt: { not: null } },
+      orderBy: { paidAt: "asc" },
+      select: { id: true, paidAt: true, orderNumber: true, totalCents: true, paymentMethod: true, cashPartCents: true },
+    });
+    const operators = sales.length ? await prisma.employeeOperation.findMany({
+      where: { tenantId: tenant.id, storeId: close.storeId, action: "ORDER_COLLECT", targetId: { in: sales.map((sale) => sale.id) } },
+      select: { employeeId: true, targetId: true },
+    }) : [];
+    const collectorByOrder = new Map(operators.map((operator) => [operator.targetId, operator.employeeId]));
+    const ids = [...new Set([...close.refunds.map((refund) => refund.userId), ...operators.map((operator) => operator.employeeId)])];
     const actors = ids.length ? await prisma.user.findMany({ where: { tenantId: tenant.id, id: { in: ids } }, select: { id: true, name: true } }) : [];
-    return NextResponse.json({ movements: close.movements, refunds: close.refunds.map((refund) => ({ ...refund, userName: actors.find((actor) => actor.id === refund.userId)?.name ?? null })) });
+    const names = new Map(actors.map((actor) => [actor.id, actor.name]));
+    return NextResponse.json({
+      movements: close.movements,
+      refunds: close.refunds.map((refund) => ({ ...refund, userName: names.get(refund.userId) ?? null })),
+      collections: sales.map((sale) => ({
+        id: sale.id, createdAt: sale.paidAt, reason: `Cobro del pedido #${sale.orderNumber ?? "—"}`, kind: "IN",
+        amountCents: sale.totalCents, userName: names.get(collectorByOrder.get(sale.id) ?? "") ?? null,
+      })),
+      openingDenominations: close.openingDenominations,
+      countedDenominations: close.shifts.at(-1)?.countedDenominations ?? null,
+    });
   }
 
   const page = Math.max(1, Math.min(10000, Number.parseInt(q.get("page") ?? "1", 10) || 1));
@@ -73,8 +101,14 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ tena
     } });
     if (rows.length > limit) return NextResponse.json({ error: "Acota las fechas para exportar hasta 2000 jornadas." }, { status: 400 });
     const csv = [
-      ["Jornada", "Local", "Caja", "Apertura UTC", "Cierre UTC", "Responsable", "Fondo (céntimos)", "Esperado (céntimos)", "Contado (céntimos)", "Descuadre (céntimos)", "Observaciones"].map(cell).join(";"),
-      ...rows.map((row) => [row.id, storeNames.get(row.storeId), row.register?.name ?? "Principal", row.openedAt, row.closedAt, row.closedByName, row.openingFloatCents, row.expectedCashCents, row.countedCashCents, row.differenceCents, row.notes].map(cell).join(";")),
+      ["Jornada", "Local", "Caja", "Apertura UTC", "Cierre UTC", "Responsable", "Fondo (céntimos)", "Esperado (céntimos)", "Contado (céntimos)", "Descuadre (céntimos)", "Ventas en efectivo (céntimos)", "Datáfono (céntimos)", "Bizum (céntimos)", "Tarjeta online (céntimos)", "Entradas (céntimos)", "Salidas (céntimos)", "Devoluciones (céntimos)", "Observaciones"].map(cell).join(";"),
+      ...rows.map((row) => {
+        const summary = row.summary as { byPayment?: Record<string, number>; inCents?: number; outCents?: number; refundedCents?: number } | null;
+        return [row.id, storeNames.get(row.storeId), row.register?.name ?? "Principal", row.openedAt, row.closedAt, row.closedByName,
+          row.openingFloatCents, row.expectedCashCents, row.countedCashCents, row.differenceCents,
+          summary?.byPayment?.CASH, summary?.byPayment?.CARD_TERMINAL, summary?.byPayment?.BIZUM, summary?.byPayment?.CARD,
+          summary?.inCents, summary?.outCents, summary?.refundedCents, row.notes].map(cell).join(";");
+      }),
     ].join("\r\n");
     await employeeOperation(session, tenant.id, storeId ?? null, "CASH_HISTORY_EXPORT");
     return new NextResponse("\uFEFF" + csv, { headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": 'attachment; filename="jornadas-caja.csv"', "Cache-Control": "no-store" } });

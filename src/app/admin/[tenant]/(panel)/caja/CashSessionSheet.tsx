@@ -151,7 +151,7 @@ export default function CashSessionSheet({
     if (!reason.trim()) return setError("Indica un motivo para el movimiento.");
     const requestId = moveRequestId ?? crypto.randomUUID();
     setMoveRequestId(requestId);
-    if (await post({ action: "move", kind: moveKind, amountCents: c, reason, requestId })) {
+    if (await post({ action: "move", kind: moveKind, amountCents: c, reason, sessionId: state?.open?.id, requestId })) {
       setMoveRequestId(undefined);
       setAmount("");
       setStep("main");
@@ -168,7 +168,7 @@ export default function CashSessionSheet({
     setBusy(true);
     setError("");
     try {
-      const res = await fetch(api, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: isDay ? "close" : "shift", countedCents: c, notes, shiftNumber: state?.open?.shift?.number, denominations: byCoins ? counts : undefined }) });
+      const res = await fetch(api, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: isDay ? "close" : "shift", countedCents: c, notes, sessionId: state?.open?.id, shiftNumber: state?.open?.shift?.number, denominations: byCoins ? counts : undefined }) });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) {
         if (json.needNote) {

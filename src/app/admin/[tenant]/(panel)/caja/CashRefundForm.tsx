@@ -40,7 +40,7 @@ export default function CashRefundForm({ tenant, originalCash, originalOther, or
           const json = await response.json();
           if (!response.ok) throw new Error(json.error ?? "La devolución no se ha registrado");
           setCash(""); setOther(""); setReason(""); setRequestId(undefined);
-          setMessage("Devolución registrada");
+          setMessage(json.invoiceNumber ? `Rectificativa ${json.invoiceNumber} emitida` : "Devolución registrada");
           onDone();
         } catch (error) {
           setMessage(error instanceof Error ? error.message : "La devolución no se ha registrado");

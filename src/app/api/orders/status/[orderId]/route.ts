@@ -7,7 +7,7 @@ import { getSessionFromRequest } from "@/app/lib/auth";
 import { STATION_STATUSES, accessOf, canCancelOrder } from "@/app/lib/roles";
 import { courierAccount, requestCourier, toPublicCourier } from "@/app/lib/couriers";
 import { cancelOrder, RefundPermissionError } from "@/app/lib/cancelOrder";
-import { issueInvoiceSafe } from "@/app/lib/verifactu";
+import { issueInvoiceSafe, queueInvoiceSubmission, rectifyCashRefund, VerifactuError } from "@/app/lib/verifactu";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -113,12 +113,15 @@ export async function PATCH(req: NextRequest) {
               const cashCents = originalCash - (previous._sum.cashCents ?? 0);
               const otherCents = cancelled.totalCents - originalCash - (previous._sum.otherCents ?? 0);
               if (cashCents + otherCents > 0) {
-                await tx.cashRefund.create({ data: {
+                const refund = await tx.cashRefund.create({ data: {
                   tenantId: cancelled.tenantId, storeId: cancelled.storeId, sessionId: till.id, orderId: cancelled.id,
                   userId: session.userId, requestId: `cancel:${cancelled.id}`, cashCents, otherCents,
                   method: cancelled.paymentMethod, reason: "Anulación de pedido", createdAt: new Date(),
                 } });
+                const tenant = await tx.tenant.findUniqueOrThrow({ where: { id: cancelled.tenantId }, select: { settings: true } });
+                await rectifyCashRefund(tx, { ...cancelled, storeId: cancelled.storeId, tenant }, refund.id, cashCents + otherCents - cancelled.tipCents + cancelled.giftCardCents);
               }
+              if (cashCents + otherCents === 0) return false;
               const paidAt = cancelled.paidAt ?? cancelled.createdAt;
               const legacy = original ? null : await tx.cashSession.findFirst({
                 where: { tenantId: cancelled.tenantId, storeId: cancelled.storeId, registerId: null, openedAt: { lte: paidAt }, OR: [{ closedAt: null }, { closedAt: { gt: paidAt } }] },
@@ -133,6 +136,10 @@ export async function PATCH(req: NextRequest) {
             },
           });
           if (r.order.paymentStatus === "PAID") {
+            after(async () => {
+              const invoice = await prisma.invoice.findFirst({ where: { orderId: order.id, cashRefund: { requestId: `cancel:${order.id}` } } });
+              if (invoice) await queueInvoiceSubmission(invoice);
+            });
             const payment = await prisma.order.findUnique({ where: { id: order.id }, select: { paymentStatus: true } });
             if (payment?.paymentStatus === "REFUNDED") await employeeOperation(session, order.tenantId, order.storeId, "ORDER_REFUND", order.id);
           }
@@ -168,6 +175,7 @@ export async function PATCH(req: NextRequest) {
 
         return NextResponse.json({ orderId: order.id, status: newStatus, courier: toPublicCourier(courier), refundError });
       } catch (err) {
+              if (err instanceof VerifactuError) return NextResponse.json({ error: err.message }, { status: 409 });
               if (err instanceof CashClosedError) return NextResponse.json({ error: err.message }, { status: 409 });
               if (err instanceof RefundPermissionError) return NextResponse.json({ error: "Tu puesto no puede realizar devoluciones" }, { status: 403 });
               console.error("[PATCH /api/orders/status]", err);

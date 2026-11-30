@@ -723,13 +723,13 @@ function JourneyActivity({ url }: { url: string }) {
   useEffect(() => {
     const controller = new AbortController();
     fetch(url, { signal: controller.signal }).then((response) => { if (!response.ok) throw new Error(); return response.json(); })
-      .then((data: { movements: JourneyRow[]; refunds: JourneyRow[] }) => setRows([...data.movements, ...data.refunds].sort((a, b) => a.createdAt.localeCompare(b.createdAt))))
+      .then((data: { movements: JourneyRow[]; refunds: JourneyRow[]; collections: JourneyRow[] }) => setRows([...data.movements, ...data.refunds, ...data.collections].sort((a, b) => a.createdAt.localeCompare(b.createdAt))))
       .catch((error: Error) => { if (error.name !== "AbortError") setError(true); });
     return () => controller.abort();
   }, [url]);
   return <div className="mt-3 rounded-xl border border-[var(--p-line)] p-3">
-    <h4 className="text-sm font-semibold">Movimientos y devoluciones</h4>
-    {error ? <p role="alert" className="text-sm">No se pudo cargar el detalle.</p> : !rows ? <p className="text-sm">Cargando…</p> : !rows.length ? <p className="text-sm">Sin movimientos manuales ni devoluciones registradas.</p> :
+    <h4 className="text-sm font-semibold">Cobros, movimientos y devoluciones</h4>
+    {error ? <p role="alert" className="text-sm">No se pudo cargar el detalle.</p> : !rows ? <p className="text-sm">Cargando…</p> : !rows.length ? <p className="text-sm">Sin operaciones registradas en esta jornada.</p> :
       <ul className="mt-2 divide-y divide-[var(--p-line)]">{rows.map((row) => <li key={row.id} className="flex flex-wrap justify-between gap-2 py-2 text-sm">
         <span className="min-w-0 break-words">{row.reason} · {hhmm(row.createdAt)}{row.userName && ` · ${row.userName}`}</span>
         <span className="tabular-nums">{row.kind === "IN" ? "+" : "−"}{euros(row.amountCents ?? ((row.cashCents ?? 0) + (row.otherCents ?? 0)))}</span>

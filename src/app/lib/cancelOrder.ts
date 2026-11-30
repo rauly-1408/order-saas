@@ -69,6 +69,6 @@ export async function cancelOrder(orderId: string, by: CancelledBy, reason: Canc
   const refundError = settled
     ? updated.paymentMethod === "CASH" ? "Devuelve el efectivo al cliente en caja." : "Devuelve al cliente el importe en efectivo y/o a través del datáfono o Bizum."
     : await refundOrder(orderId); // pagado online: se devuelve por la pasarela
-  after(() => issueInvoiceSafe(orderId, "R5")); // facturado: rectificativa
+  if (!settled) after(() => issueInvoiceSafe(orderId, "R5")); // facturado: rectificativa
   return { order: updated, courier, refundError };
 }
