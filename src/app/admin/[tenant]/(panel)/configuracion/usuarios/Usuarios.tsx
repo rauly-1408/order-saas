@@ -40,9 +40,13 @@ type User = {
   storeId: string | null;
   seesTakings: boolean;
   lastLoginAt: string | null;
+  attendanceStatus: string;
+  attendanceSince: string | null;
   hasCashPin: boolean;
   me: boolean;
 };
+const workStates = { WORKING: { label: "En servicio", color: "text-emerald-700", dot: "bg-emerald-500" }, ON_BREAK: { label: "En pausa", color: "text-amber-700", dot: "bg-amber-500" }, OFF_SHIFT: { label: "Fuera de turno", color: "text-[var(--p-muted)]", dot: "bg-gray-400" }, DISABLED: { label: "Desactivado", color: "text-red-700", dot: "bg-red-500" } } as const;
+const workState = (u: User): keyof typeof workStates => !u.active ? "DISABLED" : u.attendanceStatus === "WORKING" || u.attendanceStatus === "ON_BREAK" ? u.attendanceStatus : "OFF_SHIFT";
 type Store = { id: string; name: string };
 type Category = { id: string; name: string };
 
@@ -99,7 +103,8 @@ export default function Usuarios({ tenant, overview = false }: { tenant: string;
   const [edit, setEdit] = useState<string | null>(null); // usuario desplegado para editar
   const [adding, setAdding] = useState(false);
   const [search, setSearch] = useState("");
-  const [status, setStatus] = useState<"all" | "active" | "inactive">("all");
+  const [status, setStatus] = useState<"all" | keyof typeof workStates>("all");
+  const [positionFilter, setPositionFilter] = useState<"all" | Puesto>("all");
   const [showMatrix, setShowMatrix] = useState(false); // la tabla de permisos, plegada
   const [secret, setSecret] = useState<{ email: string; password: string; emailed: boolean } | null>(null);
   const [pin, setPin] = useState("");
@@ -158,7 +163,7 @@ export default function Usuarios({ tenant, overview = false }: { tenant: string;
 
   const storeName = (id: string | null) => (id ? stores.find((s) => s.id === id)?.name ?? "—" : "Todos los locales");
   const sectionNames = (ids: string[]) => categories.filter((c) => ids.includes(c.id)).map((c) => c.name);
-  const visibleUsers = (users ?? []).filter((u) => (status === "all" || u.active === (status === "active")) && `${u.name ?? ""} ${u.email ?? ""} ${puestoName(puestoOf(u))}`.toLocaleLowerCase("es").includes(search.trim().toLocaleLowerCase("es")));
+  const visibleUsers = (users ?? []).filter((u) => (status === "all" || workState(u) === status) && (positionFilter === "all" || puestoOf(u) === positionFilter) && `${u.name ?? ""} ${u.email ?? ""} ${puestoName(puestoOf(u))}`.toLocaleLowerCase("es").includes(search.trim().toLocaleLowerCase("es")));
   const formHint = PUESTOS.find((p) => p.key === form.puesto)!.hint;
 
   return (
@@ -170,14 +175,15 @@ export default function Usuarios({ tenant, overview = false }: { tenant: string;
       <Card title={overview ? "Empleados" : "Usuarios y permisos"} description={overview ? "Consulta los miembros del equipo y su estado." : "Cada persona entra con su puesto y solo ve lo suyo. Ventas, informes y lo recaudado solo los ve quien tenga activado «Ve lo recaudado»."}>
         {users && (
           <div className="mb-4 space-y-3">
-            <div className="grid grid-cols-3 gap-2">
-              {([["Total", users.length], ["Activos", users.filter((u) => u.active).length], ["Inactivos", users.filter((u) => !u.active).length]] as const).map(([label, count]) => (
-                <div key={label} className="min-w-0 rounded-2xl bg-[var(--p-bg)] p-3"><p className="text-xs text-[var(--p-muted)]">{label}</p><p className="mt-1 text-xl font-semibold tabular-nums">{count}</p></div>
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+              {(Object.keys(workStates) as (keyof typeof workStates)[]).map((key) => (
+                <button type="button" key={key} aria-pressed={status === key} onClick={() => setStatus(status === key ? "all" : key)} className={`min-w-0 rounded-2xl border p-3 text-left ${status === key ? "border-[var(--p-brand)]" : "border-transparent"} bg-[var(--p-bg)]`}><p className="text-xs text-[var(--p-muted)]">{workStates[key].label}</p><p className={`mt-1 text-xl font-semibold tabular-nums ${workStates[key].color}`}>{users.filter(u => workState(u) === key).length}</p></button>
               ))}
             </div>
             <div className="grid gap-2 sm:grid-cols-2">
               <input aria-label="Buscar empleados" placeholder="Buscar por nombre, email o puesto" value={search} onChange={(e) => setSearch(e.target.value)} className={input} />
-              <select aria-label="Estado del empleado" value={status} onChange={(e) => setStatus(e.target.value as typeof status)} className={input}><option value="all">Todos los estados</option><option value="active">Activos</option><option value="inactive">Inactivos</option></select>
+              <select aria-label="Estado del empleado" value={status} onChange={(e) => setStatus(e.target.value as typeof status)} className={input}><option value="all">Todos los estados</option>{Object.entries(workStates).map(([key, state]) => <option key={key} value={key}>{state.label}</option>)}</select>
+              <select aria-label="Filtrar por puesto" value={positionFilter} onChange={e => setPositionFilter(e.target.value as typeof positionFilter)} className={input}><option value="all">Todos los puestos</option>{PUESTOS.map(p => <option key={p.key} value={p.key}>{p.label}</option>)}</select>
             </div>
             {visibleUsers.length === 0 && <p className="py-4 text-center text-sm text-[var(--p-muted)]">No hay empleados que coincidan con los filtros.</p>}
           </div>
@@ -189,26 +195,27 @@ export default function Usuarios({ tenant, overview = false }: { tenant: string;
             {visibleUsers.map((u) => {
               const puesto = puestoOf(u);
               const editing = edit === u.id;
+              const state = workStates[workState(u)];
               const title = u.name || u.email?.split("@")[0] || "Empleado";
               const meta = [
                 u.role === "STORE_MANAGER" && stores.length > 1 ? storeName(u.storeId) : null,
                 puesto === "CAMARERO" ? (accessOf(u).cobrar ? "Puede cobrar" : "No cobra") : null,
                 isStation(puesto) ? `Ve: ${sectionNames(u.stationCategoryIds).join(", ") || "ninguna sección"}` : null,
                 accessOf(u).takings ? "Ve lo recaudado" : null,
-                u.lastLoginAt ? `Última entrada ${new Date(u.lastLoginAt).toLocaleDateString("es-ES")}` : "Nunca ha entrado",
+                u.active && u.attendanceSince && workState(u) !== "OFF_SHIFT" ? `Desde ${new Date(u.attendanceSince).toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Madrid" })}` : null,
               ].filter(Boolean);
               return (
                 <li key={u.id} className={`rounded-2xl border border-[var(--p-line)] p-3 sm:p-4 ${u.active ? "" : "opacity-60"}`}>
                   <div className="flex items-center gap-3">
-                    <span aria-hidden className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--p-brand-soft)] text-sm font-semibold text-[var(--p-brand)]">
-                      {title.charAt(0).toUpperCase()}
+                    <span aria-hidden className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--p-brand-soft)] text-sm font-semibold text-[var(--p-brand)]">
+                      {title.charAt(0).toUpperCase()}<span className={`absolute bottom-0 right-0 h-3 w-3 rounded-full ring-2 ring-[var(--p-surface)] ${state.dot}`} />
                     </span>
                     <div className="min-w-0 flex-1">
                       <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[15px] font-semibold">
                         <span className="truncate">{title}</span>
                         {u.me && <span className="text-sm font-normal text-[var(--p-muted)]">(tú)</span>}
                         <span className="rounded-full bg-black/[0.05] px-2 py-0.5 text-[11px] font-semibold text-[var(--p-ink)]">{puestoName(puesto)}</span>
-                        {!u.active && <span className="rounded-full bg-red-50 px-2 py-0.5 text-[11px] font-semibold text-red-700">Desactivado</span>}
+                        <span className={`text-xs font-semibold ${state.color}`}>{state.label}</span>
                       </p>
                       <p className="truncate text-xs text-[var(--p-muted)]">{editing ? u.email : meta.join(" · ")}</p>
                       {editing && <p className="line-clamp-2 text-xs text-[var(--p-muted)]">{meta.join(" · ")}</p>}
