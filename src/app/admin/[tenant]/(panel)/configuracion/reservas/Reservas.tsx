@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import ConnectHistory from "./ConnectHistory";
 import { useState } from "react";
 import { readReservationSettings, type ReservationSettings } from "@/app/lib/reservations";
 import { Card, Toggle, ghostBtn, input, toast, useSaveBar, useTenantSettings } from "../ui";
@@ -76,6 +77,8 @@ export default function Reservas({ tenant }: { tenant: string }) {
           </div>
         </div>
       </Card>
+
+      <ConnectHistory tenant={tenant} />
 
       <Card title="Reglas" description="Las horas se ofrecen dentro de tu horario de apertura (Horario y zonas), sin reservas en la última media hora.">
         {/* Dos columnas también en el móvil: son números cortos */}
