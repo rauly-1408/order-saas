@@ -113,9 +113,16 @@ function TableTile({ t, now, selected, dimmed, onTap }: { t: Table; now: number;
           {initials(o.waiter)}
         </span>
       )}
+      {o && !joined && preparation(t) && <span className="absolute -left-1 -bottom-1 z-10 rounded-full bg-white px-1 text-[9px] font-bold text-emerald-800 shadow">{o.readyUnits}/{o.lines}</span>}
       {o?.billRequested && <span aria-hidden className="absolute -right-1 -top-1 z-10 flex h-5 w-5 animate-pulse items-center justify-center rounded-full bg-amber-500 text-[10px] font-bold text-white shadow ring-2 ring-white">€</span>}
     </button>
   );
+}
+
+function preparation(t: Table) {
+  const o = t.open;
+  if (!o || o.pending || o.readyUnits == null || !o.lines) return null;
+  return o.readyUnits >= o.lines ? "Todo listo" : `${o.readyUnits}/${o.lines} listos`;
 }
 
 function PersonIcon() {
@@ -234,6 +241,7 @@ export default function SalaView({
                   <span className="block text-sm">{t.open?.billRequested ? "Pide la cuenta" : t.open ? "Ocupada" : t.reservation ? "Con reserva" : "Libre"}</span>
                   <span className="block text-xs opacity-80">{t.open ? `${t.open.guests ?? "?"} pax · ${minutesSince(t.open.openedAt, now)}` : `${t.seats} plazas`}</span>
                   {!t.open && t.reservation && <span className="block text-xs">Reserva · {hhmm(t.reservation.at)}</span>}
+                  {preparation(t) && <span className="mt-1 block text-xs font-semibold">{preparation(t)}</span>}
                   {t.open && <span className="mt-1 block truncate text-xs">{[t.open.waiter, sees ? euros(t.open.totalCents) : null].filter(Boolean).join(" · ")}</span>}
                 </button>
               ))}
@@ -303,6 +311,7 @@ export default function SalaView({
                             {o.guests ?? "?"} pax · {o.lines} {o.lines === 1 ? "producto" : "productos"}
                           </span>
                           <span className="block truncate text-xs text-[var(--p-muted)]">{[t.zone, o.waiter, o.billRequested && "pide la cuenta"].filter(Boolean).join(" · ")}
+                            {preparation(t) && <span className="font-semibold"> · {preparation(t)}</span>}
                             {o.pending && <span className="font-semibold text-amber-700"> · sin enviar</span>}
                           </span>
                         </span>
@@ -383,6 +392,7 @@ function TableCard({ t, now, bare, canCharge = true, onAction, onClose }: { t: T
       <p className="mt-2 text-xs text-[var(--p-muted)]">
         {[o.waiter && `Atiende ${o.waiter}`, o.lastRoundAt && `última ronda hace ${minutesSince(o.lastRoundAt, now)}`, `${o.lines} ${o.lines === 1 ? "producto" : "productos"}`].filter(Boolean).join(" · ")}
       </p>
+      {preparation(t) && <p className="mt-2 text-sm font-medium">{preparation(t)} · Cocina y barra</p>}
       {o.billRequested && <p className="mt-2 rounded-xl bg-amber-50 px-3 py-2 text-sm font-medium text-amber-900">Ha pedido la cuenta</p>}
       {/* Lo que más se hace con una mesa, en grande: nueva ronda y cobrar */}
       <div className="mt-4 grid grid-cols-2 gap-2.5">
