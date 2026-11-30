@@ -149,7 +149,7 @@ export default function Usuarios({ tenant, overview = false }: { tenant: string;
         {!users ? (
           <p className="text-sm text-[var(--p-muted)]">Cargando…</p>
         ) : (
-          <ul className="-mx-2 divide-y divide-[var(--p-line)]">
+          <ul className="space-y-2">
             {visibleUsers.map((u) => {
               const puesto = puestoOf(u);
               const editing = edit === u.id;
@@ -162,7 +162,7 @@ export default function Usuarios({ tenant, overview = false }: { tenant: string;
                 u.lastLoginAt ? `Última entrada ${new Date(u.lastLoginAt).toLocaleDateString("es-ES")}` : "Nunca ha entrado",
               ].filter(Boolean);
               return (
-                <li key={u.id} className={`px-2 py-3 ${u.active ? "" : "opacity-60"}`}>
+                <li key={u.id} className={`rounded-2xl border border-[var(--p-line)] p-3 sm:p-4 ${u.active ? "" : "opacity-60"}`}>
                   <div className="flex items-center gap-3">
                     <span aria-hidden className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--p-brand-soft)] text-sm font-semibold text-[var(--p-brand)]">
                       {title.charAt(0).toUpperCase()}
@@ -174,8 +174,8 @@ export default function Usuarios({ tenant, overview = false }: { tenant: string;
                         <span className="rounded-full bg-black/[0.05] px-2 py-0.5 text-[11px] font-semibold text-[var(--p-ink)]">{puestoName(puesto)}</span>
                         {!u.active && <span className="rounded-full bg-red-50 px-2 py-0.5 text-[11px] font-semibold text-red-700">Desactivado</span>}
                       </p>
-                      <p className="truncate text-xs text-[var(--p-muted)]">{u.email}</p>
-                      <p className="line-clamp-2 text-xs text-[var(--p-muted)]">{meta.join(" · ")}</p>
+                      <p className="truncate text-xs text-[var(--p-muted)]">{editing ? u.email : meta.join(" · ")}</p>
+                      {editing && <p className="line-clamp-2 text-xs text-[var(--p-muted)]">{meta.join(" · ")}</p>}
                     </div>
                     {overview ? null : u.me ? (
                       <a href="#mi-contrasena" className="shrink-0 text-xs font-semibold text-[var(--p-muted)] hover:text-[var(--p-ink)]">
@@ -183,17 +183,18 @@ export default function Usuarios({ tenant, overview = false }: { tenant: string;
                       </a>
                     ) : (
                       <button type="button" onClick={() => setEdit(editing ? null : u.id)} aria-expanded={editing} className={`${ghostBtn} !min-h-10 shrink-0 !px-4 !py-0 text-sm`}>
-                        {editing ? "Cerrar" : "Editar"}
+                        <span className="inline-flex items-center gap-2">{editing ? "Cerrar" : "Editar"}<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className={`h-4 w-4 transition-transform ${editing ? "rotate-180" : ""}`}><path d="m6 9 6 6 6-6" strokeLinecap="round" strokeLinejoin="round" /></svg></span>
                       </button>
                     )}
                   </div>
 
                   {!overview && editing && (
-                    <div className="mt-3 rounded-2xl bg-[var(--p-bg)] p-4 sm:ml-[52px]">
+                    <div className="mt-4 border-t border-[var(--p-line)] pt-4">
+                      <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-[var(--p-muted)]">Puesto y acceso</p>
                       <div className="grid gap-3 sm:grid-cols-2">
                         <label className="text-xs text-[var(--p-muted)]">
                           Puesto
-                          <select value={puesto} onChange={(e) => call(`puesto-${u.id}`, "PATCH", { id: u.id, puesto: e.target.value })} disabled={!!busy} className={`${input} bg-[var(--p-surface)]`}>
+                          <select value={puesto} onChange={(e) => call(`puesto-${u.id}`, "PATCH", { id: u.id, puesto: e.target.value })} disabled={!!busy} className={`${input} mt-1 !bg-[var(--p-surface)] border border-[var(--p-line)]`}>
                             {PUESTOS.map((p) => (
                               <option key={p.key} value={p.key}>
                                 {p.label}
@@ -216,10 +217,10 @@ export default function Usuarios({ tenant, overview = false }: { tenant: string;
                         )}
                       </div>
                       <p className="mt-2 text-xs text-[var(--p-muted)]">{PUESTOS.find((p) => p.key === puesto)!.hint}</p>
-                      <div className="mt-2 divide-y divide-[var(--p-line)]">
+                      <div className="mt-4 rounded-xl border border-[var(--p-line)] px-3"><p className="pt-3 text-xs font-semibold uppercase tracking-wide text-[var(--p-muted)]">Permisos</p><div className="divide-y divide-[var(--p-line)]">
                         {puesto === "CAMARERO" && <Toggle checked={u.canCharge} onChange={(v) => !busy && call(`charge-${u.id}`, "PATCH", { id: u.id, canCharge: v })} label="Puede cobrar" hint="Cobra las mesas y los pedidos al entregarlos." />}
                         <Toggle checked={u.seesTakings} onChange={(v) => !busy && call(`takings-${u.id}`, "PATCH", { id: u.id, seesTakings: v })} label="Ve lo recaudado" hint="Ventas del día, informes y caja." />
-                      </div>
+                      </div></div>
                       {isStation(puesto) && (
                         <div className="mt-2">
                           <p className="mb-2 text-xs text-[var(--p-muted)]">Secciones de la carta que {puesto === "COCINA" ? "cocina" : "barra"} ve en Pedidos:</p>
@@ -247,9 +248,9 @@ export default function Usuarios({ tenant, overview = false }: { tenant: string;
                           </div>
                         </form>
                       )}
-                      <div className="mt-4 flex flex-wrap gap-2 border-t border-[var(--p-line)] pt-3">
+                      <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--p-line)] pt-3">
                         <button type="button" disabled={!!busy} onClick={async () => (await ask(`¿Crear una contraseña nueva para ${u.email}?`)) && call(`pw-${u.id}`, "PATCH", { id: u.id, resetPassword: true }, u.email)} className={`${ghostBtn} !min-h-10 !px-4 !py-0 text-sm`}>
-                          Nueva contraseña
+                          Restablecer contraseña
                         </button>
                         <button
                           type="button"
