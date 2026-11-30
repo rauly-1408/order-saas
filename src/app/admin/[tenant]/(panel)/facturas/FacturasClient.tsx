@@ -66,6 +66,16 @@ export default function FacturasClient({ tenant, initialOrder, initialTicket }: 
     return () => { clearTimeout(timer); controller.abort(); };
   }, [api, historyParams]);
   const selected = history.filter(r => selectedIds.includes(r.id));
+  function exportSummary(rows: Recent[]) {
+    const cell = (value: string) => '"' + (/^[\s]*[=+@-]/.test(value) ? "'" + value : value).replace(/"/g, '""') + '"';
+    const lines = [["Documento", "Fecha", "Tipo", "Importe EUR", "Estado AEAT"], ...rows.map(r => [r.numSerie, r.issueDate, r.invoiceType, (r.totalCents / 100).toFixed(2).replace(".", ","), r.aeatStatus ?? ""])];
+    const blob = new Blob(["\uFEFF" + lines.map(row => row.map(cell).join(";")).join("\r\n")], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url; link.download = "resumen-documental.csv";
+    document.body.append(link); link.click(); link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
   function printSummary(rows: Recent[]) {
     const win = window.open("", "_blank");
     if (!win) { window.alert("Permite las ventanas emergentes para imprimir."); return; }
@@ -259,7 +269,7 @@ export default function FacturasClient({ tenant, initialOrder, initialTicket }: 
           </div>
           {showFilters && <div className="min-w-0 rounded-xl bg-[var(--p-bg)] p-3"><label className="block min-w-0 text-xs font-medium">Fecha de emisión<input aria-label="Fecha de emisión" type="date" value={historyDate} onChange={e => setHistoryDate(e.target.value)} className={FIELD + " block appearance-none box-border"} /></label><button type="button" onClick={() => {setHistoryDate("");setHistoryQuery("");setHistoryType("all");}} className="mt-2 min-h-10 text-sm font-medium underline">Limpiar filtros</button></div>}
           <div className="flex items-center justify-between gap-2 text-xs text-[var(--p-muted)]"><span>{history.length} documentos{info?.hasMore ? " cargados" : ""}</span>{history.length > 0 && <button type="button" onClick={() => {setSelecting(v => !v);setSelectedIds([]);}} className="min-h-10 font-semibold text-[var(--p-ink)]">{selecting ? "Cancelar selección" : "Seleccionar"}</button>}</div>
-          {selecting && history.length > 0 && <div className="flex flex-wrap items-center gap-2"><button type="button" className="min-h-11 rounded-full border border-[var(--p-line)] px-3 text-sm" onClick={() => setSelectedIds(history.every(r => selectedIds.includes(r.id)) ? [] : history.map(r => r.id))}>{history.every(r => selectedIds.includes(r.id)) ? "Deseleccionar todos" : "Seleccionar todos"}</button>{selected.length > 0 && <button type="button" onClick={() => printSummary(selected)} className="min-h-11 rounded-full bg-[var(--p-brand)] px-4 text-sm font-semibold text-white">Imprimir resumen ({selected.length})</button>}</div>}
+          {selecting && history.length > 0 && <div className="flex flex-wrap items-center gap-2"><button type="button" className="min-h-11 rounded-full border border-[var(--p-line)] px-3 text-sm" onClick={() => setSelectedIds(history.every(r => selectedIds.includes(r.id)) ? [] : history.map(r => r.id))}>{history.every(r => selectedIds.includes(r.id)) ? "Deseleccionar todos" : "Seleccionar todos"}</button>{selected.length > 0 && <button type="button" onClick={() => printSummary(selected)} className="min-h-11 rounded-full bg-[var(--p-brand)] px-4 text-sm font-semibold text-white">Imprimir resumen ({selected.length})</button>}{selected.length > 0 && <button type="button" onClick={() => exportSummary(selected)} className="min-h-11 rounded-full border border-[var(--p-line)] px-4 text-sm font-semibold">Exportar CSV</button>}</div>}
         </div>
         {!info ? (
           <p className="px-5 py-6 text-sm text-[var(--p-muted)]">Cargando…</p>
