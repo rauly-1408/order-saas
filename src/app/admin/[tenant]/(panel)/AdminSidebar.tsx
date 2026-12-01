@@ -217,6 +217,7 @@ function buildNav(tenant: string): NavItem[] {
     { label: "Archivos", href: `${base}/archivos`, icon: "files", managerOnly: true, group: "Tu carta" },
     // Quién compra y quién trae clientes
     { label: "Clientes", href: `${base}/clientes`, icon: "users", managerOnly: true, group: "Marketing" },
+    { label: "Promoción web", href: `${base}/marketing-web`, icon: "brush", managerOnly: true, group: "Marketing" },
     { label: "Colaboradores", href: `${base}/colaboradores`, icon: "partners", managerOnly: true, group: "Marketing" },
     { label: "NoraLinks", href: `${base}/noralinks`, icon: "links", managerOnly: true, group: "Marketing" },
     { label: "Tarjetas regalo", href: `${base}/tarjetas-regalo`, icon: "gift", managerOnly: true, group: "Marketing" },
