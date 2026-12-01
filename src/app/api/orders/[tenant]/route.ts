@@ -437,7 +437,22 @@ export async function GET(req: NextRequest) {
       const isMine = (productId: string) => (cat.has(productId) ? mine.has(cat.get(productId)!) : access.station === "COCINA");
       forStation = (list) => list.map((o) => ({ ...o, items: o.items.filter((i) => isMine(i.productId)) })).filter((o) => o.items.length > 0);
     }
+    const tableRounds = [];
+    if (access.pedidos && !access.station) {
+      const tables = await prisma.order.findMany({
+        where: { tenantId: tenant.id, ...byStore, status: "OPEN", tableId: { not: null } },
+        select: { id: true, table: { select: { name: true } }, items: { orderBy: { createdAt: "asc" }, select: { id: true, round: true, productName: true, quantity: true, modifiers: true, note: true, createdAt: true, readyAt: true } } },
+      });
+      for (const table of tables) {
+        const rounds = new Map<number, typeof table.items>();
+        for (const item of table.items) rounds.set(item.round, [...(rounds.get(item.round) ?? []), item]);
+        for (const [round, items] of rounds) {
+          tableRounds.push({ id: table.id + ":" + round, tableName: table.table?.name ?? "Mesa", round, createdAt: items[0].createdAt, status: items.every(i => i.readyAt) ? "READY" : "PREPARING", items });
+        }
+      }
+    }
     return NextResponse.json({
+      tableRounds,
       orders: forStation(orders).map(withCourier),
       history: forStation(history).map(withCourier),
       courierEnabled: !!account && account.provider !== "NONE",
