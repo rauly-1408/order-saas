@@ -63,7 +63,7 @@ export default async function ConfirmacionPage({
   // VeriFactu: si el pedido ya está facturado, su factura simplificada con el QR de la AEAT.
   const invoice = order.invoices.find((i) => i.invoiceType === "F2") ?? null;
   const rectification = order.invoices.find((i) => i.invoiceType === "R5" || i.invoiceType === "R1") ?? null;
-  const invoiceQr = invoice ? await QRCode.toString(invoice.qrUrl, { type: "svg", errorCorrectionLevel: "M", margin: 1, width: 132 }) : null;
+  const invoiceQr = invoice && !(tenant === "estafeten" && invoice.environment === "PRUEBAS") ? await QRCode.toString(invoice.qrUrl, { type: "svg", errorCorrectionLevel: "M", margin: 1, width: 132 }) : null;
   // Recogida: dirección del local (o la del negocio) y enlace para llegar.
   const biz = readBusiness(tenantData?.settings);
   const pickupAddress = order.store.address || [biz.street, [biz.postalCode, biz.city].filter(Boolean).join(" ")].filter(Boolean).join(", ") || null;
@@ -254,10 +254,10 @@ export default async function ConfirmacionPage({
                   {T.invoiceRectified(rectification.numSerie)}
                 </div>
               )}
-              {invoice.mode === "VERIFACTU" && <div style={{ fontWeight: 700, marginTop: "4px" }}>VERI*FACTU</div>}
-              <a href={invoice.qrUrl} target="_blank" rel="noopener noreferrer" style={{ color: cssVars["--brand-accent"], fontWeight: 600 }}>
+              {invoiceQr && invoice.mode === "VERIFACTU" && <div style={{ fontWeight: 700, marginTop: "4px" }}>VERI*FACTU</div>}
+              {invoiceQr && <a href={invoice.qrUrl} target="_blank" rel="noopener noreferrer" style={{ color: cssVars["--brand-accent"], fontWeight: 600 }}>
                 {T.invoiceCheck}
-              </a>
+              </a>}
             </div>
           </div>
         )}
