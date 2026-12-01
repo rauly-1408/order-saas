@@ -9,7 +9,7 @@ import { Sheet, euros, hhmm, minutesSince, type Fixture, type Table } from "./sh
 // En el móvil la ficha sale desde abajo. Ver docs/MESAS.md
 
 export type QuickAction = "view" | "round" | "pay" | "bill";
-type Filter = "all" | "free" | "busy" | "bill";
+type Filter = "all" | "free" | "busy" | "bill" | "reserved";
 
 const mins = (iso: string, now: number) => Math.max(0, Math.round((now - new Date(iso).getTime()) / 60000));
 // Tiempo de la mesa: verde hasta 45 min, ámbar hasta 90, rojo después.
@@ -73,7 +73,7 @@ function TableTile({ t, now, selected, dimmed, onTap }: { t: Table; now: number;
   const m = o ? mins(o.openedAt, now) : 0;
   const round = t.shape === "ROUND";
   const joined = Boolean(o?.joinedTo); // junta a otra mesa: los datos van en la principal
-  const surface = !o ? "bg-white text-[var(--p-ink)] ring-1 ring-black/10" : o.billRequested ? "bg-amber-300 text-amber-950 ring-2 ring-amber-500" : "bg-[var(--p-brand)] text-white";
+  const surface = !o ? (t.reservation ? "bg-blue-50 text-blue-900 ring-2 ring-blue-400" : "bg-white text-[var(--p-ink)] ring-1 ring-black/10") : o.billRequested ? "bg-amber-300 text-amber-950 ring-2 ring-amber-500" : "bg-[var(--p-brand)] text-white";
   return (
     <button
       type="button"
@@ -98,7 +98,7 @@ function TableTile({ t, now, selected, dimmed, onTap }: { t: Table; now: number;
         )}
       </span>
       {!o && t.reservation && (
-        <span className="absolute -top-1 left-1/2 z-10 -translate-x-1/2 whitespace-nowrap rounded-full bg-[var(--p-brand)] px-1.5 py-0.5 text-[9px] font-bold tabular-nums leading-none text-white shadow sm:text-[10px]">📅 {hhmm(t.reservation.at)}</span>
+        <span className="absolute -top-1 left-1/2 z-10 -translate-x-1/2 whitespace-nowrap rounded-full bg-blue-600 px-1.5 py-0.5 text-[9px] font-bold tabular-nums leading-none text-white shadow sm:text-[10px]">📅 {hhmm(t.reservation.at)}</span>
       )}
       {o?.joinedTo ? (
         <span className="absolute -bottom-2 left-1/2 z-10 max-w-[140%] -translate-x-1/2 truncate whitespace-nowrap rounded-full bg-[var(--p-ink)] px-1.5 py-0.5 text-[9px] font-semibold leading-none text-white shadow sm:text-[10px]">con {o.joinedTo}</span>
@@ -113,9 +113,16 @@ function TableTile({ t, now, selected, dimmed, onTap }: { t: Table; now: number;
           {initials(o.waiter)}
         </span>
       )}
+      {o && !joined && preparation(t) && <span className="absolute -left-1 -bottom-1 z-10 rounded-full bg-white px-1 text-[9px] font-bold text-emerald-800 shadow">{o.readyUnits}/{o.lines}</span>}
       {o?.billRequested && <span aria-hidden className="absolute -right-1 -top-1 z-10 flex h-5 w-5 animate-pulse items-center justify-center rounded-full bg-amber-500 text-[10px] font-bold text-white shadow ring-2 ring-white">€</span>}
     </button>
   );
+}
+
+function preparation(t: Table) {
+  const o = t.open;
+  if (!o || o.pending || o.readyUnits == null || !o.lines) return null;
+  return o.readyUnits >= o.lines ? "Todo listo" : `${o.readyUnits}/${o.lines} listos`;
 }
 
 function PersonIcon() {
@@ -148,6 +155,7 @@ export default function SalaView({
 }) {
   const [filter, setFilter] = useState<Filter>("all");
   const [layout, setLayout] = useState<"plan" | "list">("plan");
+  const [fit, setFit] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [sheetFor, setSheetFor] = useState<string | null>(null); // ficha en el móvil
 
@@ -162,7 +170,7 @@ export default function SalaView({
   const selected = allTables.find((t) => t.id === selectedId && t.open) ?? null;
   const sheetTable = allTables.find((t) => t.id === sheetFor && t.open) ?? null;
 
-  const matches = (t: Table) => filter === "all" || (filter === "free" ? !t.open : filter === "busy" ? Boolean(t.open) : Boolean(t.open?.billRequested));
+  const matches = (t: Table) => filter === "all" || (filter === "free" ? !t.open && !t.reservation : filter === "reserved" ? !t.open && Boolean(t.reservation) : filter === "busy" ? Boolean(t.open) : Boolean(t.open?.billRequested));
   const placed = tables.filter((t) => t.posX != null && t.posY != null);
   const loose = tables.filter((t) => t.posX == null || t.posY == null);
 
@@ -182,7 +190,8 @@ export default function SalaView({
   ];
   const FILTERS: [Filter, string, number][] = [
     ["all", "Todas", tables.length],
-    ["free", "Libres", tables.filter((t) => !t.open).length],
+    ["free", "Libres", tables.filter((t) => !t.open && !t.reservation).length],
+    ["reserved", "Con reserva", tables.filter((t) => !t.open && t.reservation).length],
     ["busy", "Ocupadas", tables.filter((t) => t.open).length],
     ["bill", "Piden la cuenta", tables.filter((t) => t.open?.billRequested).length],
   ];
@@ -227,21 +236,23 @@ export default function SalaView({
           <div className={layout === "plan" ? "hidden" : ""}>
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
               {tables.filter(matches).map(t => (
-                <button key={t.id} type="button" onClick={() => tap(t)} className={`min-h-24 rounded-2xl p-3 text-left ${t.open?.billRequested ? "bg-amber-100 text-amber-950" : t.open ? "bg-[var(--p-brand)] text-white" : "bg-[var(--p-surface)]"}`}>
+                <button key={t.id} type="button" onClick={() => tap(t)} className={`min-h-24 rounded-2xl p-3 text-left ${t.open?.billRequested ? "bg-amber-100 text-amber-950" : t.open ? "bg-[var(--p-brand)] text-white" : t.reservation ? "bg-blue-50 text-blue-900 ring-1 ring-blue-300" : "bg-[var(--p-surface)]"}`}>
                   <span className="block text-lg font-bold">Mesa {t.name}</span>
-                  <span className="block text-sm">{t.open?.billRequested ? "Pide la cuenta" : t.open ? "Ocupada" : "Libre"}</span>
+                  <span className="block text-sm">{t.open?.billRequested ? "Pide la cuenta" : t.open ? "Ocupada" : t.reservation ? "Con reserva" : "Libre"}</span>
                   <span className="block text-xs opacity-80">{t.open ? `${t.open.guests ?? "?"} pax · ${minutesSince(t.open.openedAt, now)}` : `${t.seats} plazas`}</span>
                   {!t.open && t.reservation && <span className="block text-xs">Reserva · {hhmm(t.reservation.at)}</span>}
+                  {preparation(t) && <span className="mt-1 block text-xs font-semibold">{preparation(t)}</span>}
+                  {t.open && <span className="mt-1 block truncate text-xs">{[t.open.waiter, sees ? euros(t.open.totalCents) : null].filter(Boolean).join(" · ")}</span>}
                 </button>
               ))}
             </div>
             {!tables.some(matches) && <p className="rounded-2xl bg-[var(--p-surface)] p-5 text-center text-sm text-[var(--p-muted)]">No hay mesas con este estado.</p>}
           </div>
           <div className={layout === "list" ? "hidden" : ""}>
-          <p className="mb-2 text-xs text-[var(--p-muted)] sm:hidden">Desliza horizontalmente para recorrer el plano completo.</p>
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-2 sm:hidden"><p className="text-xs text-[var(--p-muted)]">{fit ? "Vista general del plano" : "Desliza para recorrer el plano"}</p><button type="button" aria-pressed={fit} onClick={() => setFit(v => !v)} className="min-h-11 rounded-full border border-[var(--p-line)] px-3 text-xs font-semibold">{fit ? "Ver detalle" : "Ajustar plano"}</button></div>
           {placed.length > 0 || fixtures.length > 0 ? (
             <div className="-mx-4 overflow-x-auto px-4 pb-2 sm:mx-0 sm:px-0">
-              <div className="relative mx-auto aspect-[4/3] w-full min-w-[600px] overflow-hidden rounded-3xl bg-[linear-gradient(180deg,#fbfaf7,#f1eee6)] shadow-[0_1px_2px_rgba(0,0,0,0.04),inset_0_0_0_1px_rgba(0,0,0,0.05)] [background-size:100%_100%] lg:max-w-[calc((100vh-19rem)*4/3)]">
+              <div className={`relative mx-auto aspect-[4/3] w-full ${fit ? "min-w-0 sm:min-w-[600px]" : "min-w-[600px]"} overflow-hidden rounded-3xl bg-[linear-gradient(180deg,#fbfaf7,#f1eee6)] shadow-[0_1px_2px_rgba(0,0,0,0.04),inset_0_0_0_1px_rgba(0,0,0,0.05)] [background-size:100%_100%] lg:max-w-[calc((100vh-19rem)*4/3)]`}>
                 <div aria-hidden className="absolute inset-0 [background-image:radial-gradient(rgba(0,0,0,0.06)_1px,transparent_1px)] [background-size:22px_22px]" />
                 {fixtures.map((f) => (
                   <FixtureView key={f.id} f={f} />
@@ -264,6 +275,7 @@ export default function SalaView({
           <p className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[var(--p-muted)]">
             <span className="flex items-center gap-1.5"><span className="h-3 w-3 rounded bg-white ring-1 ring-black/15" /> Libre</span>
             <span className="flex items-center gap-1.5"><span className="h-3 w-3 rounded bg-[var(--p-brand)]" /> Ocupada</span>
+            <span className="flex items-center gap-1.5"><span className="h-3 w-3 rounded bg-blue-50 ring-1 ring-blue-400" /> Con reserva</span>
             <span className="flex items-center gap-1.5"><span className="h-3 w-3 rounded bg-amber-300 ring-1 ring-amber-500" /> Pide la cuenta</span>
             <span className="flex items-center gap-1.5"><span className="h-3 w-5 rounded-full bg-emerald-500" /><span className="h-3 w-5 rounded-full bg-amber-400" /><span className="h-3 w-5 rounded-full bg-red-500" /> Tiempo: menos de 45 min, hasta 90, más</span>
           </p>
@@ -299,6 +311,7 @@ export default function SalaView({
                             {o.guests ?? "?"} pax · {o.lines} {o.lines === 1 ? "producto" : "productos"}
                           </span>
                           <span className="block truncate text-xs text-[var(--p-muted)]">{[t.zone, o.waiter, o.billRequested && "pide la cuenta"].filter(Boolean).join(" · ")}
+                            {preparation(t) && <span className="font-semibold"> · {preparation(t)}</span>}
                             {o.pending && <span className="font-semibold text-amber-700"> · sin enviar</span>}
                           </span>
                         </span>
@@ -379,6 +392,7 @@ function TableCard({ t, now, bare, canCharge = true, onAction, onClose }: { t: T
       <p className="mt-2 text-xs text-[var(--p-muted)]">
         {[o.waiter && `Atiende ${o.waiter}`, o.lastRoundAt && `última ronda hace ${minutesSince(o.lastRoundAt, now)}`, `${o.lines} ${o.lines === 1 ? "producto" : "productos"}`].filter(Boolean).join(" · ")}
       </p>
+      {preparation(t) && <p className="mt-2 text-sm font-medium">{preparation(t)} · Cocina y barra</p>}
       {o.billRequested && <p className="mt-2 rounded-xl bg-amber-50 px-3 py-2 text-sm font-medium text-amber-900">Ha pedido la cuenta</p>}
       {/* Lo que más se hace con una mesa, en grande: nueva ronda y cobrar */}
       <div className="mt-4 grid grid-cols-2 gap-2.5">
