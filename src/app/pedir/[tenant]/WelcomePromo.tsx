@@ -1,16 +1,23 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Lang } from "@/app/lib/i18n";
 
-export default function WelcomePromo({ imageUrl, tenantName, lang, onContinue }: {
+export default function WelcomePromo({ imageUrl, tenantName, lang, onContinue, delaySeconds = 0 }: {
   imageUrl: string;
   tenantName: string;
   lang: Lang;
   onContinue: () => void;
+  delaySeconds?: number;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const english = lang === "en";
+  const [ready, setReady] = useState(delaySeconds === 0);
+  useEffect(() => {
+    if (!delaySeconds) return;
+    const timer = window.setTimeout(() => setReady(true), delaySeconds * 1000);
+    return () => window.clearTimeout(timer);
+  }, [delaySeconds]);
 
   useEffect(() => {
     const modal = dialog.current;
@@ -22,7 +29,9 @@ export default function WelcomePromo({ imageUrl, tenantName, lang, onContinue }:
       modal.close();
       document.body.style.overflow = overflow;
     };
-  }, []);
+  }, [ready]);
+
+  if (!ready) return null;
 
   return (
     <dialog

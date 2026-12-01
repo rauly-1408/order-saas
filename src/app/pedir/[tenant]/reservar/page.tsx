@@ -6,18 +6,20 @@ import { readReservationSettings } from "@/app/lib/reservations";
 import { resolveStoreId } from "@/app/lib/stores";
 import { shopStoreId, storeLang } from "@/app/lib/storeLang";
 import { addDays, localParts, tenantTimeZone } from "@/app/lib/time";
+import { readStorefrontMarketing } from "@/app/lib/storefrontMarketing";
 import ReservarClient from "./ReservarClient";
 
 export const dynamic = "force-dynamic";
 
 // «Reserva tu mesa»: personas, día, hora y datos. Ver docs/RESERVAS.md
-export default async function ReservarPage({ params, searchParams }: { params: Promise<{ tenant: string }>; searchParams: Promise<{ fecha?: string; personas?: string }> }) {
+export default async function ReservarPage({ params, searchParams }: { params: Promise<{ tenant: string }>; searchParams: Promise<{ fecha?: string; personas?: string; cartel?: string }> }) {
   const { tenant } = await params;
   const q = await searchParams;
   const t = await prisma.tenant.findUnique({ where: { slug: tenant }, select: { id: true, name: true, branding: true, settings: true } });
   if (!t) notFound();
   const lang = await storeLang(t.settings);
-  const cssVars = themeToCssVars(getTenantTheme((t.branding as Record<string, unknown>) ?? {}) ?? SYSTEM_DEFAULT_THEME);
+  const theme = getTenantTheme((t.branding as Record<string, unknown>) ?? {}) ?? SYSTEM_DEFAULT_THEME;
+  const cssVars = themeToCssVars(theme);
   const settings = readReservationSettings(t.settings);
   const storeId = await resolveStoreId(t.id, await shopStoreId(), { activeOnly: true });
   const tz = tenantTimeZone(t.settings);
@@ -31,6 +33,8 @@ export default async function ReservarPage({ params, searchParams }: { params: P
       logoUrl={logoUrl}
       cssVars={cssVars}
       lang={lang}
+      promoImage={q.cartel === "1" ? theme.welcomePromoImageUrl : null}
+      promoDelay={readStorefrontMarketing(t.settings).promoDelay}
       enabled={settings.enabled && !!storeId}
       storeId={storeId}
       maxGuests={settings.maxGuestsOnline}

@@ -27,6 +27,8 @@ import { rememberStore } from "@/app/lib/shopStore";
 import DeliveryPartners, { type PartnerLink } from "./DeliveryPartners";
 import DeliveryChooser from "./DeliveryChooser";
 import WelcomePromo from "./WelcomePromo";
+import HeroBanners from "./HeroBanners";
+import type { StorefrontMarketing } from "@/app/lib/storefrontMarketing";
 import categoryDivider from "./CategoryDivider.module.css";
 import type { ChoiceProduct, ComboSlotDef } from "@/app/lib/combos";
 
@@ -61,6 +63,7 @@ type MenuClientProps = {
   tenantName: string;
   categories: MenuCategory[];
   theme?: TenantTheme;
+  marketing?: StorefrontMarketing;
   settings?: StoreSettings;
   store?: PublicStoreInfo | null;
   perks?: PublicPerks;
@@ -78,7 +81,7 @@ type MenuClientProps = {
 const euros = (cents: number) =>
   (cents / 100).toLocaleString("es-ES", { style: "currency", currency: "EUR" });
 
-export default function MenuClient({ tenant, tenantName, categories: initialCategories, theme, settings, store, perks, online, deliveryPartners = [], business, hours, lang = "es", languages = ["es"], stores = [], storeId = null, reservations = false }: MenuClientProps) {
+export default function MenuClient({ tenant, tenantName, categories: initialCategories, theme, marketing, settings, store, perks, online, deliveryPartners = [], business, hours, lang = "es", languages = ["es"], stores = [], storeId = null, reservations = false }: MenuClientProps) {
   const T = ui(lang);
   const router = useRouter();
   const [allCategories, setCategories] = useState(initialCategories);
@@ -353,6 +356,10 @@ export default function MenuClient({ tenant, tenantName, categories: initialCate
   const [startChoice, setStartChoice] = useState(false);
   const [promoContinue, setPromoContinue] = useState<(() => void) | null>(null);
   const promoSeen = useRef(false);
+  const promoDelay = marketing?.promoDelay ?? 0;
+  const banners = marketing?.banners ?? [];
+  const reservationUrl = `/pedir/${tenant}/reservar`;
+  const hasHeroImage = banners.length > 0 || Boolean(t.heroImageUrl);
   const hasDelivery = Boolean(settings?.deliveryEnabled || deliveryPartners.length);
   const hasPickup = settings?.takeawayEnabled !== false;
   const showPickup = hasPickup && (orderChannel === "TAKEAWAY" || !hasDelivery);
@@ -392,7 +399,22 @@ export default function MenuClient({ tenant, tenantName, categories: initialCate
     }
     promoSeen.current = true;
     setStartChoice(false);
-    setPromoContinue(() => continueOrder);
+    if (promoDelay > 0) {
+      continueOrder();
+      setPromoContinue(() => () => {});
+    } else {
+      setPromoContinue(() => continueOrder);
+    }
+  }
+  function chooseReservation(event: React.MouseEvent<HTMLAnchorElement>) {
+    if (!t.welcomePromoImageUrl || promoSeen.current || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    if (promoDelay > 0) {
+      promoSeen.current = true;
+      router.push(`${reservationUrl}?cartel=1`);
+    } else {
+      afterChoosing(() => router.push(reservationUrl));
+    }
   }
   // «A domicilio» puede abrir el selector de plataformas o cargar la carta delivery propia.
   const [chooser, setChooser] = useState(false);
@@ -456,11 +478,7 @@ export default function MenuClient({ tenant, tenantName, categories: initialCate
                 </button>
               )}
               {reservations && (
-                <a href={`/pedir/${tenant}/reservar`} onClick={(event) => {
-                  if (!t.welcomePromoImageUrl || promoSeen.current || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
-                  event.preventDefault();
-                  afterChoosing(() => router.push(`/pedir/${tenant}/reservar`));
-                }} className="p-5 text-left cursor-pointer no-underline transition-transform hover:-translate-y-0.5 sm:flex-1 rounded-2xl" style={{ border: `1px solid ${cssVars["--border"]}`, color: cssVars["--text-primary"] }}>
+                <a href={reservationUrl} onClick={chooseReservation} className="p-5 text-left cursor-pointer no-underline transition-transform hover:-translate-y-0.5 sm:flex-1 rounded-2xl" style={{ border: `1px solid ${cssVars["--border"]}`, color: cssVars["--text-primary"] }}>
                   <span className="mb-3 block text-2xl" aria-hidden>📅</span>
                   <span className="block text-lg font-extrabold">Reservar mesa</span>
                   <span className="mt-1 block text-sm" style={{ color: cssVars["--text-secondary"] }}>Elige día y hora para venir.</span>
@@ -471,7 +489,7 @@ export default function MenuClient({ tenant, tenantName, categories: initialCate
         </div>
       )}
       {promoContinue && t.welcomePromoImageUrl && (
-        <WelcomePromo imageUrl={t.welcomePromoImageUrl} tenantName={tenantName} lang={lang} onContinue={() => {
+        <WelcomePromo imageUrl={t.welcomePromoImageUrl} tenantName={tenantName} lang={lang} delaySeconds={promoDelay} onContinue={() => {
           setPromoContinue(null);
           promoContinue();
         }} />
@@ -539,7 +557,7 @@ export default function MenuClient({ tenant, tenantName, categories: initialCate
               </span>
             )}
             {(hasPickup || hasDelivery) && (
-              <button type="button" onClick={() => hasPickup ? setStartChoice(true) : selectDelivery()} className="p-press hidden rounded-full px-4 py-2 text-[13px] font-bold sm:inline-block" style={{ backgroundColor: cssVars["--brand-secondary"], color: "var(--on-secondary)" }}>
+              <button type="button" onClick={() => hasPickup ? setStartChoice(true) : afterChoosing(selectDelivery)} className="p-press hidden rounded-full px-4 py-2 text-[13px] font-bold sm:inline-block" style={{ backgroundColor: cssVars["--brand-secondary"], color: "var(--on-secondary)" }}>
                 <span aria-hidden>{showPickup ? "🛍️" : "🛵"}</span> {showPickup ? T.pickupMode : T.delivery}
               </button>
             )}
@@ -581,14 +599,14 @@ export default function MenuClient({ tenant, tenantName, categories: initialCate
       </header>
 
       {/* Portada a todo lo ancho: foto con zoom lento y titular grande a la izquierda */}
-      <section className="relative overflow-hidden" style={{ backgroundColor: cssVars["--brand-accent"], color: t.heroImageUrl ? "#ffffff" : "var(--on-accent)" }}>
-        {t.heroImageUrl && (
+      <section className="relative overflow-hidden" style={{ backgroundColor: cssVars["--brand-accent"], color: hasHeroImage ? "#ffffff" : "var(--on-accent)" }}>
+        {banners.length ? <HeroBanners banners={banners} lang={lang} /> : t.heroImageUrl && (
           <div aria-hidden className="s-kenburns absolute inset-0" style={{ backgroundImage: `url("${t.heroImageUrl}")`, backgroundSize: "cover", backgroundPosition: "center" }} />
         )}
-        <div aria-hidden className="absolute inset-0" style={{ background: t.heroImageUrl ? "linear-gradient(90deg, rgba(0,0,0,0.72) 0%, rgba(0,0,0,0.35) 55%, rgba(0,0,0,0.1) 100%)" : "radial-gradient(circle at 85% 20%, rgba(255,255,255,0.18) 0, transparent 45%)" }} />
-        <div className={`${wrap} relative flex min-h-[240px] flex-col justify-end py-7 sm:min-h-[440px] sm:py-16`}>
+        <div aria-hidden className="absolute inset-0" style={{ background: hasHeroImage ? "linear-gradient(90deg, rgba(0,0,0,0.72) 0%, rgba(0,0,0,0.35) 55%, rgba(0,0,0,0.1) 100%)" : "radial-gradient(circle at 85% 20%, rgba(255,255,255,0.18) 0, transparent 45%)" }} />
+        <div className={`${wrap} relative flex min-h-[240px] flex-col justify-end py-7 sm:min-h-[440px] sm:py-16 ${banners.length > 1 ? "pb-14" : ""}`}>
           {tenant !== "estafeten" && <p className="s-up text-[13px] font-semibold uppercase tracking-[0.14em] opacity-85" style={{ ["--i" as any]: 0 }}>{deliveryLabel}</p>}
-          <h1 className={`s-up mt-3 max-w-3xl ${tenant === "estafeten" ? "text-[36px] sm:text-[64px]" : "text-[44px] sm:text-[88px]"} [text-wrap:balance]`} style={{ ...heading, ["--i" as any]: 1, color: t.heroImageUrl ? "#ffffff" : cssVars["--bg-base"] }}>
+          <h1 className={`s-up mt-3 max-w-3xl ${tenant === "estafeten" ? "text-[36px] sm:text-[64px]" : "text-[44px] sm:text-[88px]"} [text-wrap:balance]`} style={{ ...heading, ["--i" as any]: 1, color: hasHeroImage ? "#ffffff" : cssVars["--bg-base"] }}>
             {tenant === "estafeten" ? (lang === "en" ? "What are you craving today?" : "¿Qué te apetece hoy?") : tenantName}
           </h1>
           <p className="s-up mt-4 max-w-md text-[16px] opacity-90" style={{ ["--i" as any]: 2 }}>{tenant === "estafeten" ? (lang === "en" ? "Soft and fluffy molletes." : "Molletes tiernos y esponjosos.") : T.tagline}</p>
@@ -599,12 +617,12 @@ export default function MenuClient({ tenant, tenantName, categories: initialCate
               </button>
             )}
             {(settings?.deliveryEnabled || deliveryPartners.length > 0) && (
-              <button type="button" onClick={selectDelivery} className={`p-press cursor-pointer rounded-full bg-transparent font-bold ${tenant === "estafeten" ? "flex min-h-11 items-center justify-center gap-2 border px-2 py-2 text-sm" : "border-2 px-6 py-3 text-[15px]"}`} style={{ borderColor: "currentColor", color: "inherit" }}>
+              <button type="button" onClick={() => afterChoosing(selectDelivery)} className={`p-press cursor-pointer rounded-full bg-transparent font-bold ${tenant === "estafeten" ? "flex min-h-11 items-center justify-center gap-2 border px-2 py-2 text-sm" : "border-2 px-6 py-3 text-[15px]"}`} style={{ borderColor: "currentColor", color: "inherit" }}>
                 {tenant === "estafeten" ? <svg aria-hidden width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><circle cx="5" cy="17" r="3"/><circle cx="19" cy="17" r="3"/><path d="m5 17 5-9 5 9H5m10 0 4-9h-3M8 8h4"/></svg> : "🛵"} {T.delivery}
               </button>
             )}
             {reservations && (
-              <a href={`/pedir/${tenant}/reservar`} className={`p-press cursor-pointer rounded-full font-bold no-underline ${tenant === "estafeten" ? "flex min-h-11 items-center justify-center gap-2 border px-2 py-2 text-sm" : "border-2 px-6 py-3 text-[15px]"}`} style={{ borderColor: "currentColor", color: "inherit" }}>
+              <a href={reservationUrl} onClick={chooseReservation} className={`p-press cursor-pointer rounded-full font-bold no-underline ${tenant === "estafeten" ? "flex min-h-11 items-center justify-center gap-2 border px-2 py-2 text-sm" : "border-2 px-6 py-3 text-[15px]"}`} style={{ borderColor: "currentColor", color: "inherit" }}>
                 {tenant === "estafeten" ? <svg aria-hidden width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18"/></svg> : "📅"} {T.bookTable}
               </a>
             )}

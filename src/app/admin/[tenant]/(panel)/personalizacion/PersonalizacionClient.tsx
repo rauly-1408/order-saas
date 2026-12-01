@@ -38,7 +38,7 @@ type Form = {
   online: OnlinePresence;
 };
 type Assets = Record<
-  "logoUrl" | "logoMonoUrl" | "logoSquareUrl" | "faviconUrl" | "heroImageUrl" | "welcomePromoImageUrl",
+  "logoUrl" | "logoMonoUrl" | "logoSquareUrl" | "faviconUrl" | "heroImageUrl",
   string | null
 >;
 type Loaded = { form: Form; assets: Assets; branding: Record<string, unknown> };
@@ -94,7 +94,6 @@ const IMAGE_FIELDS: { kind: AssetKind; key: keyof Assets }[] = [
   { kind: "LOGO_SQUARE", key: "logoSquareUrl" },
   { kind: "LOGO_MONO", key: "logoMonoUrl" },
   { kind: "HERO", key: "heroImageUrl" },
-  { kind: "WELCOME_PROMO", key: "welcomePromoImageUrl" },
 ];
 
 const card =
@@ -141,7 +140,6 @@ function toLoaded(name: string, branding: Record<string, unknown>): Loaded {
       logoSquareUrl: str("logoSquareUrl"),
       faviconUrl: str("faviconUrl"),
       heroImageUrl: str("heroImageUrl"),
-      welcomePromoImageUrl: str("welcomePromoImageUrl"),
     },
   };
 }
