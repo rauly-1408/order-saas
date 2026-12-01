@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import type { Lang } from "@/app/lib/i18n";
 import type { HeroBanner } from "@/app/lib/storefrontMarketing";
 
@@ -13,7 +13,7 @@ function subscribeToMotion(onChange: () => void) {
   return () => media.removeEventListener("change", onChange);
 }
 
-export default function HeroBanners({ banners, lang }: { banners: HeroBanner[]; lang: Lang }) {
+export default function HeroBanners({ banners, lang, children }: { banners: HeroBanner[]; lang: Lang; children: (banner: HeroBanner) => ReactNode }) {
   const [index, setIndex] = useState(0);
   const [playing, setPlaying] = useState<boolean | null>(null);
   const reducedMotion = useSyncExternalStore(subscribeToMotion, readReducedMotion, readServerMotion);
@@ -34,6 +34,7 @@ export default function HeroBanners({ banners, lang }: { banners: HeroBanner[]; 
       {banners.map(({ url }, position) => (
         <div key={position} aria-hidden className={`absolute inset-0 bg-cover bg-center transition-opacity duration-500 motion-reduce:transition-none ${position === active ? "opacity-100" : "opacity-0"}`} style={{ backgroundImage: `url("${url}")` }} />
       ))}
+      {children(banners[active])}
       {length > 1 && (
         <div className="absolute bottom-2 right-3 z-10 flex items-center gap-0.5 rounded-full bg-black/70 px-1 text-white sm:bottom-4 sm:right-6" role="group" aria-label={english ? "Header slides" : "Banners de cabecera"}>
           {banners.map((_, position) => (

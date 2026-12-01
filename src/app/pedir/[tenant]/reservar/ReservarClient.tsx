@@ -1,13 +1,14 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { hasPromoPoster, type PromoPoster } from "@/app/lib/storefrontMarketing";
 import WelcomePromo from "../WelcomePromo";
 import { ui, type Lang } from "@/app/lib/i18n";
 
 // Reserva en tres pasos en una sola pantalla: personas, día y hora, y datos.
 // Usa las CSS vars del tema del restaurante. Ver docs/RESERVAS.md
 type Slot = { at: string; time: string; available: boolean };
-type Props = { tenant: string; name: string; logoUrl: string | null; cssVars: Record<string, string>; lang: Lang; enabled: boolean; storeId: string | null; maxGuests: number; note: string; days: string[]; phone: string | null; initialDay?: string; initialGuests?: number; promoImage: string | null; promoDelay: number };
+type Props = { tenant: string; name: string; logoUrl: string | null; cssVars: Record<string, string>; lang: Lang; enabled: boolean; storeId: string | null; maxGuests: number; note: string; days: string[]; phone: string | null; initialDay?: string; initialGuests?: number; poster: PromoPoster | null };
 
 const pill = (on: boolean) =>
   `p-press shrink-0 rounded-2xl border-2 px-4 py-2.5 text-[15px] font-bold ${on ? "border-[var(--brand-accent)] bg-[var(--brand-accent)] text-[var(--on-accent)]" : "border-[var(--border)] bg-[var(--surface-0)] text-[var(--text-primary)]"}`;
@@ -92,7 +93,7 @@ export default function ReservarClient(p: Props) {
 
   return (
     <div className="min-h-screen bg-[var(--bg-base)] text-[var(--text-primary)]" style={{ ...(p.cssVars as React.CSSProperties), fontFamily: p.cssVars["--font-body"] }}>
-      {!promoDismissed && !done && p.promoImage && <WelcomePromo imageUrl={p.promoImage} tenantName={p.name} lang={p.lang} delaySeconds={p.promoDelay} onContinue={() => setPromoDismissed(true)} />}
+      {!promoDismissed && !done && p.poster && hasPromoPoster(p.poster) && <WelcomePromo poster={p.poster} tenantName={p.name} lang={p.lang} onContinue={() => setPromoDismissed(true)} />}
       <header className="sticky top-0 z-10 flex h-16 items-center gap-3 border-b border-[var(--border)] bg-[var(--surface-0)] px-4 sm:px-8">
         <a href={`/pedir/${p.tenant}`} className="p-press flex h-11 w-11 items-center justify-center rounded-full bg-black/[0.05] text-[20px] no-underline text-[var(--text-primary)]" aria-label={T.backToMenu}>
           ‹

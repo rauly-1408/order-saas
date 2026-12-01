@@ -19,7 +19,7 @@ export default async function PedirPage({
   const t = await prisma.tenant.findUnique({ where: { slug: tenant }, select: { settings: true } });
   const menu = await loadMenu(tenant, await storeLang(t?.settings), await shopStoreId(), { online: true });
   if (!menu) notFound();
-  const marketing = readStorefrontMarketing(t?.settings);
+  const marketing = readStorefrontMarketing(t?.settings, menu.theme.welcomePromoImageUrl);
   // Ficha de restaurante para Google (datos estructurados schema.org).
   const h = await headers();
   const origin = `${h.get("x-forwarded-proto") ?? "https"}://${h.get("host") ?? ""}`;
