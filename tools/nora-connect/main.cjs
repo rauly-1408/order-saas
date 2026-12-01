@@ -35,7 +35,26 @@ function start() {
   child.once("exit", recover);
 }
 
+
+function enableLoginStart() {
+  if (process.platform !== "linux") {
+    app.setLoginItemSettings({ openAtLogin: true, args: ["--background"] });
+    return;
+  }
+  const executable = process.env.APPIMAGE || process.execPath;
+  if (!path.isAbsolute(executable) || /[\u0000-\u001f]/.test(executable)) {
+    throw new Error("Ruta de instalación no válida para el inicio automático.");
+  }
+  const exec = executable.replace(/%/g, "%%").replace(/[\\"$\x60]/g, "\\function show() {").replace(/\\/g, "\\\\");
+  const directory = path.join(app.getPath("appData"), "autostart");
+  fs.mkdirSync(directory, { recursive: true, mode: 0o700 });
+  fs.writeFileSync(path.join(directory, "nora-connect.desktop"),
+    '[Desktop Entry]\nType=Application\nName=NORA Connect\nExec="' + exec + '" --background\n',
+    { mode: 0o600 });
+}
+
 function show() {
+  if (!app.isReady()) { void app.whenReady().then(show); return; }
   if (window) return window.focus();
   window = new BrowserWindow({ width: 540, height: 420, webPreferences: {
     preload: path.join(__dirname, "preload.cjs"), sandbox: true, contextIsolation: true,
@@ -62,7 +81,7 @@ ipcMain.handle("configure", (event, token, store) => {
   clearTimeout(restart);
   if (worker) worker.kill();
   else start();
-  if (process.platform !== "linux") app.setLoginItemSettings({ openAtLogin: true, args: ["--background"] });
+  enableLoginStart();
 });
 
 if (!app.requestSingleInstanceLock()) app.quit();
