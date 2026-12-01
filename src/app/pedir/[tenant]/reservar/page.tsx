@@ -6,7 +6,7 @@ import { readReservationSettings } from "@/app/lib/reservations";
 import { resolveStoreId } from "@/app/lib/stores";
 import { shopStoreId, storeLang } from "@/app/lib/storeLang";
 import { addDays, localParts, tenantTimeZone } from "@/app/lib/time";
-import { readStorefrontMarketing } from "@/app/lib/storefrontMarketing";
+import { readStorefrontMarketing, resolvePromoPoster } from "@/app/lib/storefrontMarketing";
 import ReservarClient from "./ReservarClient";
 
 export const dynamic = "force-dynamic";
@@ -20,6 +20,7 @@ export default async function ReservarPage({ params, searchParams }: { params: P
   const lang = await storeLang(t.settings);
   const theme = getTenantTheme((t.branding as Record<string, unknown>) ?? {}) ?? SYSTEM_DEFAULT_THEME;
   const cssVars = themeToCssVars(theme);
+  const marketing = readStorefrontMarketing(t.settings, theme.welcomePromoImageUrl);
   const settings = readReservationSettings(t.settings);
   const storeId = await resolveStoreId(t.id, await shopStoreId(), { activeOnly: true });
   const tz = tenantTimeZone(t.settings);
@@ -33,8 +34,7 @@ export default async function ReservarPage({ params, searchParams }: { params: P
       logoUrl={logoUrl}
       cssVars={cssVars}
       lang={lang}
-      promoImage={q.cartel === "1" ? theme.welcomePromoImageUrl : null}
-      promoDelay={readStorefrontMarketing(t.settings).promoDelay}
+      poster={q.cartel === "1" ? resolvePromoPoster(marketing, theme.welcomePromoImageUrl, lang === "en" ? "I want it now" : "Lo quiero ya") : null}
       enabled={settings.enabled && !!storeId}
       storeId={storeId}
       maxGuests={settings.maxGuestsOnline}

@@ -1,26 +1,43 @@
 import { describe, expect, it } from "vitest";
-import { parseStorefrontMarketing, readStorefrontMarketing } from "../storefrontMarketing";
+import { emptyMarketingContent, parseMarketingPublication, readStorefrontMarketing, resolvePromoPoster } from "../storefrontMarketing";
 
 const banner = { url: "/api/media/estafeten/cmx123", seconds: 5 };
+const heading = { title: "Oferta", body: "Esta semana", actions: [{ label: "Ver la carta", href: "#carta" }] };
 
 describe("storefront marketing", () => {
-  it("preserves order and individual timings for up to five banners", () => {
-    const banners = Array.from({ length: 5 }, (_, i) => ({ ...banner, seconds: i + 1 }));
-    expect(parseStorefrontMarketing({ banners, promoDelay: 3 })).toEqual({ banners, promoDelay: 3 });
-    expect(parseStorefrontMarketing({ banners: [...banners, banner], promoDelay: 3 })).toBeNull();
+  it("preserves order, text and individual timings for up to five banners", () => {
+    const banners = Array.from({ length: 5 }, (_, i) => ({ ...banner, content: heading, seconds: i + 1 }));
+    expect(parseMarketingPublication({ section: "banners", banners })).toEqual({ section: "banners", banners });
+    expect(parseMarketingPublication({ section: "banners", banners: [...banners, banner] })).toBeNull();
+    expect(readStorefrontMarketing({ storefrontMarketing: { banners, promoDelay: 3 } })).toMatchObject({ banners, promoDelay: 3 });
   });
 
-  it("accepts an empty configuration and preserves immediate display for legacy stores", () => {
-    const empty = { banners: [], promoDelay: 0 };
-    expect(parseStorefrontMarketing(empty)).toEqual(empty);
-    expect(readStorefrontMarketing({ deliveryEnabled: true })).toEqual(empty);
+  it("retains a legacy poster until a published poster explicitly replaces it", () => {
+    const legacy = "/brand/cartel.jpg";
+    const marketing = readStorefrontMarketing({ storefrontMarketing: { banners: [], promoDelay: 3 } }, legacy);
+    expect(resolvePromoPoster(marketing, legacy, "Lo quiero ya")).toMatchObject({ delay: 3, image: legacy });
+    const poster = { image: null, delay: 0, content: emptyMarketingContent };
+    expect(resolvePromoPoster(readStorefrontMarketing({ storefrontMarketing: { poster } }, legacy), legacy, "Lo quiero ya")).toEqual(poster);
   });
 
-  it("rejects fractional, out-of-range and non-media values", () => {
-    for (const seconds of [0, 3.5, 121]) {
-      expect(parseStorefrontMarketing({ banners: [{ ...banner, seconds }], promoDelay: 0 })).toBeNull();
+  it("validates only the section being published", () => {
+    const announcement = { enabled: true, content: heading };
+    expect(parseMarketingPublication({ section: "announcement", announcement, banners: "ignore" })).toEqual({ section: "announcement", announcement });
+    expect(parseMarketingPublication({ section: "poster", poster: { image: null, delay: -1, content: heading } })).toBeNull();
+    expect(parseMarketingPublication({ section: "banners", banners: [{ ...banner, seconds: 1.5 }] })).toBeNull();
+    expect(parseMarketingPublication({ section: "announcement", announcement: { enabled: true, content: emptyMarketingContent } })).toBeNull();
+  });
+
+  it("accepts HTTPS, local destinations and poster continuation and rejects unsafe links", () => {
+    for (const href of ["https://example.com/oferta", "/pedir/estafeten/reservar", "#carta"]) {
+      const content = { ...heading, actions: [{ label: "Ir", href }] };
+      expect(parseMarketingPublication({ section: "banners", banners: [{ ...banner, content }] })).not.toBeNull();
     }
-    expect(parseStorefrontMarketing({ banners: [], promoDelay: -1 })).toBeNull();
-    expect(parseStorefrontMarketing({ banners: [{ ...banner, url: "https://example.com/image.jpg" }], promoDelay: 0 })).toBeNull();
+    for (const href of ["javascript:alert(1)", "//example.com", "/\\example.com", "https://a:b@example.com", ""]) {
+      const content = { ...heading, actions: [{ label: "Ir", href }] };
+      expect(parseMarketingPublication({ section: "banners", banners: [{ ...banner, content }] })).toBeNull();
+    }
+    const poster = { image: banner.url, delay: 5, content: { ...heading, actions: [{ label: "Continuar", href: "" }] } };
+    expect(parseMarketingPublication({ section: "poster", poster })).toEqual({ section: "poster", poster });
   });
 });

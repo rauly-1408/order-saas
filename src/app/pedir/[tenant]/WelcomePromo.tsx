@@ -1,15 +1,18 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { PromotionPosterVisual } from "./PromotionVisuals";
+import type { PromoPoster } from "@/app/lib/storefrontMarketing";
 import type { Lang } from "@/app/lib/i18n";
 
-export default function WelcomePromo({ imageUrl, tenantName, lang, onContinue, delaySeconds = 0 }: {
-  imageUrl: string;
+export default function WelcomePromo({ poster, tenantName, lang, onContinue, onNavigate = onContinue }: {
+  poster: PromoPoster;
   tenantName: string;
   lang: Lang;
   onContinue: () => void;
-  delaySeconds?: number;
+  onNavigate?: () => void;
 }) {
+  const delaySeconds = poster.delay;
   const dialog = useRef<HTMLDialogElement>(null);
   const english = lang === "en";
   const [ready, setReady] = useState(delaySeconds === 0);
@@ -38,27 +41,12 @@ export default function WelcomePromo({ imageUrl, tenantName, lang, onContinue, d
       ref={dialog}
       aria-label={english ? `Promotion from ${tenantName}` : `Promoción de ${tenantName}`}
       onCancel={(event) => { event.preventDefault(); onContinue(); }}
-      className="p-dialog-rise fixed inset-0 m-auto w-[calc(100%-2rem)] max-w-md overflow-hidden rounded-2xl bg-[var(--surface-0)] p-0 text-[var(--text-primary)] shadow-2xl backdrop:bg-black/65"
+      className="p-dialog-rise fixed inset-0 m-auto w-[calc(100%-2rem)] max-h-[90dvh] max-w-md overflow-y-auto rounded-2xl bg-[var(--surface-0)] p-0 text-[var(--text-primary)] shadow-2xl backdrop:bg-black/65"
     >
-      <div className="relative">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          src={imageUrl}
-          alt={english ? `Promotional poster from ${tenantName}` : `Cartel promocional de ${tenantName}`}
-          className="mx-auto block max-h-[min(65vh,560px)] w-full object-contain"
-        />
-        <button
-          type="button"
-          onClick={onContinue}
-          aria-label={english ? "Close promotion" : "Cerrar promoción"}
-          className="p-press absolute top-2 right-2 flex h-11 w-11 items-center justify-center rounded-full bg-black/75 text-xl text-white"
-        >
+      <div className={`relative @container ${poster.image ? "" : "pt-10"}`}>
+        <PromotionPosterVisual poster={poster} imageAlt={english ? `Promotional poster from ${tenantName}` : `Cartel promocional de ${tenantName}`} onContinue={onContinue} onNavigate={onNavigate} />
+        <button type="button" onClick={onContinue} aria-label={english ? "Close promotion" : "Cerrar promoción"} className="p-press absolute top-2 right-2 flex h-11 w-11 items-center justify-center rounded-full bg-black/75 text-xl text-white">
           <span aria-hidden>×</span>
-        </button>
-      </div>
-      <div className="px-4 py-3">
-        <button type="button" onClick={onContinue} className="p-press min-h-12 w-full rounded-full bg-[var(--brand-accent)] px-5 font-bold text-[var(--on-accent)]">
-          {english ? "I want it now" : "Lo quiero ya"}
         </button>
       </div>
     </dialog>

@@ -28,7 +28,8 @@ import DeliveryPartners, { type PartnerLink } from "./DeliveryPartners";
 import DeliveryChooser from "./DeliveryChooser";
 import WelcomePromo from "./WelcomePromo";
 import HeroBanners from "./HeroBanners";
-import type { StorefrontMarketing } from "@/app/lib/storefrontMarketing";
+import { hasPromoPoster, resolvePromoPoster, type StorefrontMarketing } from "@/app/lib/storefrontMarketing";
+import { AnnouncementBar, HeaderPromotion } from "./PromotionVisuals";
 import categoryDivider from "./CategoryDivider.module.css";
 import type { ChoiceProduct, ComboSlotDef } from "@/app/lib/combos";
 
@@ -356,7 +357,8 @@ export default function MenuClient({ tenant, tenantName, categories: initialCate
   const [startChoice, setStartChoice] = useState(false);
   const [promoContinue, setPromoContinue] = useState<(() => void) | null>(null);
   const promoSeen = useRef(false);
-  const promoDelay = marketing?.promoDelay ?? 0;
+  const poster = resolvePromoPoster(marketing, t.welcomePromoImageUrl, lang === "en" ? "I want it now" : "Lo quiero ya");
+  const promoDelay = poster.delay;
   const banners = marketing?.banners ?? [];
   const reservationUrl = `/pedir/${tenant}/reservar`;
   const hasHeroImage = banners.length > 0 || Boolean(t.heroImageUrl);
@@ -393,7 +395,7 @@ export default function MenuClient({ tenant, tenantName, categories: initialCate
     }
   }
   function afterChoosing(continueOrder: () => void) {
-    if (!t.welcomePromoImageUrl || promoSeen.current) {
+    if (!hasPromoPoster(poster) || promoSeen.current) {
       continueOrder();
       return;
     }
@@ -407,7 +409,7 @@ export default function MenuClient({ tenant, tenantName, categories: initialCate
     }
   }
   function chooseReservation(event: React.MouseEvent<HTMLAnchorElement>) {
-    if (!t.welcomePromoImageUrl || promoSeen.current || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    if (!hasPromoPoster(poster) || promoSeen.current || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
     if (promoDelay > 0) {
       promoSeen.current = true;
@@ -439,6 +441,33 @@ export default function MenuClient({ tenant, tenantName, categories: initialCate
 
   // Contenedor común: mismo margen para todo (como las webs de las cadenas).
   const wrap = "mx-auto w-full max-w-7xl px-4 sm:px-8";
+
+  const defaultHero = (
+    <div className={`${wrap} relative flex min-h-[240px] flex-col justify-end py-7 sm:min-h-[440px] sm:py-16 ${banners.length > 1 ? "pb-14" : ""}`}>
+      {tenant !== "estafeten" && <p className="s-up text-[13px] font-semibold uppercase tracking-[0.14em] opacity-85" style={{ ["--i" as any]: 0 }}>{deliveryLabel}</p>}
+      <h1 className={`s-up mt-3 max-w-3xl ${tenant === "estafeten" ? "text-[36px] sm:text-[64px]" : "text-[44px] sm:text-[88px]"} [text-wrap:balance]`} style={{ ...heading, ["--i" as any]: 1, color: hasHeroImage ? "#ffffff" : cssVars["--bg-base"] }}>
+        {tenant === "estafeten" ? (lang === "en" ? "What are you craving today?" : "¿Qué te apetece hoy?") : tenantName}
+      </h1>
+      <p className="s-up mt-4 max-w-md text-[16px] opacity-90" style={{ ["--i" as any]: 2 }}>{tenant === "estafeten" ? (lang === "en" ? "Soft and fluffy molletes." : "Molletes tiernos y esponjosos.") : T.tagline}</p>
+      <div className={tenant === "estafeten" ? "s-up mt-5 grid w-full max-w-md grid-cols-2 gap-2" : "s-up mt-7 flex flex-wrap gap-3"} style={{ ["--i" as any]: 3 }}>
+        {firstSlug && (
+          <button onClick={() => scrollToCategory(firstSlug)} className={`p-press cursor-pointer rounded-full px-6 py-3.5 text-[15px] font-bold shadow-[0_12px_28px_-12px_rgba(0,0,0,0.6)] ${tenant === "estafeten" ? "col-span-2" : ""}`} style={{ backgroundColor: cssVars["--brand-secondary"], color: "var(--on-secondary)" }}>
+            {T.seeMenu}
+          </button>
+        )}
+        {(settings?.deliveryEnabled || deliveryPartners.length > 0) && (
+          <button type="button" onClick={() => afterChoosing(selectDelivery)} className={`p-press cursor-pointer rounded-full bg-transparent font-bold ${tenant === "estafeten" ? "flex min-h-11 items-center justify-center gap-2 border px-2 py-2 text-sm" : "border-2 px-6 py-3 text-[15px]"}`} style={{ borderColor: "currentColor", color: "inherit" }}>
+            {tenant === "estafeten" ? <svg aria-hidden width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><circle cx="5" cy="17" r="3"/><circle cx="19" cy="17" r="3"/><path d="m5 17 5-9 5 9H5m10 0 4-9h-3M8 8h4"/></svg> : "🛵"} {T.delivery}
+          </button>
+        )}
+        {reservations && (
+          <a href={reservationUrl} onClick={chooseReservation} className={`p-press cursor-pointer rounded-full font-bold no-underline ${tenant === "estafeten" ? "flex min-h-11 items-center justify-center gap-2 border px-2 py-2 text-sm" : "border-2 px-6 py-3 text-[15px]"}`} style={{ borderColor: "currentColor", color: "inherit" }}>
+            {tenant === "estafeten" ? <svg aria-hidden width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18"/></svg> : "📅"} {T.bookTable}
+          </a>
+        )}
+      </div>
+    </div>
+  );
 
   return (
     <div ref={rootRef} className="min-h-screen" style={{ backgroundColor: cssVars["--bg-base"], color: cssVars["--text-primary"], fontFamily: cssVars["--font-body"], ...(cssVars as any) }}>
@@ -488,8 +517,8 @@ export default function MenuClient({ tenant, tenantName, categories: initialCate
           </div>
         </div>
       )}
-      {promoContinue && t.welcomePromoImageUrl && (
-        <WelcomePromo imageUrl={t.welcomePromoImageUrl} tenantName={tenantName} lang={lang} delaySeconds={promoDelay} onContinue={() => {
+      {promoContinue && hasPromoPoster(poster) && (
+        <WelcomePromo poster={poster} tenantName={tenantName} lang={lang} onNavigate={() => setPromoContinue(null)} onContinue={() => {
           setPromoContinue(null);
           promoContinue();
         }} />
@@ -533,6 +562,8 @@ export default function MenuClient({ tenant, tenantName, categories: initialCate
           </label>
         </div>
       )}
+
+      {marketing?.announcement && <AnnouncementBar announcement={marketing.announcement} />}
 
       {/* Cabecera: logo a la izquierda; estado, a domicilio y carrito a la derecha */}
       <header className="sticky top-0 z-50 border-b border-[var(--border)]" style={{ backgroundColor: cssVars["--header-bg"] }}>
@@ -600,38 +631,28 @@ export default function MenuClient({ tenant, tenantName, categories: initialCate
 
       {/* Portada a todo lo ancho: foto con zoom lento y titular grande a la izquierda */}
       <section className="relative overflow-hidden" style={{ backgroundColor: cssVars["--brand-accent"], color: hasHeroImage ? "#ffffff" : "var(--on-accent)" }}>
-        {banners.length ? <HeroBanners banners={banners} lang={lang} /> : t.heroImageUrl && (
-          <div aria-hidden className="s-kenburns absolute inset-0" style={{ backgroundImage: `url("${t.heroImageUrl}")`, backgroundSize: "cover", backgroundPosition: "center" }} />
+        {banners.length ? (
+          <HeroBanners banners={banners} lang={lang}>
+            {banner => <>
+              <div aria-hidden className="absolute inset-0 bg-gradient-to-r from-black/75 via-black/40 to-black/10" />
+              {banner.content ? (
+                <div className={`${wrap} @container relative flex min-h-[240px] flex-col justify-end pt-7 sm:min-h-[440px] sm:py-16 ${banners.length > 1 ? "pb-16" : "pb-7"}`}>
+                  <HeaderPromotion content={banner.content} />
+                </div>
+              ) : defaultHero}
+            </>}
+          </HeroBanners>
+        ) : (
+          <>
+            {t.heroImageUrl && <div aria-hidden className="s-kenburns absolute inset-0" style={{ backgroundImage: `url("${t.heroImageUrl}")`, backgroundSize: "cover", backgroundPosition: "center" }} />}
+            <div aria-hidden className="absolute inset-0" style={{ background: hasHeroImage ? "linear-gradient(90deg, rgba(0,0,0,0.72) 0%, rgba(0,0,0,0.35) 55%, rgba(0,0,0,0.1) 100%)" : "radial-gradient(circle at 85% 20%, rgba(255,255,255,0.18) 0, transparent 45%)" }} />
+            {defaultHero}
+          </>
         )}
-        <div aria-hidden className="absolute inset-0" style={{ background: hasHeroImage ? "linear-gradient(90deg, rgba(0,0,0,0.72) 0%, rgba(0,0,0,0.35) 55%, rgba(0,0,0,0.1) 100%)" : "radial-gradient(circle at 85% 20%, rgba(255,255,255,0.18) 0, transparent 45%)" }} />
-        <div className={`${wrap} relative flex min-h-[240px] flex-col justify-end py-7 sm:min-h-[440px] sm:py-16 ${banners.length > 1 ? "pb-14" : ""}`}>
-          {tenant !== "estafeten" && <p className="s-up text-[13px] font-semibold uppercase tracking-[0.14em] opacity-85" style={{ ["--i" as any]: 0 }}>{deliveryLabel}</p>}
-          <h1 className={`s-up mt-3 max-w-3xl ${tenant === "estafeten" ? "text-[36px] sm:text-[64px]" : "text-[44px] sm:text-[88px]"} [text-wrap:balance]`} style={{ ...heading, ["--i" as any]: 1, color: hasHeroImage ? "#ffffff" : cssVars["--bg-base"] }}>
-            {tenant === "estafeten" ? (lang === "en" ? "What are you craving today?" : "¿Qué te apetece hoy?") : tenantName}
-          </h1>
-          <p className="s-up mt-4 max-w-md text-[16px] opacity-90" style={{ ["--i" as any]: 2 }}>{tenant === "estafeten" ? (lang === "en" ? "Soft and fluffy molletes." : "Molletes tiernos y esponjosos.") : T.tagline}</p>
-          <div className={tenant === "estafeten" ? "s-up mt-5 grid w-full max-w-md grid-cols-2 gap-2" : "s-up mt-7 flex flex-wrap gap-3"} style={{ ["--i" as any]: 3 }}>
-            {firstSlug && (
-              <button onClick={() => scrollToCategory(firstSlug)} className={`p-press cursor-pointer rounded-full px-6 py-3.5 text-[15px] font-bold shadow-[0_12px_28px_-12px_rgba(0,0,0,0.6)] ${tenant === "estafeten" ? "col-span-2" : ""}`} style={{ backgroundColor: cssVars["--brand-secondary"], color: "var(--on-secondary)" }}>
-                {T.seeMenu}
-              </button>
-            )}
-            {(settings?.deliveryEnabled || deliveryPartners.length > 0) && (
-              <button type="button" onClick={() => afterChoosing(selectDelivery)} className={`p-press cursor-pointer rounded-full bg-transparent font-bold ${tenant === "estafeten" ? "flex min-h-11 items-center justify-center gap-2 border px-2 py-2 text-sm" : "border-2 px-6 py-3 text-[15px]"}`} style={{ borderColor: "currentColor", color: "inherit" }}>
-                {tenant === "estafeten" ? <svg aria-hidden width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><circle cx="5" cy="17" r="3"/><circle cx="19" cy="17" r="3"/><path d="m5 17 5-9 5 9H5m10 0 4-9h-3M8 8h4"/></svg> : "🛵"} {T.delivery}
-              </button>
-            )}
-            {reservations && (
-              <a href={reservationUrl} onClick={chooseReservation} className={`p-press cursor-pointer rounded-full font-bold no-underline ${tenant === "estafeten" ? "flex min-h-11 items-center justify-center gap-2 border px-2 py-2 text-sm" : "border-2 px-6 py-3 text-[15px]"}`} style={{ borderColor: "currentColor", color: "inherit" }}>
-                {tenant === "estafeten" ? <svg aria-hidden width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18"/></svg> : "📅"} {T.bookTable}
-              </a>
-            )}
-          </div>
-        </div>
       </section>
 
       {/* Categorías: barra fija bajo la cabecera, alineada con el contenido */}
-      <nav className="sticky top-16 z-40 border-b border-[var(--border)] shadow-[0_8px_20px_-18px_rgba(0,0,0,0.4)]" style={{ backgroundColor: cssVars["--surface-0"] }} aria-label={T.categories}>
+      <nav id="carta" className="sticky top-16 scroll-mt-16 z-40 border-b border-[var(--border)] shadow-[0_8px_20px_-18px_rgba(0,0,0,0.4)]" style={{ backgroundColor: cssVars["--surface-0"] }} aria-label={T.categories}>
         {searchOpen ? (
           <div className={`${wrap} flex items-center gap-2 py-2.5`}>
             <label className="flex h-11 min-w-0 flex-1 items-center gap-2 rounded-full border px-4" style={{ borderColor: cssVars["--brand-accent"], backgroundColor: cssVars["--surface-1"] }}>
