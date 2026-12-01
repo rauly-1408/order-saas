@@ -110,7 +110,21 @@ export default function CostesClient({ tenant }: { tenant: string }) {
       <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Costes y margen</h1>
       <p className="mt-1 hidden text-sm sm:block text-[var(--p-muted)]">Escandallos, ingredientes y lo que ganas en cada plato</p>
 
-      <nav className="mt-6 mb-6 flex w-fit max-w-full flex-wrap gap-1 rounded-[22px] bg-black/[0.05] p-1">
+      <div className="my-4 md:hidden">
+        <label htmlFor="costes-section" className="mb-1 block text-xs font-medium text-[var(--p-muted)]">Sección de costes</label>
+        <select id="costes-section" value={tab} onChange={(e) => { setTab(e.target.value as TabKey); setDraft(null); }} className="min-h-[48px] w-full rounded-xl border border-[var(--p-line)] bg-[var(--p-surface)] px-4 text-base font-semibold text-[var(--p-ink)]">
+          {[
+            { label: "Análisis", keys: ["rentabilidad", "prevision", "informes"] },
+            { label: "Stock y compras", keys: ["inventario", "compras", "proveedores"] },
+            { label: "Producción y costes", keys: ["escandallos", "elaboraciones", "ingredientes", "consumibles"] },
+          ].map((group) => (
+            <optgroup key={group.label} label={group.label}>
+              {TABS.filter((t) => group.keys.includes(t.key)).map((t) => <option key={t.key} value={t.key}>{t.label}</option>)}
+            </optgroup>
+          ))}
+        </select>
+      </div>
+      <nav aria-label="Secciones de costes" className="mt-6 mb-6 hidden md:flex w-fit max-w-full flex-wrap gap-1 rounded-[22px] bg-black/[0.05] p-1">
         {TABS.map((t) => (
           <button
             key={t.key}
@@ -118,6 +132,7 @@ export default function CostesClient({ tenant }: { tenant: string }) {
               setTab(t.key);
               setDraft(null);
             }}
+            aria-current={tab === t.key ? "page" : undefined}
             className={`p-press shrink-0 rounded-full px-4 py-1.5 text-sm font-medium transition-colors duration-300 ${
               tab === t.key ? "bg-[var(--p-surface)] text-[var(--p-ink)] shadow-[0_1px_3px_rgba(0,0,0,0.12)]" : "text-[var(--p-muted)] hover:text-[var(--p-ink)]"
             }`}
