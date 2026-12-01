@@ -559,6 +559,8 @@ export default function AdminPanel({ tenant, perms = ALL_PERMS, newOrder = null 
   );
 }
 
+const HISTORY_ACTION = "inline-flex min-h-11 items-center gap-1 whitespace-nowrap rounded-full bg-black/[0.05] px-2.5 text-xs font-semibold sm:px-4";
+
 // Detalle de un pedido del historial («Últimas 24 h»): qué llevaba, el cliente,
 // cómo se pagó y reimprimir. Ver docs/PEDIDOS.md
 const PAY_TEXT: Record<string, string> = { CASH: "Efectivo", CARD_TERMINAL: "Datáfono", BIZUM: "Bizum", CARD: "Tarjeta online", IN_STORE: "Al recoger o entregar" };
@@ -593,15 +595,19 @@ function HistoryDetail({ o, onPrint, invoiceHref }: { o: Order; onPrint: (kind: 
       {o.notes && <p className="mt-2 rounded-xl bg-amber-50 px-3 py-2 text-amber-900">Nota: {o.notes}</p>}
       <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
         <p className="text-base font-semibold">Total {euros(o.totalCents)}</p>
-        <span className="flex flex-wrap gap-2">
+        <div className="flex items-center gap-1.5 sm:gap-2">
           {invoiceHref && (
-            <Link href={invoiceHref} className="inline-flex min-h-11 items-center rounded-full bg-black/[0.05] px-4 text-xs font-semibold">
-              🧾 Factura
+            <Link href={invoiceHref} className={HISTORY_ACTION}>
+              <span aria-hidden className="hidden sm:inline">🧾</span> Factura
             </Link>
           )}
-          <button type="button" onClick={() => onPrint("KITCHEN")} className="inline-flex min-h-11 items-center rounded-full bg-black/[0.05] px-4 text-xs font-semibold">🖨 Comanda</button>
-          <button type="button" onClick={() => onPrint("RECEIPT")} className="inline-flex min-h-11 items-center rounded-full bg-black/[0.05] px-4 text-xs font-semibold">🖨 Ticket</button>
-        </span>
+          <button type="button" onClick={() => onPrint("KITCHEN")} className={HISTORY_ACTION}>
+            <span aria-hidden className="hidden sm:inline">🖨</span> Comanda
+          </button>
+          <button type="button" onClick={() => onPrint("RECEIPT")} className={HISTORY_ACTION}>
+            <span aria-hidden className="hidden sm:inline">🖨</span> Ticket
+          </button>
+        </div>
       </div>
     </div>
   );

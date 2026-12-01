@@ -267,13 +267,13 @@ export default function FacturasClient({ tenant, initialOrder, initialTicket }: 
       {!creating && <>
       <section className="rounded-2xl bg-[var(--p-surface)] shadow-[0_1px_2px_rgba(0,0,0,0.04)]">
         <div className="space-y-3 p-3 sm:p-5">
-          <div className="flex min-w-0 max-w-full gap-1 overflow-x-auto rounded-xl bg-[var(--p-bg)] p-1" role="group" aria-label="Tipo de documento">
-            {[["all","Todos"],["F2","Tickets"],["F1","Facturas"],["R","Rectificativas"]].map(([value,label]) => <button key={value} type="button" aria-pressed={historyType === value} onClick={() => {setHistoryType(value);setSelectedIds([]);}} className={`min-h-11 flex-1 shrink-0 whitespace-nowrap rounded-lg px-3 text-sm font-semibold ${historyType === value ? "bg-[var(--p-surface)] shadow-sm text-[var(--p-ink)]" : "text-[var(--p-muted)]"}`}>{label}</button>)}
+          <div className="flex min-w-0 flex-wrap gap-1 rounded-xl bg-[var(--p-bg)] p-1" role="group" aria-label="Tipo de documento">
+            {[["all","Todos"],["F2","Tickets"],["F1","Facturas"],["R","Rectificativas"]].map(([value,label]) => <button key={value} type="button" aria-pressed={historyType === value} onClick={() => {setHistoryType(value);setSelectedIds([]);}} className={`min-h-11 flex-auto whitespace-nowrap rounded-lg px-1.5 text-xs font-semibold sm:px-3 sm:text-sm ${historyType === value ? "bg-[var(--p-surface)] shadow-sm text-[var(--p-ink)]" : "text-[var(--p-muted)]"}`}>{label}</button>)}
           </div>
           <div className="flex min-w-0 items-center gap-2">
-            <div className="flex min-w-0 flex-1 items-center gap-2 rounded-xl bg-[var(--p-bg)] px-3">
+            <div className="flex min-w-0 flex-1 items-center gap-2 rounded-xl bg-[var(--p-bg)] px-3 focus-within:ring-2 focus-within:ring-[var(--p-brand)]">
               <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" className="shrink-0 text-[var(--p-muted)]"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg>
-              <input aria-label="Buscar documentos" placeholder="Buscar documentos" value={historyQuery} onChange={e => setHistoryQuery(e.target.value)} className="min-h-12 min-w-0 flex-1 bg-transparent text-base outline-none"/>
+              <input aria-label="Buscar documentos" placeholder="Buscar documentos" value={historyQuery} onChange={e => setHistoryQuery(e.target.value)} className="min-h-12 min-w-0 flex-1 bg-transparent! px-0 text-base shadow-none! outline-none"/>
               {historyQuery && <button type="button" aria-label="Borrar búsqueda" onClick={() => setHistoryQuery("")} className="min-h-11 px-1">×</button>}
             </div>
             <button type="button" aria-expanded={showFilters} onClick={() => setShowFilters(v => !v)} className="flex min-h-12 shrink-0 items-center gap-1 rounded-xl border border-[var(--p-line)] px-3 text-sm font-medium"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7"><path d="M4 7h16M7 12h10M10 17h4"/></svg>Filtros{historyDate ? " · 1" : ""}</button>
