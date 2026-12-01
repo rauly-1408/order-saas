@@ -441,13 +441,13 @@ export async function GET(req: NextRequest) {
     if (access.pedidos && !access.station) {
       const tables = await prisma.order.findMany({
         where: { tenantId: tenant.id, ...byStore, status: "OPEN", tableId: { not: null } },
-        select: { id: true, table: { select: { name: true } }, items: { orderBy: { createdAt: "asc" }, select: { id: true, round: true, productName: true, quantity: true, modifiers: true, note: true, createdAt: true, readyAt: true, servedAt: true } } },
+        select: { id: true, orderNumber: true, paymentStatus: true, table: { select: { name: true } }, items: { orderBy: { createdAt: "asc" }, select: { id: true, round: true, productName: true, quantity: true, totalCents: true, modifiers: true, note: true, createdAt: true, readyAt: true, servedAt: true } } },
       });
       for (const table of tables) {
         const rounds = new Map<number, typeof table.items>();
         for (const item of table.items) rounds.set(item.round, [...(rounds.get(item.round) ?? []), item]);
         for (const [round, items] of rounds) {
-          tableRounds.push({ orderId: table.id, id: table.id + ":" + round, tableName: table.table?.name ?? "Mesa", round, createdAt: items[0].createdAt, status: items.every(i => i.servedAt) ? "SERVED" : items.every(i => i.readyAt) ? "READY" : "PREPARING", items });
+          tableRounds.push({ orderId: table.id, orderNumber: table.orderNumber, paymentStatus: table.paymentStatus, servedAt: items.every(i => i.servedAt) ? new Date(Math.max(...items.map(i => i.servedAt!.getTime()))) : null, totalCents: items.reduce((sum,i)=>sum+i.totalCents,0), id: table.id + ":" + round, tableName: table.table?.name ?? "Mesa", round, createdAt: items[0].createdAt, status: items.every(i => i.servedAt) ? "SERVED" : items.every(i => i.readyAt) ? "READY" : "PREPARING", items });
         }
       }
     }
