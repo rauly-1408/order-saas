@@ -1800,3 +1800,21 @@ model ReservationCommunication {
   @@index([tenantId, storeId, createdAt])
   @@index([reservationId, createdAt])
 }
+
+model ReservationEmailJob {
+  id            String   @id @default(cuid())
+  tenantId      String
+  storeId       String
+  reservationId String
+  event         String
+  language      String
+  version       DateTime
+  status        String   @default("PENDING")
+  attempts      Int      @default(0)
+  nextAttemptAt DateTime @default(now())
+  createdAt     DateTime @default(now())
+
+  @@unique([tenantId, storeId, reservationId, event, version], map: "ReservationEmailJob_scope_event_version_key")
+  @@index([status, nextAttemptAt])
+  @@index([reservationId, event])
+}

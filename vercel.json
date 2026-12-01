@@ -11,6 +11,10 @@
     {
       "path": "/api/cron/reservas-recordatorio",
       "schedule": "0 9 * * *"
+    },
+    {
+      "path": "/api/cron/reservas-comunicaciones",
+      "schedule": "0 21 * * *"
     }
   ]
 }

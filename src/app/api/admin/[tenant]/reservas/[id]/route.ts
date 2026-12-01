@@ -1,3 +1,4 @@
+import { enqueueReservationEmail } from "@/app/lib/reservationEmailOutbox";
 import { NextRequest, NextResponse, after } from "next/server";
 import type { ReservationStatus } from "@prisma/client";
 import { prisma } from "@/app/lib/prisma";
@@ -64,13 +65,19 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ te
       if (free < r.guests && b.force !== true) return NextResponse.json({ error: `A esa hora solo quedan ${Math.max(0, free)} plazas`, full: true }, { status: 409 });
       tableIds = (await optionsFor(r.storeId, r.startsAt, r.durationMinutes, r.guests, r.id)).find((o) => o.fits)?.tableIds ?? [];
     }
-    const changed = await prisma.reservation.updateMany({
-      where: { id: r.id, tenantId: tenant.id, storeId: r.storeId, status: r.status },
-      data: { status: to, ...(tableIds && { tableIds }), ...(to === "CANCELLED" ? { cancelledAt: new Date(), cancelledBy: "RESTAURANT" } : { cancelledAt: null, cancelledBy: null }) },
+    const event = (r.status === "PENDING" || r.status === "WAITLIST") && to === "CONFIRMED" ? "confirmed"
+      : to === "CANCELLED" && r.status !== "WAITLIST" ? "cancelled" : null;
+    const version = new Date();
+    const changed = await prisma.$transaction(async (tx) => {
+      const updated = await tx.reservation.updateMany({
+        where: { id: r.id, tenantId: tenant.id, storeId: r.storeId, status: r.status },
+        data: { status: to, ...(tableIds && { tableIds }), ...(to === "CANCELLED" ? { cancelledAt: version, cancelledBy: "RESTAURANT" } : { cancelledAt: null, cancelledBy: null }) },
+      });
+      if (updated.count && event) await enqueueReservationEmail(tx, r, event, version);
+      return updated.count;
     });
-    if (!changed.count) return NextResponse.json({ error: "La reserva cambió. Actualiza e inténtalo de nuevo." }, { status: 409 });
-    if ((r.status === "PENDING" || r.status === "WAITLIST") && to === "CONFIRMED") after(() => notifyReservation(r.id, "confirmed"));
-    if (to === "CANCELLED" && r.status !== "WAITLIST") after(() => notifyReservation(r.id, "cancelled"));
+    if (!changed) return NextResponse.json({ error: "La reserva cambió. Actualiza e inténtalo de nuevo." }, { status: 409 });
+    if (event) after(() => notifyReservation(r.id, event));
     // Se libera sitio: avisar a la lista de espera de ese día.
     if ((to === "CANCELLED" || to === "NO_SHOW") && ACTIVE.includes(r.status)) {
       const t = await prisma.tenant.findUnique({ where: { id: tenant.id }, select: { id: true, slug: true, name: true, settings: true } });

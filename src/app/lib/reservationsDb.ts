@@ -10,6 +10,7 @@ import { emailConfigured, reservationCustomerEmail, reservationReminderEmail, re
 import { FALLBACK_CAPACITY, readReservationSettings, reservationLabel, reservationSlots, type ReservationSettings } from "@/app/lib/reservations";
 import { readCombos, tableOptions } from "@/app/lib/tableCombos";
 import { sendReservationEmail } from "@/app/lib/reservationCommunication";
+import { drainReservationEmailJobs, enqueueReservationEmail, type ReservationEmailEvent } from "@/app/lib/reservationEmailOutbox";
 import { sendPush } from "@/app/lib/push";
 
 export const ACTIVE: ReservationStatus[] = ["PENDING", "CONFIRMED", "SEATED"];
@@ -73,7 +74,7 @@ export type NewReservation = { startsAt: Date; guests: number; name: string; pho
 // por local: dos clientes a la vez no pueden pasarse del aforo.
 // staff = la apunta el restaurante: puede saltarse la antelación y el aforo.
 // waitlist = lista de espera: la hora debe existir, pero no ocupa sitio ni mesa.
-export async function createReservation(ctx: Ctx, input: NewReservation, opts: { source: ReservationSource; userId?: string | null; staff?: boolean; overCapacity?: boolean; waitlist?: boolean }) {
+export async function createReservation(ctx: Ctx, input: NewReservation, opts: { source: ReservationSource; userId?: string | null; staff?: boolean; overCapacity?: boolean; waitlist?: boolean; lang?: "es" | "en" }) {
   const ymd = localParts(input.startsAt, ctx.tz).ymd;
   return prisma.$transaction(async (tx) => {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${"reservas:" + ctx.storeId}))`;
@@ -94,7 +95,7 @@ export async function createReservation(ctx: Ctx, input: NewReservation, opts: {
     }
     // Mesa: la mejor libre a esa hora (se puede cambiar en Reservas).
     const best = opts.waitlist ? null : (await optionsFor(ctx.storeId, input.startsAt, ctx.settings.durationMinutes, input.guests, null, tx)).find((o) => o.fits);
-    return tx.reservation.create({
+    const r = await tx.reservation.create({
       data: {
         tableIds: best?.tableIds ?? [],
         tenantId: ctx.tenantId,
@@ -113,6 +114,8 @@ export async function createReservation(ctx: Ctx, input: NewReservation, opts: {
         createdByUserId: opts.userId ?? null,
       },
     });
+    if (r.email || opts.source === "ONLINE") await enqueueReservationEmail(tx, r, "created", r.createdAt, opts.lang);
+    return r;
   });
 }
 
@@ -123,7 +126,7 @@ function appOrigin(): string {
 export const reservationLink = (slug: string, code: string) => `${appOrigin()}/pedir/${slug}/reserva/${code}`;
 
 // Avisos por email: al cliente (si dejó email) y al restaurante. Nunca lanza.
-export async function notifyReservation(id: string, event: "created" | "confirmed" | "cancelled", lang: "es" | "en" = "es"): Promise<void> {
+export async function notifyReservation(id: string, event: ReservationEmailEvent): Promise<void> {
   // Aviso al móvil del restaurante (aunque no haya email configurado).
   if (event === "created") {
     try {
@@ -144,33 +147,43 @@ export async function notifyReservation(id: string, event: "created" | "confirme
       console.error("[notifyReservation push]", err);
     }
   }
-  if (!emailConfigured()) return;
-  try {
-    const r = await prisma.reservation.findUnique({ where: { id }, include: { tenant: { select: { slug: true, name: true, settings: true } }, store: { select: { name: true, address: true } } } });
-    if (!r) return;
-    if (event === "cancelled" && r.status !== "CANCELLED") return;
-    if (event === "confirmed" && r.status !== "CONFIRMED") return;
-    if (event === "created" && !["PENDING", "CONFIRMED", "WAITLIST"].includes(r.status)) return;
+  await sendPendingReservationEmails({ reservationId: id, event }).catch((err: unknown) => {
+    console.error("[notifyReservation outbox]", err instanceof Error ? err.name : "UnknownError");
+  });
+}
+
+export function sendPendingReservationEmails(filter?: { reservationId: string; event: ReservationEmailEvent }) {
+  return drainReservationEmailJobs(async (job) => {
+    const { reservationId, tenantId, storeId, event, version } = job;
+    if (event !== "created" && event !== "confirmed" && event !== "cancelled") return "SKIPPED";
+    const lang = job.language === "en" ? "en" : "es";
+    const r = await prisma.reservation.findFirst({ where: { id: reservationId, tenantId, storeId }, include: { tenant: { select: { slug: true, name: true, settings: true } }, store: { select: { name: true, address: true } } } });
+    if (!r) return "SKIPPED";
+    if (event === "cancelled" && (r.status !== "CANCELLED" || r.cancelledAt?.getTime() !== version.getTime())) return "SKIPPED";
+    if (event === "confirmed" && r.status !== "CONFIRMED") return "SKIPPED";
+    if (event === "created" && !["PENDING", "CONFIRMED", "WAITLIST"].includes(r.status)) return "SKIPPED";
+    if (event !== "cancelled" && r.startsAt.getTime() <= Date.now()) return "SKIPPED";
     const tz = tenantTimeZone(r.tenant.settings);
     const biz = readBusiness(r.tenant.settings);
     const when = reservationLabel(r.startsAt, tz, lang);
+    const results: boolean[] = [];
     const waiting = r.status === "WAITLIST";
     const settings = readReservationSettings(r.tenant.settings);
     if (waiting && event === "created") {
       if (r.email && settings.waitlistEmail !== false) {
-      await sendReservationEmail(r, "waitlist_joined", { to: r.email, ...waitlistEmail({ restaurant: r.tenant.name, when, guests: r.guests, kind: "joined", link: reservationLink(r.tenant.slug, r.code), lang }), ...(biz.email && { replyTo: biz.email }) });
+        results.push(await sendReservationEmail(r, "waitlist_joined", { to: r.email, ...waitlistEmail({ restaurant: r.tenant.name, when, guests: r.guests, kind: "joined", link: reservationLink(r.tenant.slug, r.code), lang }), ...(biz.email && { replyTo: biz.email }) }));
       }
     } else if (r.email && (event === "cancelled" ? settings.cancellationEmail !== false : settings.confirmationEmail !== false)) {
       const msg = reservationCustomerEmail({ restaurant: r.tenant.name, when, guests: r.guests, status: r.status, event, address: r.store.address || [biz.street, biz.city].filter(Boolean).join(", ") || null, phone: biz.phone, link: reservationLink(r.tenant.slug, r.code), lang });
-      await sendReservationEmail(r, event, { to: r.email, ...msg, ...(biz.email && { replyTo: biz.email }) });
+      results.push(await sendReservationEmail(r, event, { to: r.email, ...msg, ...(biz.email && { replyTo: biz.email }) }));
     }
     if ((event === "created" || (event === "cancelled" && r.cancelledBy === "CUSTOMER")) && biz.email && settings.notifyEmail && r.source === "ONLINE") {
       const msg = reservationRestaurantEmail({ restaurant: r.tenant.name, when: reservationLabel(r.startsAt, tz), guests: r.guests, name: r.name, phone: r.phone, notes: r.notes, pending: r.status === "PENDING", waitlist: waiting, cancelled: event === "cancelled", panelUrl: `${appOrigin()}/admin/${r.tenant.slug}/reservas?fecha=${localParts(r.startsAt, tz).ymd}` });
-      await sendReservationEmail(r, event === "cancelled" ? "staff_cancelled" : "staff_created", { to: biz.email, ...msg });
+      results.push(await sendReservationEmail(r, event === "cancelled" ? "staff_cancelled" : "staff_created", { to: biz.email, ...msg }));
     }
-  } catch (err) {
-    console.error("[notifyReservation]", err);
-  }
+    if (!results.length) return "SKIPPED";
+    return results.every(Boolean) ? "ACCEPTED" : "FAILED";
+  }, filter);
 }
 
 export function isDuplicateCode(err: unknown): boolean {

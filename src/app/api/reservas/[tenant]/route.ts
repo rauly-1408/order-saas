@@ -55,15 +55,14 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ ten
     let r;
     for (let i = 0; ; i++) {
       try {
-        r = await createReservation(ctx, { startsAt, guests, name, phone, email, notes }, { source: "ONLINE", waitlist });
+        r = await createReservation(ctx, { startsAt, guests, name, phone, email, notes }, { source: "ONLINE", waitlist, lang: b.lang === "en" ? "en" : "es" });
         break;
       } catch (err) {
         if (i < 2 && isDuplicateCode(err)) continue;
         throw err;
       }
     }
-    const lang = b.lang === "en" ? "en" : "es";
-    after(() => notifyReservation(r.id, "created", lang));
+    after(() => notifyReservation(r.id, "created"));
     return NextResponse.json({ code: r.code, status: r.status });
   } catch (err) {
     if (err instanceof ReservationError) return NextResponse.json({ error: err.message }, { status: 409 });
