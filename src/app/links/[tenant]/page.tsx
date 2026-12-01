@@ -19,5 +19,5 @@ export default async function Page({params}:{params:Promise<{tenant:string}>}){
  {c.logo && <img src={c.logo} alt="" className="mx-auto mb-5 h-24 w-24 rounded-full object-contain"/>}
  <h1 className="text-3xl font-bold">{c.title}</h1><p className="mt-2 whitespace-pre-wrap">{c.description}</p>
  <div className="mt-8 grid gap-3">{c.links.filter(l=>l.active).map((l,i)=><a key={i} href={l.url} className="flex min-h-14 items-center justify-between rounded-full px-6 py-3 font-semibold" style={{background:c.button,color:c.buttonText}}><span>{l.label}</span><span aria-hidden>→</span></a>)}</div>
- <p className="mt-12 text-xs opacity-70">Powered by NoraLinks</p></div></main>;
+ </div></main>;
 }
