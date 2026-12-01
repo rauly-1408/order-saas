@@ -441,13 +441,13 @@ export async function GET(req: NextRequest) {
     if (access.pedidos && !access.station) {
       const tables = await prisma.order.findMany({
         where: { tenantId: tenant.id, ...byStore, status: "OPEN", tableId: { not: null } },
-        select: { id: true, table: { select: { name: true } }, items: { orderBy: { createdAt: "asc" }, select: { id: true, round: true, productName: true, quantity: true, modifiers: true, note: true, createdAt: true, readyAt: true } } },
+        select: { id: true, table: { select: { name: true } }, items: { orderBy: { createdAt: "asc" }, select: { id: true, round: true, productName: true, quantity: true, modifiers: true, note: true, createdAt: true, readyAt: true, servedAt: true } } },
       });
       for (const table of tables) {
         const rounds = new Map<number, typeof table.items>();
         for (const item of table.items) rounds.set(item.round, [...(rounds.get(item.round) ?? []), item]);
         for (const [round, items] of rounds) {
-          tableRounds.push({ id: table.id + ":" + round, tableName: table.table?.name ?? "Mesa", round, createdAt: items[0].createdAt, status: items.every(i => i.readyAt) ? "READY" : "PREPARING", items });
+          tableRounds.push({ orderId: table.id, id: table.id + ":" + round, tableName: table.table?.name ?? "Mesa", round, createdAt: items[0].createdAt, status: items.every(i => i.servedAt) ? "SERVED" : items.every(i => i.readyAt) ? "READY" : "PREPARING", items });
         }
       }
     }

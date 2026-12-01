@@ -30,7 +30,7 @@ const CLOCK_MS = 15_000;
 // Mientras haya pedidos sin aceptar, el aviso se repite (como las tablets de
 // Glovo / Uber Eats) para que ninguno se quede olvidado.
 
-type TableRound = { id: string; tableName: string; round: number; createdAt: string; status: string; items: { id: string; productName: string; quantity: number; modifiers: unknown; note: string | null; readyAt: string | null }[] };
+type TableRound = { orderId: string; id: string; tableName: string; round: number; createdAt: string; status: string; items: { id: string; productName: string; quantity: number; modifiers: unknown; note: string | null; readyAt: string | null }[] };
 type OrdersResponse = { tableRounds?: TableRound[]; orders: Order[]; history?: Order[]; deliveryRiders?: { id: string; name: string; active: boolean }[]; canManageDeliveryRiders?: boolean; estimates?: Estimates; store?: StoreLive | null; courierEnabled?: boolean; printingEnabled?: boolean; stores?: { id: string; name: string }[]; storeFilter?: string | null };
 const STORE_FILTER_KEY = "panel-store-filter";
 
@@ -293,6 +293,14 @@ export default function AdminPanel({ tenant, perms = ALL_PERMS, newOrder = null 
     return col ? orders.filter((o) => col.statuses.includes(o.status) && (channel === "ALL" || (channel === "DELIVERY" ? o.channel === "DELIVERY" : channel === "PICKUP" ? o.channel !== "DELIVERY" : false))) : [];
   };
 
+  async function serveRound(r: TableRound) {
+    setUpdating(r.id);
+    try {
+      const res = await fetch(`/api/admin/${tenant}/mesas/servir`, {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({orderId:r.orderId,round:r.round})});
+      if (!res.ok) {setError((await res.json()).error ?? "No se pudo marcar servido"); return;}
+      await loadOrders();
+    } catch {setError("No se pudo marcar servido");} finally {setUpdating(null);}
+  }
   const roundsByColumn = (key: ColumnKey) => channel === "ALL" || channel === "TABLE" ? tableRounds.filter(r => r.status === key) : [];
   const [collectFor, setCollectFor] = useState<string | null>(null); // pedido del historial al que apuntar el cobro
   const [openHist, setOpenHist] = useState<string | null>(null); // pedido del historial desplegado
@@ -378,7 +386,7 @@ export default function AdminPanel({ tenant, perms = ALL_PERMS, newOrder = null 
 
       {error && <div className="mb-4 rounded-2xl bg-[var(--p-accent-soft)] px-4 py-2 text-sm text-[var(--p-accent)]">{error}</div>}
 
-      {!perms.station && <nav aria-label="Canales de pedidos" className="mb-4 flex flex-wrap gap-2">{[["ALL","Todos"],["TABLE","En mesa"],["PICKUP","Recogida / local"],["DELIVERY","Domicilio"]].map(([key,label]) => <button key={key} type="button" aria-pressed={channel === key} onClick={() => {setChannel(key); if(key === "TABLE") setTab("PREPARING");}} className={`min-h-11 rounded-full px-4 text-sm font-semibold ${channel === key ? "bg-[var(--p-brand)] text-[var(--p-on-brand)]" : "bg-black/[0.05]"}`}>{label}</button>)}</nav>}
+      {!perms.station && <nav aria-label="Canales de pedidos" className="mb-4 grid grid-cols-4 gap-1.5">{[["ALL","Todos"],["TABLE","Mesa"],["PICKUP","Recogida"],["DELIVERY","Domicilio"]].map(([key,label]) => <button key={key} type="button" aria-pressed={channel === key} onClick={() => {setChannel(key); if(key === "TABLE") setTab("PREPARING");}} className={`min-h-11 rounded-full px-1 text-xs sm:text-sm font-semibold ${channel === key ? "bg-[var(--p-brand)] text-[var(--p-on-brand)]" : "bg-black/[0.05]"}`}>{label}</button>)}</nav>}
       {/* Pestañas con contador (móvil / tablet vertical) */}
       <nav aria-label="Estados de pedidos" className="mb-4 grid grid-cols-2 gap-2 sm:grid-cols-4 lg:hidden">
         {COLUMNS.map((col) => {
@@ -437,7 +445,7 @@ export default function AdminPanel({ tenant, perms = ALL_PERMS, newOrder = null 
                     </p>
                   )}
                   <div className="space-y-3">
-                    {roundsByColumn(col.key).map(r => <article key={r.id} className="rounded-2xl bg-[var(--p-surface)] p-4 shadow-sm ring-1 ring-[var(--p-line)]"><p className="text-xs font-semibold text-[var(--p-muted)]">En mesa · Ronda {r.round}</p><h3 className="mt-1 text-lg font-semibold">Mesa {r.tableName}</h3><p className="text-sm font-medium">{r.status === "READY" ? "Listo para servir" : "En cocina"}</p><ul className="my-3 space-y-2 text-sm">{r.items.map(i => <li key={i.id}><span>{i.quantity}× {i.productName}{i.readyAt ? " ✓" : ""}</span>{modifierLabels(i.modifiers).length > 0 && <p className="text-xs text-[var(--p-muted)]">{modifierLabels(i.modifiers).join(" · ")}</p>}{i.note && <p className="text-xs">{i.note}</p>}</li>)}</ul><p className="text-xs text-[var(--p-muted)]">La cuenta se gestiona desde Mesas.</p></article>)}
+                    {roundsByColumn(col.key).map(r => <article key={r.id} className="rounded-2xl bg-[var(--p-surface)] p-4 shadow-sm ring-1 ring-[var(--p-line)]"><p className="text-xs font-semibold text-[var(--p-muted)]">En mesa · Ronda {r.round}</p><h3 className="mt-1 text-lg font-semibold">Mesa {r.tableName}</h3><p className="text-sm font-medium">{r.status === "READY" ? "Listo para servir" : "En cocina"}</p><ul className="my-3 space-y-2 text-sm">{r.items.map(i => <li key={i.id}><span>{i.quantity}× {i.productName}{i.readyAt ? " ✓" : ""}</span>{modifierLabels(i.modifiers).length > 0 && <p className="text-xs text-[var(--p-muted)]">{modifierLabels(i.modifiers).join(" · ")}</p>}{i.note && <p className="text-xs">{i.note}</p>}</li>)}</ul>{r.status === "READY" && <button type="button" disabled={updating === r.id} onClick={() => void serveRound(r)} className="mb-3 min-h-12 w-full rounded-full bg-[var(--p-brand)] px-4 text-sm font-semibold text-[var(--p-on-brand)] disabled:opacity-50">{updating === r.id ? "Guardando…" : "Marcar como servido"}</button>}<p className="text-xs text-[var(--p-muted)]">La cuenta se gestiona desde Mesas.</p></article>)}
                     {list.length === 0 && roundsByColumn(col.key).length === 0 ? (
                       <p className="rounded-2xl border border-dashed border-[var(--p-line)] bg-[var(--p-surface)] px-4 py-10 text-center text-sm text-[var(--p-faint)]">
                         {col.key === "NEW" ? "Sin pedidos nuevos" : "No hay pedidos en este estado"}
@@ -490,6 +498,7 @@ export default function AdminPanel({ tenant, perms = ALL_PERMS, newOrder = null 
             </div>
           )}
 
+          {tableRounds.some(r => r.status === "SERVED") && <details className="mt-5 rounded-2xl bg-[var(--p-surface)] p-4"><summary className="cursor-pointer font-semibold">Rondas servidas · {tableRounds.filter(r => r.status === "SERVED").length}</summary>{tableRounds.filter(r => r.status === "SERVED").map(r => <p key={r.id} className="mt-2 text-sm">Mesa {r.tableName} · Ronda {r.round} · Servido</p>)}</details>}
           <details className="mt-8 rounded-2xl bg-[var(--p-surface)] shadow-[0_1px_2px_rgba(0,0,0,0.04)] [&[open]]:pb-3 sm:[&[open]]:pb-4">
             <summary className="cursor-pointer px-5 py-4 text-[15px] font-semibold">
               Últimas 24 h · {delivered} entregados · {cancelled} cancelados

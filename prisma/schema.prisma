@@ -624,6 +624,7 @@ model OrderLine {
   round         Int       @default(0)
   addedByUserId String?
   readyAt       DateTime? // pantalla de cocina: la ronda (o la línea) está lista
+  servedAt      DateTime? // servicio en sala, independiente del cobro
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

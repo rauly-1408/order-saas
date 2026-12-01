@@ -103,13 +103,13 @@ export async function undoReady(tenantId: string, orderId: string, round: number
     const r = await prisma.order.updateMany({ where: { id: orderId, tenantId, tableId: null, status: "READY" }, data: { status: "PREPARING" } });
     return r.count ? { ok: true } : { error: "Ese pedido ya se ha entregado o ha cambiado: no se puede volver a cocina" };
   }
-  const order = await prisma.order.findFirst({ where: { id: orderId, tenantId, status: "OPEN", tableId: { not: null } }, select: { items: { where: { round, readyAt: { gte: new Date(Date.now() - DONE_WINDOW_MS) } }, select: { id: true, productId: true } } } });
+  const order = await prisma.order.findFirst({ where: { id: orderId, tenantId, status: "OPEN", tableId: { not: null } }, select: { items: { where: { round, servedAt: null, readyAt: { gte: new Date(Date.now() - DONE_WINDOW_MS) } }, select: { id: true, productId: true } } } });
   if (!order) return { error: "Esa mesa ya está cobrada o cerrada" };
   const { station, ids } = await sectionsFor(tenantId, who, view);
   const cat = new Map((await prisma.product.findMany({ where: { id: { in: order.items.map((l) => l.productId) } }, select: { id: true, categoryId: true } })).map((p) => [p.id, p.categoryId]));
   const lineIds = order.items.filter((l) => (!station ? true : cat.has(l.productId) ? ids.has(cat.get(l.productId)!) : station === "COCINA")).map((l) => l.id);
   if (!lineIds.length) return { error: "No hay nada de esa ronda que volver a cocina" };
-  await prisma.orderLine.updateMany({ where: { id: { in: lineIds } }, data: { readyAt: null } });
+  await prisma.orderLine.updateMany({ where: { id: { in: lineIds }, servedAt: null }, data: { readyAt: null } });
   return { ok: true };
 }
 
