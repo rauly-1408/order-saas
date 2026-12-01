@@ -118,7 +118,7 @@ export default function Rentabilidad({ data, api, onSaved, onGoToRecipes }: Prop
   const q = query.trim().toLowerCase();
   // Primero los que no llegan (los que menos dejan arriba); al final, los que no tienen escandallo.
   const shown = dishes
-    .filter((d) => (filter === "below" ? d.v.meets === false : filter === "ok" ? d.v.meets === true : filter === "missing" ? d.noRecipe : true))
+    .filter((d) => (filter === "below" ? !d.noRecipe && d.v.meets === false : filter === "ok" ? !d.noRecipe && d.v.meets === true : filter === "missing" ? d.noRecipe : true))
     .filter((d) => !q || d.p.name.toLowerCase().includes(q) || d.category.toLowerCase().includes(q))
     .sort((a, b) => Number(a.noRecipe) - Number(b.noRecipe) || Number(a.v.meets ?? 2) - Number(b.v.meets ?? 2) || a.v.profitCents / (a.price || 1) - b.v.profitCents / (b.price || 1));
 
@@ -195,7 +195,17 @@ export default function Rentabilidad({ data, api, onSaved, onGoToRecipes }: Prop
       </section>
 
       {/* 2. Resumen: tres cifras en una sola tira */}
-      <div className="grid grid-cols-3 divide-x divide-[var(--p-line)] rounded-2xl bg-[var(--p-surface)] py-3 shadow-[0_1px_2px_rgba(0,0,0,0.04)]">
+      <div className="grid grid-cols-2 gap-3 md:hidden">
+        <section className="col-span-2 rounded-2xl bg-[#103C30] p-4 text-white">
+          <div className="text-sm font-medium">Platos que alcanzan el objetivo</div>
+          <div className="mt-2 flex items-baseline justify-between gap-2"><strong className="text-3xl tabular-nums">{costed.length ? Math.round(reaching.length / costed.length * 100) : 0}%</strong><span className="text-sm">{reaching.length} de {costed.length}</span></div>
+          <progress aria-label="Platos que alcanzan el objetivo" max={Math.max(1, costed.length)} value={reaching.length} className="mt-3 h-2 w-full accent-white" />
+          <p className="mt-2 text-xs">Objetivo: {goalText(form)}</p>
+        </section>
+        <div className="rounded-2xl bg-[var(--p-surface)] py-4"><Figure label="Te quedan por plato" value={avgProfit == null ? "—" : euros(avgProfit)} sub="de media, sin IVA" /></div>
+        <button type="button" onClick={() => { pickFilter("missing"); document.getElementById("tus-platos")?.scrollIntoView({ behavior: "smooth", block: "start" }); }} className="rounded-2xl bg-[var(--p-surface)] py-4 text-left"><Figure label="Sin escandallo" value={String(dishes.length - costed.length)} tone={dishes.length - costed.length ? "warn" : "ok"} sub="Ver platos ›" /></button>
+      </div>
+      <div className="hidden md:grid grid-cols-3 divide-x divide-[var(--p-line)] rounded-2xl bg-[var(--p-surface)] py-3 shadow-[0_1px_2px_rgba(0,0,0,0.04)]">
         <Figure label={`Llegan a tu ${goalText(form)}`} value={costed.length ? `${reaching.length} de ${costed.length}` : "—"} tone={costed.length && reaching.length === costed.length ? "ok" : undefined} />
         <Figure label="Te quedan por plato" value={avgProfit == null ? "—" : euros(avgProfit)} sub="de media, sin IVA" />
         <button
@@ -229,8 +239,8 @@ export default function Rentabilidad({ data, api, onSaved, onGoToRecipes }: Prop
         <div className="px-4 pt-4 sm:px-5">
           <h2 className="text-[17px] font-semibold">Tus platos</h2>
           <p className="text-xs text-[var(--p-muted)]">Tal como salen de cocina. Toca uno para ver de dónde sale su coste.</p>
-          <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Buscar plato…" aria-label="Buscar plato" className="mt-3 w-full rounded-lg border border-[var(--p-line)] px-3 py-1.5 text-sm sm:w-64" />
-          <div className="mt-2 flex flex-wrap gap-1.5">
+          <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Buscar plato…" aria-label="Buscar plato" className="mt-3 min-h-[44px] w-full rounded-xl border border-[var(--p-line)] px-3 text-base md:min-h-0 md:w-64 md:py-1.5 md:text-sm" />
+          <div className="mt-2 grid grid-cols-2 gap-2 md:flex md:flex-wrap md:gap-1.5">
             {(
               [
                 ["all", `Todos (${dishes.length})`],
@@ -239,7 +249,7 @@ export default function Rentabilidad({ data, api, onSaved, onGoToRecipes }: Prop
                 ["missing", `Sin escandallo (${dishes.length - costed.length})`],
               ] as const
             ).map(([k, l]) => (
-              <button key={k} type="button" onClick={() => pickFilter(k)} className={`shrink-0 rounded-full px-3 py-1 text-xs font-semibold ${filter === k ? "bg-[var(--p-ink)] text-white" : "bg-[var(--p-bg)] text-[var(--p-muted)] hover:text-[var(--p-ink)]"}`}>
+              <button key={k} type="button" onClick={() => pickFilter(k)} aria-pressed={filter === k} className={`min-h-[44px] rounded-xl px-2 py-2 text-xs font-semibold md:min-h-0 md:rounded-full md:px-3 md:py-1 ${filter === k ? "bg-[var(--p-ink)] text-white" : "bg-[var(--p-bg)] text-[var(--p-muted)] hover:text-[var(--p-ink)]"}`}>
                 {l}
               </button>
             ))}
@@ -255,10 +265,10 @@ export default function Rentabilidad({ data, api, onSaved, onGoToRecipes }: Prop
               const isOpen = open === d.p.id;
               return (
                 <li key={d.p.id} id={`plato-${d.p.id}`} className="scroll-mt-24">
-                  <button type="button" onClick={() => setOpen(isOpen ? null : d.p.id)} aria-expanded={isOpen} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-black/[0.02] sm:px-5">
+                  <button type="button" onClick={() => setOpen(isOpen ? null : d.p.id)} aria-expanded={isOpen} className="grid w-full grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-2 px-4 py-4 text-left hover:bg-black/[0.02] md:flex md:gap-3 md:py-3 sm:px-5">
                     <div className="min-w-0 flex-1">
-                      <div className="truncate font-semibold">{d.p.name}</div>
-                      <div className="text-xs text-[var(--p-muted)]">
+                      <div className="break-words font-semibold md:truncate">{d.p.name}</div>
+                      <div className="hidden text-xs text-[var(--p-muted)] md:block">
                         {d.noRecipe ? (
                           <>{d.category} · carta {euros(d.price)}</>
                         ) : (
@@ -278,6 +288,11 @@ export default function Rentabilidad({ data, api, onSaved, onGoToRecipes }: Prop
                     <svg viewBox="0 0 20 20" className={`h-4 w-4 shrink-0 text-[var(--p-faint)] transition-transform ${isOpen ? "rotate-90" : ""}`} aria-hidden>
                       <path d="M7 4l6 6-6 6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
                     </svg>
+                    <div className="col-span-3 grid grid-cols-3 gap-2 rounded-xl bg-[var(--p-bg)] p-3 md:hidden">
+                      <div><span className="block text-xs text-[var(--p-muted)]">Coste</span><strong className="text-sm tabular-nums">{d.noRecipe ? "—" : euros(d.cost)}</strong></div>
+                      <div><span className="block text-xs text-[var(--p-muted)]">Carta</span><strong className="text-sm tabular-nums">{euros(d.price)}</strong></div>
+                      <div><span className="block text-xs text-[var(--p-muted)]">Te queda</span><strong className="text-sm tabular-nums">{d.noRecipe ? "—" : euros(d.v.profitCents)}</strong></div>
+                    </div>
                   </button>
                   {isOpen && <DishDetail d={d} form={form} ingredients={ingredients} onGoToRecipes={onGoToRecipes} onApply={() => applyPrice(d)} />}
                 </li>
