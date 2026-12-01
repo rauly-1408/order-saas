@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { Download, Search, Upload } from "lucide-react";
 import { createPortal } from "react-dom";
 import { upload } from "@vercel/blob/client";
 import { MAX_VIDEO_BYTES, VIDEO_TYPES, prettySize, type MediaItem, type MediaKind } from "@/app/lib/media";
@@ -222,7 +223,8 @@ export default function MediaLibrary({ tenant, kind, onPick, pickedUrl }: { tena
   const allOnPage = pageItems.length > 0 && pageItems.every((f) => selected.has(f.id));
   const toggleSort = (key: SortKey) => setSort((s) => (s.key === key ? { key, dir: s.dir === "asc" ? "desc" : "asc" } : { key, dir: key === "name" ? "asc" : "desc" }));
   const sortMark = (key: SortKey) => (sort.key === key ? (sort.dir === "asc" ? " ↑" : " ↓") : "");
-  const th = "px-3 py-2.5 text-left text-xs font-medium text-[var(--p-muted)]";
+  const th = "px-3 py-2.5 text-left text-xs font-semibold text-[var(--p-muted)]";
+  const columnSort = (key: SortKey) => sort.key === key ? (sort.dir === "asc" ? "ascending" : "descending") : undefined;
 
   return (
     <div
@@ -236,20 +238,27 @@ export default function MediaLibrary({ tenant, kind, onPick, pickedUrl }: { tena
         setDragging(false);
         handleFiles(e.dataTransfer.files);
       }}
-      className={`rounded-2xl transition-colors ${dragging ? "bg-[var(--p-brand-soft)] ring-2 ring-[var(--p-brand)]" : ""}`}
+      className={`@container min-w-0 rounded-2xl transition-colors ${dragging ? "bg-[var(--p-brand-soft)] ring-2 ring-[var(--p-brand)]" : ""}`}
     >
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-        <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={isImage ? "Buscar imágenes…" : "Buscar vídeos…"} aria-label="Buscar" className="w-full rounded-lg px-3 py-2 text-sm sm:max-w-xs" />
-        <div className="flex-1 text-xs text-[var(--p-muted)]">{isImage ? "PNG, JPG o WebP. Se reducen solas a 1600 px." : "MP4, WebM o MOV, hasta 200 MB."} También puedes arrastrarlos aquí.</div>
-        {isImage && !onPick && (files?.length ?? 0) > 0 && (
-          <button type="button" onClick={() => downloadZip(files ?? [])} disabled={!!zipping} className="p-press rounded-full border border-[var(--p-line)] bg-[var(--p-surface)] px-4 py-2.5 text-sm font-semibold disabled:opacity-60">
-            {zipping ?? "⬇ Descargar todas"}
+      <div className="space-y-2 rounded-2xl border border-[var(--p-line)] bg-[var(--p-surface)] p-3 @md:p-4">
+        <div className="flex flex-wrap items-center gap-2 @md:gap-3">
+          <div className="relative min-w-0 basis-full @min-[560px]:flex-1 @min-[560px]:basis-0">
+            <Search aria-hidden size={18} className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-[var(--p-muted)]" />
+            <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={isImage ? "Buscar imágenes…" : "Buscar vídeos…"} aria-label="Buscar archivos" className="min-h-11 w-full rounded-xl pr-3 pl-10 text-base @md:text-sm" />
+          </div>
+          {isImage && !onPick && (files?.length ?? 0) > 0 && (
+            <button type="button" onClick={() => downloadZip(files ?? [])} disabled={!!zipping} className="p-press inline-flex min-h-11 items-center gap-2 whitespace-nowrap rounded-full border border-[var(--p-line)] px-3 text-xs font-semibold disabled:opacity-60 @md:px-4 @md:text-sm">
+              <Download aria-hidden size={16} className="shrink-0" />
+              {zipping ?? "Descargar todas"}
+            </button>
+          )}
+          <button type="button" onClick={() => input.current?.click()} disabled={uploading.length > 0} className="p-press inline-flex min-h-11 items-center gap-2 whitespace-nowrap rounded-full bg-[var(--p-brand)] px-3 text-xs font-semibold text-[var(--p-on-brand)] disabled:opacity-50 @md:px-4 @md:text-sm">
+            <Upload aria-hidden size={16} className="shrink-0" />
+            {uploading.length ? "Subiendo…" : isImage ? "Subir imágenes" : "Subir vídeos"}
           </button>
-        )}
-        <button type="button" onClick={() => input.current?.click()} disabled={uploading.length > 0} className="p-press rounded-full bg-[var(--p-brand)] px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-50">
-          {uploading.length ? "Subiendo…" : isImage ? "⬆ Subir imágenes" : "⬆ Subir vídeos"}
-        </button>
-        <input ref={input} type="file" multiple accept={isImage ? "image/png,image/jpeg,image/webp" : VIDEO_TYPES.join(",")} className="hidden" onChange={(e) => e.target.files && handleFiles(e.target.files)} />
+          <input ref={input} type="file" multiple accept={isImage ? "image/png,image/jpeg,image/webp" : VIDEO_TYPES.join(",")} className="hidden" onChange={(e) => e.target.files && handleFiles(e.target.files)} />
+        </div>
+        <p className="text-xs leading-relaxed text-[var(--p-muted)]">{isImage ? "PNG, JPG o WebP · Hasta 1600 px tras la subida." : "MP4, WebM o MOV · Hasta 200 MB."} Puedes arrastrar archivos aquí.</p>
       </div>
 
       {uploading.length > 0 && (
@@ -301,7 +310,7 @@ export default function MediaLibrary({ tenant, kind, onPick, pickedUrl }: { tena
           })}
         </ul>
       ) : (
-        <div className="mt-4 overflow-hidden rounded-2xl bg-[var(--p-surface)] shadow-[0_1px_2px_rgba(0,0,0,0.04)]">
+        <div className="mt-4 overflow-hidden rounded-2xl border border-[var(--p-line)] bg-[var(--p-surface)] shadow-[0_1px_2px_rgba(0,0,0,0.04)]">
           {/* Barra de selección: aparece al marcar archivos */}
           {selected.size > 0 && (
             <div className="flex flex-wrap items-center gap-3 border-b border-[var(--p-line)] bg-[var(--p-brand-soft)] px-4 py-2 text-sm">
@@ -320,9 +329,9 @@ export default function MediaLibrary({ tenant, kind, onPick, pickedUrl }: { tena
             </div>
           )}
           <table className="w-full table-fixed border-collapse text-sm">
-            <thead>
+            <thead className="bg-[var(--p-bg)]">
               <tr className="border-b border-[var(--p-line)]">
-                <th scope="col" className="w-10 px-3 py-2.5">
+                <th scope="col" className="w-11 px-2 py-2.5 text-center @md:w-12">
                   <input
                     type="checkbox"
                     checked={allOnPage}
@@ -337,25 +346,25 @@ export default function MediaLibrary({ tenant, kind, onPick, pickedUrl }: { tena
                     className="h-5 w-5 accent-[var(--p-brand)]"
                   />
                 </th>
-                <th scope="col" className={th}>
+                <th scope="col" aria-sort={columnSort("name")} className={th}>
                   <button type="button" onClick={() => toggleSort("name")} className="hover:text-[var(--p-ink)]">
-                    Nombre del archivo{sortMark("name")}
+                    Archivo{sortMark("name")}
                   </button>
                 </th>
-                <th scope="col" className={`${th} hidden w-44 md:table-cell`}>
+                <th scope="col" aria-sort={columnSort("createdAt")} className={`${th} hidden w-40 @min-[600px]:table-cell`}>
                   <button type="button" onClick={() => toggleSort("createdAt")} className="hover:text-[var(--p-ink)]">
-                    Fecha de adición{sortMark("createdAt")}
+                    Fecha{sortMark("createdAt")}
                   </button>
                 </th>
-                <th scope="col" className={`${th} hidden w-24 text-right sm:table-cell`}>
+                <th scope="col" aria-sort={columnSort("size")} className={`${th} hidden w-24 text-right @min-[720px]:table-cell`}>
                   <button type="button" onClick={() => toggleSort("size")} className="hover:text-[var(--p-ink)]">
                     Tamaño{sortMark("size")}
                   </button>
                 </th>
-                <th scope="col" className={`${th} hidden w-32 lg:table-cell`}>
+                <th scope="col" className={`${th} hidden w-28 @min-[820px]:table-cell`}>
                   Referencias
                 </th>
-                <th scope="col" className="hidden w-40 px-3 py-2.5 sm:table-cell">
+                <th scope="col" className="hidden w-28 px-2 py-2.5 @min-[480px]:table-cell">
                   <span className="sr-only">Acciones</span>
                 </th>
               </tr>
@@ -366,7 +375,7 @@ export default function MediaLibrary({ tenant, kind, onPick, pickedUrl }: { tena
                 const refs = f.usedBy?.length ?? 0;
                 return (
                   <tr key={f.id} className={`border-b border-[var(--p-line)] last:border-0 ${checked ? "bg-[var(--p-brand-soft)]" : "hover:bg-black/[0.02]"}`}>
-                    <td className="px-3 py-2 align-middle">
+                    <td className="px-2 py-2 text-center align-middle">
                       <input
                         type="checkbox"
                         checked={checked}
@@ -383,8 +392,8 @@ export default function MediaLibrary({ tenant, kind, onPick, pickedUrl }: { tena
                       />
                     </td>
                     <td className="px-3 py-2 align-middle">
-                      <button type="button" onClick={() => setPreview(f)} className="flex min-w-0 w-full items-center gap-3 text-left" aria-label={`Ver ${f.name}`}>
-                        <span className="h-10 w-10 shrink-0 overflow-hidden rounded-lg bg-black/[0.05]">
+                      <button type="button" onClick={() => setPreview(f)} className="flex min-w-0 w-full items-center gap-2 text-left @md:gap-3" aria-label={`Ver ${f.name}`}>
+                        <span className="size-10 shrink-0 overflow-hidden rounded-lg @md:size-12 bg-black/[0.05]">
                           {isImage ? (
                             // eslint-disable-next-line @next/next/no-img-element
                             <img src={f.url} alt="" loading="lazy" className="h-full w-full object-cover" />
@@ -392,24 +401,25 @@ export default function MediaLibrary({ tenant, kind, onPick, pickedUrl }: { tena
                             <video src={f.url} preload="metadata" muted playsInline className="h-full w-full object-cover" />
                           )}
                         </span>
-                        <span className="min-w-0">
+                        <span className="min-w-0 flex-1">
                           <span className="block truncate font-medium text-[var(--p-ink)]" title={f.name}>
                             {f.name}
                           </span>
                           <span className="block text-xs text-[var(--p-muted)]">
                             {TYPE_LABEL[f.mimeType] ?? f.mimeType}
                             {f.width ? ` · ${f.width}×${f.height}` : ""}
-                            <span className="sm:hidden"> · {prettySize(f.size)}</span>
-                            {refs > 0 && <span className="lg:hidden"> · en {refs} {refs === 1 ? "producto" : "productos"}</span>}
+                            <span className="@min-[720px]:hidden"> · {prettySize(f.size)}</span>
+                            {refs > 0 && <span className="@min-[820px]:hidden"> · en {refs} {refs === 1 ? "producto" : "productos"}</span>}
                           </span>
+                          <span className="block text-xs text-[var(--p-muted)] @min-[600px]:hidden">{dateLabel(f.createdAt)}</span>
                         </span>
                       </button>
                     </td>
-                    <td className="hidden px-3 py-2 align-middle text-[var(--p-muted)] md:table-cell">{dateLabel(f.createdAt)}</td>
-                    <td className="hidden px-3 py-2 text-right align-middle tabular-nums text-[var(--p-muted)] sm:table-cell">{prettySize(f.size)}</td>
-                    <td className="hidden px-3 py-2 align-middle text-[var(--p-muted)] lg:table-cell">{refs > 0 ? `${refs} ${refs === 1 ? "producto" : "productos"}` : "—"}</td>
+                    <td className="hidden px-3 py-2 align-middle text-[var(--p-muted)] @min-[600px]:table-cell">{dateLabel(f.createdAt)}</td>
+                    <td className="hidden px-3 py-2 text-right align-middle tabular-nums text-[var(--p-muted)] @min-[720px]:table-cell">{prettySize(f.size)}</td>
+                    <td className="hidden px-3 py-2 align-middle text-[var(--p-muted)] @min-[820px]:table-cell">{refs > 0 ? `${refs} ${refs === 1 ? "producto" : "productos"}` : "—"}</td>
                     {/* En el móvil las acciones van en la vista previa (tocar el archivo) */}
-                    <td className="hidden px-3 py-2 text-right align-middle sm:table-cell">
+                    <td className="hidden px-2 py-2 text-right align-middle @min-[480px]:table-cell">
                       <div className="flex justify-end gap-1">
                         <button type="button" onClick={() => copy(f)} title={copied === f.id ? "Enlace copiado" : "Copiar enlace"} aria-label={`Copiar el enlace de ${f.name}`} className={`p-press flex h-8 w-8 items-center justify-center rounded-full ${copied === f.id ? "bg-emerald-50 text-emerald-700" : "text-[var(--p-muted)] hover:bg-black/[0.05] hover:text-[var(--p-ink)]"}`}>
                           {copied === f.id ? <CheckIcon /> : <LinkIcon />}

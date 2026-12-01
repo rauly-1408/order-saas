@@ -1,5 +1,6 @@
 "use client";
 
+import { Film, Image } from "lucide-react";
 import { useState } from "react";
 import MediaLibrary from "./MediaLibrary";
 
@@ -7,16 +8,16 @@ import MediaLibrary from "./MediaLibrary";
 export default function ArchivosClient({ tenant, initialTab }: { tenant: string; initialTab: "imagenes" | "videos" }) {
   const [tab, setTab] = useState(initialTab);
   return (
-    <div className="text-[var(--p-ink)]">
+    <div className="mx-auto min-w-0 max-w-7xl text-[var(--p-ink)]">
       <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Archivos</h1>
-      <p className="mt-1 text-sm text-[var(--p-muted)]">Tu biblioteca: las fotos de tus productos y tus vídeos, en un solo sitio</p>
-      <nav className="mt-6 mb-6 flex w-fit max-w-full flex-wrap gap-1 rounded-[22px] bg-black/[0.05] p-1" aria-label="Tipo de archivo">
+      <p className="mt-1 text-sm text-[var(--p-muted)]">Gestiona las imágenes y los vídeos de tu restaurante.</p>
+      <nav className="mt-5 mb-4 flex w-fit max-w-full flex-wrap gap-1 rounded-[22px] bg-black/[0.05] p-1" aria-label="Tipo de archivo">
         {(
           [
-            ["imagenes", "🖼 Imágenes"],
-            ["videos", "🎬 Vídeos"],
+            ["imagenes", "Imágenes", Image],
+            ["videos", "Vídeos", Film],
           ] as const
-        ).map(([k, l]) => (
+        ).map(([k, l, Icon]) => (
           <button
             key={k}
             onClick={() => {
@@ -24,9 +25,9 @@ export default function ArchivosClient({ tenant, initialTab }: { tenant: string;
               history.replaceState(null, "", `?tipo=${k}`);
             }}
             aria-pressed={tab === k}
-            className={`p-press shrink-0 rounded-full px-4 py-1.5 text-sm font-medium transition-colors duration-300 ${tab === k ? "bg-[var(--p-surface)] text-[var(--p-ink)] shadow-[0_1px_3px_rgba(0,0,0,0.12)]" : "text-[var(--p-muted)] hover:text-[var(--p-ink)]"}`}
+            className={`p-press inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full px-4 py-1.5 text-sm font-medium transition-colors duration-300 ${tab === k ? "bg-[var(--p-surface)] text-[var(--p-ink)] shadow-[0_1px_3px_rgba(0,0,0,0.12)]" : "text-[var(--p-muted)] hover:text-[var(--p-ink)]"}`}
           >
-            {l}
+            <Icon aria-hidden size={17} /> {l}
           </button>
         ))}
       </nav>
