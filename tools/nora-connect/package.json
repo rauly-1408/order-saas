@@ -1,0 +1,43 @@
+{
+  "name": "nora-connect",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Agente de impresión de NORAPP",
+  "author": "NORAPP",
+  "main": "main.cjs",
+  "scripts": {
+    "check": "node --check main.cjs && node --check preload.cjs && node --check renderer.js",
+    "dist": "electron-builder --publish never"
+  },
+  "build": {
+    "appId": "com.norapp.connect",
+    "productName": "NORA Connect",
+    "files": [
+      "main.cjs",
+      "preload.cjs",
+      "renderer.js",
+      "index.html"
+    ],
+    "extraResources": [
+      {
+        "from": "../print-agent/agent.js",
+        "to": "agent.cjs"
+      }
+    ],
+    "win": {
+      "target": "nsis"
+    },
+    "mac": {
+      "target": "dmg",
+      "category": "public.app-category.business"
+    },
+    "linux": {
+      "target": "AppImage",
+      "category": "Office"
+    }
+  },
+  "devDependencies": {
+    "electron": "45.5.0",
+    "electron-builder": "26.18.0"
+  }
+}
