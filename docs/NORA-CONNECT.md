@@ -29,12 +29,31 @@ No declarar funcional un canal simulado. No publicar sin validar migraciones y p
 
 La clave de envío a Resend distingue restaurante, local, reserva, evento y
 versión para recordatorios, disponibilidad y cancelaciones. Los intentos
-concurrentes se coordinan en PostgreSQL. Un reintento conserva la clave
-original y requiere una nueva llamada al despachador. El proceso de cola
-transaccional y la programación autónoma de reintentos están pendientes.
+concurrentes se coordinan en PostgreSQL. Un reintento conserva la clave original. La cola de altas, confirmaciones y
+cancelaciones se describe abajo.
 
 Para verificar la concurrencia, aplica las migraciones a una base PostgreSQL
 local en el esquema `connect_local`. Con `DATABASE_URL` apuntando a ese
 esquema mediante `127.0.0.1`, ejecuta
 `CONNECT_TEST_DATABASE=1 npm test -- reservationCommunication.integration`.
 Las pruebas simulan el proveedor y solo crean registros temporales.
+
+## Cola de correo de reservas
+
+Alta, confirmación y cancelación guardan la intención de correo en la misma
+transacción que la reserva cuando Resend está configurado. Los trabajos
+guardan el alcance, el evento, su versión y el idioma. El envío vuelve a
+consultar la reserva y las preferencias vigentes. La cola no guarda direcciones
+de correo ni el contenido del mensaje.
+
+Tras el commit se intenta el envío inmediato. El cron de recordatorios y el
+cron de comunicaciones recuperan trabajos pendientes a las 09:00 y 21:00 UTC.
+La API del segundo permite ejecutar el trabajador con mayor frecuencia mediante
+un programador autorizado. El retraso mínimo para reintentar es de cinco minutos.
+Se realizan hasta tres intentos dentro del plazo aplicable, con una clave
+idempotente de Resend por correo. El proveedor puede aceptar un mensaje sin
+confirmar su entrega.
+
+Los recordatorios y los avisos de disponibilidad conservan sus flujos
+existentes. Los canales SMS y WhatsApp y sus confirmaciones de entrega
+requieren integración y configuración de proveedor.
