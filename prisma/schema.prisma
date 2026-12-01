@@ -1769,6 +1769,23 @@ model AttendanceState {
   @@id([tenantId, userId])
 }
 
+model ReservationCommunication {
+  id            String   @id @default(cuid())
+  tenantId      String
+  storeId       String
+  reservationId String
+  event         String
+  channel       String   @default("EMAIL")
+  status        String
+  dispatchKey   String?  @unique
+  attempts      Int      @default(0)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@index([tenantId, storeId, createdAt])
+  @@index([reservationId, createdAt])
+}
+
 // Versiones auditadas de una jornada. Los fichajes originales se conservan.
 model AttendanceCorrection {
   id         String   @id @default(cuid())
