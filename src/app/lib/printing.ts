@@ -278,7 +278,7 @@ export function renderReceipt(o: OrderForPrint, p: Printer, opts: { drawer?: boo
     }
   } else t.bold(true).line(isTable(o) ? "PENDIENTE DE PAGO" : `PENDIENTE DE PAGO · ${PAYMENT_LABEL[o.paymentMethod] ?? o.paymentMethod}`).bold(false);
   t.rule();
-  if (invoice) {
+  if (invoice && !(o.tenant.slug === "estafeten" && invoice.environment === "PRUEBAS")) {
     // QR de cotejo de la AEAT; con VERI*FACTU, la leyenda obligatoria.
     t.align("center").qr(invoice.qrUrl, p.width === 32 ? 4 : 6).feed(1);
     if (invoice.mode === "VERIFACTU") t.bold(true).line("VERI*FACTU").bold(false).line("Factura verificable en la sede");
@@ -399,8 +399,8 @@ async function receiptModel(o: OrderForPrint): Promise<ReceiptModel> {
     total: euros(o.totalCents),
     payment,
     pending: o.paymentStatus === "PAID" ? null : table ? "Pendiente de pago" : `Pendiente de pago · ${PAYMENT_LABEL[o.paymentMethod] ?? o.paymentMethod}`,
-    qr: invoice ? await QRCode.toDataURL(invoice.qrUrl, { margin: 0, errorCorrectionLevel: "M", width: 440 }) : null,
-    verifactu: invoice?.mode === "VERIFACTU",
+    qr: invoice && !(o.tenant.slug === "estafeten" && invoice.environment === "PRUEBAS") ? await QRCode.toDataURL(invoice.qrUrl, { margin: 0, errorCorrectionLevel: "M", width: 440 }) : null,
+    verifactu: invoice?.mode === "VERIFACTU" && !(o.tenant.slug === "estafeten" && invoice.environment === "PRUEBAS"),
     // Sin mensaje propio, una despedida corta.
     footer: brand.footer.length ? brand.footer : [table ? "¡Gracias por tu visita!" : "¡Gracias por tu pedido!"],
   };

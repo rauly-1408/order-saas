@@ -22,11 +22,11 @@ export default async function FacturaPage({ params }: { params: Promise<{ tenant
   const t = await prisma.tenant.findUnique({ where: { slug: tenant }, select: { id: true } });
   if (!t || (session.role !== "SUPERADMIN" && session.tenantId !== t.id)) redirect(`/admin/${tenant}/login`);
   if (!accessOf(session).facturas) redirect(`/admin/${tenant}/${accessOf(session).home}`);
-  const record = await prisma.invoice.findFirst({ where: { id, tenantId: t.id, ...(session.storeId ? { storeId: session.storeId } : {}) }, select: { id: true, invoiceType: true, numSerie: true, issueDate: true, issuerName: true, issuerNif: true, recipientName: true, recipientNif: true, baseCents: true, taxCents: true, totalCents: true, taxRate: true, qrUrl: true, mode: true, rectifiedInvoiceId: true } });
+  const record = await prisma.invoice.findFirst({ where: { id, tenantId: t.id, ...(session.storeId ? { storeId: session.storeId } : {}) }, select: { id: true, invoiceType: true, numSerie: true, issueDate: true, issuerName: true, issuerNif: true, recipientName: true, recipientNif: true, baseCents: true, taxCents: true, totalCents: true, taxRate: true, qrUrl: true, environment: true, mode: true, rectifiedInvoiceId: true } });
   if (!record) notFound();
   if (["F2", "R1", "R5"].includes(record.invoiceType)) {
     const original = record.rectifiedInvoiceId ? await prisma.invoice.findFirst({ where: { id: record.rectifiedInvoiceId, tenantId: t.id }, select: { numSerie: true } }) : null;
-    const qr = await QRCode.toString(record.qrUrl, { type: "svg", errorCorrectionLevel: "M", margin: 0, width: 110 });
+    const qr = tenant === "estafeten" && record.environment === "PRUEBAS" ? null : await QRCode.toString(record.qrUrl, { type: "svg", errorCorrectionLevel: "M", margin: 0, width: 110 });
     return <main className="min-h-screen bg-neutral-100 px-4 py-6 text-neutral-900 print:bg-white print:p-0">
       <InvoiceActions tenant={tenant} id={record.id} canEmail={false} />
       <article className="mx-auto max-w-[210mm] rounded-2xl bg-white p-6 shadow-sm print:shadow-none">
@@ -37,7 +37,7 @@ export default async function FacturaPage({ params }: { params: Promise<{ tenant
         {original && <p className="mt-4">Rectifica: {original.numSerie}</p>}
         <p className="mt-4 text-sm font-medium">Consulta de registro fiscal · No sustituye al documento original</p>
         <dl className="mt-4 space-y-2"><div className="flex justify-between"><dt>Base imponible</dt><dd>{euros(record.baseCents)}</dd></div><div className="flex justify-between"><dt>IVA {record.taxRate} %</dt><dd>{euros(record.taxCents)}</dd></div><div className="flex justify-between border-t pt-2 font-bold"><dt>Total</dt><dd>{euros(record.totalCents)}</dd></div></dl>
-        <div className="mt-6 flex items-center gap-3"><div aria-hidden dangerouslySetInnerHTML={{ __html: qr }} /><p className="text-xs">{record.mode === "VERIFACTU" ? "VERI*FACTU · QR de cotejo de la AEAT" : "QR de cotejo de la AEAT"}</p></div>
+        {qr ? <div className="mt-6 flex items-center gap-3"><div aria-hidden dangerouslySetInnerHTML={{ __html: qr }} /><p className="text-xs">{record.mode === "VERIFACTU" ? "VERI*FACTU · QR de cotejo de la AEAT" : "QR de cotejo de la AEAT"}</p></div> : <p className="mt-4 text-xs text-neutral-600">Registro de pruebas · No válido como factura fiscal</p>}
       </article>
     </main>;
   }
