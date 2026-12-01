@@ -1,0 +1,1 @@
+ALTER TABLE "OrderLine" ADD COLUMN "servedAt" TIMESTAMP(3);
