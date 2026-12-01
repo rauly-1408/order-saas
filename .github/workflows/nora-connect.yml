@@ -1,0 +1,42 @@
+name: Build NORA Connect
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'tools/nora-connect/**'
+      - 'tools/print-agent/**'
+      - '.github/workflows/nora-connect.yml'
+permissions:
+  contents: read
+jobs:
+  package:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            target: windows
+          - os: macos-latest
+            target: macos
+          - os: ubuntu-latest
+            target: linux
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        working-directory: tools/nora-connect
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm ci
+      - run: npm run check
+      - run: npm run dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nora-connect-${{ matrix.target }}
+          if-no-files-found: error
+          path: |
+            tools/nora-connect/dist/*.exe
+            tools/nora-connect/dist/*.dmg
+            tools/nora-connect/dist/*.AppImage
