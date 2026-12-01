@@ -30,7 +30,8 @@ const CLOCK_MS = 15_000;
 // Mientras haya pedidos sin aceptar, el aviso se repite (como las tablets de
 // Glovo / Uber Eats) para que ninguno se quede olvidado.
 
-type OrdersResponse = { orders: Order[]; history?: Order[]; deliveryRiders?: { id: string; name: string; active: boolean }[]; canManageDeliveryRiders?: boolean; estimates?: Estimates; store?: StoreLive | null; courierEnabled?: boolean; printingEnabled?: boolean; stores?: { id: string; name: string }[]; storeFilter?: string | null };
+type TableRound = { id: string; tableName: string; round: number; createdAt: string; status: string; items: { id: string; productName: string; quantity: number; modifiers: unknown; note: string | null; readyAt: string | null }[] };
+type OrdersResponse = { tableRounds?: TableRound[]; orders: Order[]; history?: Order[]; deliveryRiders?: { id: string; name: string; active: boolean }[]; canManageDeliveryRiders?: boolean; estimates?: Estimates; store?: StoreLive | null; courierEnabled?: boolean; printingEnabled?: boolean; stores?: { id: string; name: string }[]; storeFilter?: string | null };
 const STORE_FILTER_KEY = "panel-store-filter";
 
 const DEFAULT_ESTIMATES: Estimates = { deliveryMinutes: 45, pickupMinutes: 20 };
@@ -47,6 +48,8 @@ export default function AdminPanel({ tenant, perms = ALL_PERMS, newOrder = null 
   }, [newOrder]);
   const router = useRouter();
   const [orders, setOrders] = useState<Order[]>([]);
+  const [tableRounds, setTableRounds] = useState<TableRound[]>([]);
+  const [channel, setChannel] = useState("ALL");
   const [history, setHistory] = useState<Order[]>([]);
   const [estimates, setEstimates] = useState<Estimates>(DEFAULT_ESTIMATES);
   const [storeLive, setStoreLive] = useState<StoreLive | null>(null);
@@ -110,6 +113,7 @@ export default function AdminPanel({ tenant, perms = ALL_PERMS, newOrder = null 
       prevIds.current = new Set(incoming.map((o) => o.id));
       initialLoadDone.current = true;
       setOrders(incoming);
+      setTableRounds(data.tableRounds ?? []);
       setHistory(data.history ?? []);
       if (data.estimates) setEstimates(data.estimates);
       setStoreLive(data.store ?? null);
@@ -286,9 +290,10 @@ export default function AdminPanel({ tenant, perms = ALL_PERMS, newOrder = null 
 
   const byColumn = (key: ColumnKey) => {
     const col = COLUMNS.find((c) => c.key === key);
-    return col ? orders.filter((o) => col.statuses.includes(o.status)) : [];
+    return col ? orders.filter((o) => col.statuses.includes(o.status) && (channel === "ALL" || (channel === "DELIVERY" ? o.channel === "DELIVERY" : channel === "PICKUP" ? o.channel !== "DELIVERY" : false))) : [];
   };
 
+  const roundsByColumn = (key: ColumnKey) => channel === "ALL" || channel === "TABLE" ? tableRounds.filter(r => r.status === key) : [];
   const [collectFor, setCollectFor] = useState<string | null>(null); // pedido del historial al que apuntar el cobro
   const [openHist, setOpenHist] = useState<string | null>(null); // pedido del historial desplegado
   const delivered = history.filter((o) => o.status === "DELIVERED").length;
@@ -373,10 +378,11 @@ export default function AdminPanel({ tenant, perms = ALL_PERMS, newOrder = null 
 
       {error && <div className="mb-4 rounded-2xl bg-[var(--p-accent-soft)] px-4 py-2 text-sm text-[var(--p-accent)]">{error}</div>}
 
+      {!perms.station && <nav aria-label="Canales de pedidos" className="mb-4 flex flex-wrap gap-2">{[["ALL","Todos"],["TABLE","En mesa"],["PICKUP","Recogida / local"],["DELIVERY","Domicilio"]].map(([key,label]) => <button key={key} type="button" aria-pressed={channel === key} onClick={() => {setChannel(key); if(key === "TABLE") setTab("PREPARING");}} className={`min-h-11 rounded-full px-4 text-sm font-semibold ${channel === key ? "bg-[var(--p-brand)] text-[var(--p-on-brand)]" : "bg-black/[0.05]"}`}>{label}</button>)}</nav>}
       {/* Pestañas con contador (móvil / tablet vertical) */}
       <nav aria-label="Estados de pedidos" className="mb-4 grid grid-cols-2 gap-2 sm:grid-cols-4 lg:hidden">
         {COLUMNS.map((col) => {
-          const count = byColumn(col.key).length;
+          const count = byColumn(col.key).length + roundsByColumn(col.key).length;
           const active = tab === col.key;
           return (
             <button
@@ -423,7 +429,7 @@ export default function AdminPanel({ tenant, perms = ALL_PERMS, newOrder = null 
                     <span>
                       {col.label}
                     </span>
-                    <span className="flex h-7 min-w-7 items-center justify-center rounded-full bg-black/[0.05] px-2 text-sm tabular-nums text-[var(--p-ink)]">{list.length}</span>
+                    <span className="flex h-7 min-w-7 items-center justify-center rounded-full bg-black/[0.05] px-2 text-sm tabular-nums text-[var(--p-ink)]">{list.length + roundsByColumn(col.key).length}</span>
                   </h2>
                   {isTarget && (
                     <p className="mb-3 rounded-xl border border-dashed border-[var(--p-brand)] bg-[var(--p-surface)] px-3 py-2 text-center text-sm font-semibold text-[var(--p-brand)]">
@@ -431,7 +437,8 @@ export default function AdminPanel({ tenant, perms = ALL_PERMS, newOrder = null 
                     </p>
                   )}
                   <div className="space-y-3">
-                    {list.length === 0 ? (
+                    {roundsByColumn(col.key).map(r => <article key={r.id} className="rounded-2xl bg-[var(--p-surface)] p-4 shadow-sm ring-1 ring-[var(--p-line)]"><p className="text-xs font-semibold text-[var(--p-muted)]">En mesa · Ronda {r.round}</p><h3 className="mt-1 text-lg font-semibold">Mesa {r.tableName}</h3><p className="text-sm font-medium">{r.status === "READY" ? "Listo para servir" : "En cocina"}</p><ul className="my-3 space-y-2 text-sm">{r.items.map(i => <li key={i.id}><span>{i.quantity}× {i.productName}{i.readyAt ? " ✓" : ""}</span>{modifierLabels(i.modifiers).length > 0 && <p className="text-xs text-[var(--p-muted)]">{modifierLabels(i.modifiers).join(" · ")}</p>}{i.note && <p className="text-xs">{i.note}</p>}</li>)}</ul><p className="text-xs text-[var(--p-muted)]">La cuenta se gestiona desde Mesas.</p></article>)}
+                    {list.length === 0 && roundsByColumn(col.key).length === 0 ? (
                       <p className="rounded-2xl border border-dashed border-[var(--p-line)] bg-[var(--p-surface)] px-4 py-10 text-center text-sm text-[var(--p-faint)]">
                         {col.key === "NEW" ? "Sin pedidos nuevos" : "No hay pedidos en este estado"}
                       </p>
