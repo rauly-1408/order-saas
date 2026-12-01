@@ -1,7 +1,7 @@
 // Ticket del cliente dibujado como imagen, con la tipografía de NorApp
 // (Figtree para los textos y Martian Mono para las cifras), barra negra
-// «Productos», cuadro de IVA, total grande y, al pie, el mensaje del local, el QR
-// a su tienda y una firma pequeña de NorApp. Se dibuja con la misma
+// «Productos», cuadro de IVA, total grande y, al pie, el mensaje del local y el QR
+// a su tienda. Se dibuja con la misma
 // herramienta que los iconos (next/og) y se pasa a puntos blanco/negro para la
 // impresora. Los datos los prepara lib/printing.ts (receiptModel).
 // Ver docs/IMPRESION.md
@@ -47,11 +47,6 @@ async function loadFonts(): Promise<Font[]> {
   ];
   return fonts;
 }
-
-// El ticket de NorApp en blanco y negro, para la firma del pie.
-const NORAPP_MARK = `data:image/svg+xml;base64,${Buffer.from(
-  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" rx="22" fill="#000"/><path d="M30 14 H70 V66 L65 70 L60 66 L55 70 L50 66 L45 70 L40 66 L35 70 L30 66 Z" fill="#fff"/><path d="M41 52V30h5l9 13V30h5v22h-5l-9-13v13z" fill="#000"/><rect x="38" y="57" width="24" height="3" rx="1.5" fill="#000"/></svg>'
-).toString("base64")}`;
 
 // Puntos por línea de cada papel: 80 mm = 576, 72 mm = 512, 58 mm = 384.
 export const PAPER_DOTS: Record<number, number> = { 48: 576, 42: 512, 32: 384 };
@@ -189,13 +184,6 @@ export async function receiptImage(m: ReceiptModel, widthChars: number): Promise
               <div style={{ marginTop: px(6), fontSize: small }}>Pide online la próxima vez</div>
             </div>
           )}
-          {/* Firma de NorApp: pequeña y al final, sin quitar protagonismo al local. */}
-          <div style={{ display: "flex", alignItems: "center", marginTop: px(12), fontSize: px(15) }}>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={NORAPP_MARK} alt="" width={px(20)} height={px(20)} style={{ marginRight: px(7) }} />
-            <span>Hecho con</span>
-            <span style={{ fontFamily: "Martian Mono", fontWeight: 600, marginLeft: px(5) }}>norapp</span>
-          </div>
         </div>
       </div>
     ),
