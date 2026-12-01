@@ -1,9 +1,0 @@
-.track {
-  animation: scroll 28s linear infinite;
-}
-
-@keyframes scroll {
-  to {
-    transform: translateX(-50%);
-  }
-}
