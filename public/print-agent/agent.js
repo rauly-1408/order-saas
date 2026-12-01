@@ -19,7 +19,8 @@ const arg = (name) => {
 };
 const URL_BASE = (arg("url") || process.env.ORDER_SAAS_URL || "").replace(/\/+$/, "");
 const TOKEN = arg("token") || process.env.ORDER_SAAS_PRINT_TOKEN || "";
-const EVERY_MS = Number(arg("every") || process.env.ORDER_SAAS_PRINT_EVERY || 2000);
+const interval = Number(arg("every") || process.env.ORDER_SAAS_PRINT_EVERY || 2000);
+const EVERY_MS = Number.isFinite(interval) ? Math.min(60_000, Math.max(1000, interval)) : 2000;
 const STORE = arg("store") || process.env.ORDER_SAAS_STORE || "";
 
 if (!URL_BASE || !TOKEN) {
@@ -76,37 +77,51 @@ function sendToPrinter(host, port, data) {
 }
 
 async function api(path, init) {
-  const res = await fetch(URL_BASE + path, { ...init, headers: { Authorization: `Bearer ${TOKEN}`, "Content-Type": "application/json", ...(init && init.headers) } });
+  const res = await fetch(URL_BASE + path, { ...init, signal: AbortSignal.timeout(10_000), redirect: "error", headers: { Authorization: `Bearer ${TOKEN}`, "Content-Type": "application/json", ...(init && init.headers) } });
   if (res.status === 401) throw new Error("Token no válido: cópialo de nuevo desde Configuración → Impresoras");
   if (!res.ok) throw new Error(`La app respondió ${res.status}`);
   return res.json();
 }
 
 let lastError = "";
+let failures = 0;
+let pendingResult;
+
+async function reportResult() {
+  if (!pendingResult) return;
+  await api("/api/print/jobs", { method: "POST", body: JSON.stringify(pendingResult) });
+  pendingResult = undefined;
+}
+
 async function tick() {
+  let delay = EVERY_MS;
   try {
+    await reportResult();
     const { jobs } = await api("/api/print/jobs" + (STORE ? `?store=${encodeURIComponent(STORE)}` : ""));
-    if (lastError) {
-      log("Conectado de nuevo a la app.");
-      lastError = "";
-    }
     for (const job of jobs) {
-      const data = Buffer.from(job.data, "base64");
       try {
-        await sendToPrinter(job.host, job.port, data);
-        await api("/api/print/jobs", { method: "POST", body: JSON.stringify({ id: job.id, ok: true }) });
-        log(`Impreso ${job.kind} en ${job.host}`);
-      } catch (e) {
-        await api("/api/print/jobs", { method: "POST", body: JSON.stringify({ id: job.id, ok: false, error: e.message }) });
-        log(`Error en ${job.host}: ${e.message} (intento ${job.attempts + 1} de 5)`);
+        await sendToPrinter(job.host, job.port, Buffer.from(job.data, "base64"));
+        pendingResult = { id: job.id, ok: true };
+        log(`Enviado a la impresora: ${job.kind} en ${job.host}`);
+      } catch (error) {
+        pendingResult = { id: job.id, ok: false, error: error.message };
+        log(`Error en ${job.host}: ${error.message} (intento ${job.attempts + 1} de 5)`);
       }
+      // Si falla la confirmación, se reintenta antes de pedir más trabajos.
+      await reportResult();
     }
-  } catch (e) {
-    if (e.message !== lastError) log("Sin conexión con la app:", e.message);
-    lastError = e.message;
+    if (lastError) log("Conectado de nuevo a la app.");
+    lastError = "";
+    failures = 0;
+  } catch (error) {
+    if (error.message !== lastError) log("Sin conexión con la app:", error.message);
+    lastError = error.message;
+    failures += 1;
+    delay = Math.min(60_000, EVERY_MS * 2 ** Math.min(failures, 5));
+  } finally {
+    setTimeout(tick, delay);
   }
 }
 
 log(`Agente de impresión en marcha → ${URL_BASE} (cada ${EVERY_MS / 1000} s). Ctrl+C para parar.`);
 tick();
-setInterval(tick, Math.max(1000, EVERY_MS));
