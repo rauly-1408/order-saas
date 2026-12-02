@@ -1,4 +1,5 @@
 "use client";
+import NoraSelect from "@/app/components/NoraSelect";
 
 import { useMemo, useState } from "react";
 import { unitCostCents } from "@/app/lib/costs";
@@ -211,7 +212,7 @@ function RecipeEditor({
           const q = parsed[idx].q;
           return (
             <li key={idx} className="grid grid-cols-[1fr_90px_auto] items-center gap-2 sm:grid-cols-[1fr_110px_80px_auto]">
-              <select
+              <NoraSelect
                 value={d.ingredientId}
                 onChange={(e) => setDraft(draft.map((x, i) => (i === idx ? { ...x, ingredientId: e.target.value } : x)))}
                 className="min-w-0 rounded-lg border border-[var(--p-line)] bg-white px-2 py-2 text-sm"
@@ -220,7 +221,7 @@ function RecipeEditor({
                 {all.map((i) => (
                   <option key={i.id} value={i.id}>{i.name}{i.isPrep ? " · elaboración" : i.kind === "CONSUMABLE" ? " · consumible" : ""}</option>
                 ))}
-              </select>
+              </NoraSelect>
               <div className="flex items-center gap-1">
                 <input
                   inputMode="decimal"
