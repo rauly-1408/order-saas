@@ -37,18 +37,18 @@ export function usePrintPreview(tenant: string) {
   }, []);
 
   const open = useCallback(
-    (t: Target, forcePreview = false) => {
-      if (!forcePreview && skip.current) return void quickPrint(t);
+    (t: Target) => {
+      if (tenant !== "demo" && skip.current) return void quickPrint(t);
       setTarget(t);
     },
-    [quickPrint]
+    [quickPrint, tenant]
   );
 
   // Comanda o ticket de un pedido.
   const print = useCallback(
     (orderId: string, kind: Kind, label?: string) => {
       const api = `/api/admin/${tenant}/print/${orderId}`;
-      open({ key: `${orderId}-${kind}`, title: TITLE[kind], label, previewUrl: `${api}?kind=${kind}`, postUrl: api, body: { kind }, jobsUrl: (ids) => `${api}?jobs=${ids.join(",")}`, sent: `${TITLE[kind]} enviada a la impresora` }, tenant === "demo" && kind === "RECEIPT");
+      open({ key: `${orderId}-${kind}`, title: TITLE[kind], label, previewUrl: `${api}?kind=${kind}`, postUrl: api, body: { kind }, jobsUrl: (ids) => `${api}?jobs=${ids.join(",")}`, sent: `${TITLE[kind]} enviada a la impresora` });
     },
     [tenant, open]
   );
