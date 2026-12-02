@@ -89,7 +89,8 @@ export async function POST(req: NextRequest) {
     const read = (field: CustomerColumn) => cells[mapping[field] ?? -1] || "";
     const rawPhone = read("phone");
     const phone = normalizePhone(rawPhone).replace(/^00/, "+");
-    if (!/^\+?[\d\s().-]+$/.test(rawPhone) || !/^\+?[1-9]\d{6,14}$/.test(phone)) {
+    const validPhone = phone.startsWith("+") ? /^\+[1-9]\d{6,14}$/.test(phone) : /^\d{7,15}$/.test(phone);
+    if (!/^\+?[\d\s().-]+$/.test(rawPhone) || !validPhone || /^0+$/.test(phone)) {
       invalid.push({ line, reason: "Teléfono ausente o inválido" });
       return [];
     }
