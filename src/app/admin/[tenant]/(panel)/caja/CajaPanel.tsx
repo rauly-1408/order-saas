@@ -195,13 +195,13 @@ export default function CajaPanel({ tenant, canSeeTakings, newOrder }: { tenant:
   return (
     <div className="text-[var(--p-ink)]">
       {printer.node}
-      <header className="mb-5 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2">
+      <header className="mb-5 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 lg:grid-cols-[auto_minmax(0,1fr)_auto]">
         <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Caja</h1>
-        <button type="button" disabled={!cash} onClick={() => setComposer(true)} className="p-press flex min-h-12 shrink-0 items-center whitespace-nowrap rounded-full bg-[var(--p-brand)] px-4 text-sm font-semibold text-[var(--p-on-brand)] shadow-sm sm:px-6 sm:text-[15px]">
+        <button type="button" disabled={!cash} onClick={() => setComposer(true)} className="p-press col-start-2 row-start-1 flex min-h-12 shrink-0 items-center whitespace-nowrap rounded-full lg:col-start-3 bg-[var(--p-brand)] px-4 text-sm font-semibold text-[var(--p-on-brand)] shadow-sm sm:px-6 sm:text-[15px]">
           ＋ Nuevo pedido
         </button>
         {cash && (
-          <p className="col-span-2 inline-flex max-w-full items-center gap-2 justify-self-start rounded-full bg-[var(--p-surface)] px-3 py-1 text-sm font-semibold ring-1 ring-[var(--p-line)]">
+          <p className="col-span-2 inline-flex max-w-full items-center gap-2 justify-self-start rounded-full lg:col-span-1 lg:col-start-2 lg:row-start-1 lg:justify-self-center bg-[var(--p-surface)] px-3 py-1 text-sm font-semibold ring-1 ring-[var(--p-line)]">
             <span aria-hidden className={`h-2 w-2 shrink-0 rounded-full ${open ? "bg-emerald-500" : "bg-amber-500"}`} />
             <span className="min-w-0 break-words">{open ? `Abierta desde las ${hhmm(open.openedAt)}${open.openedByName ? ` · ${open.openedByName}` : ""}` : "Cerrada"}</span>
           </p>
