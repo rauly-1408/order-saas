@@ -1,4 +1,5 @@
 "use client";
+import NoraSelect from "@/app/components/NoraSelect";
 
 import { useState } from "react";
 import { couponLabel, MESSAGE_TEMPLATES, renderMessage, SEGMENT_LABEL, SEGMENTS, suggestCode, type Segment } from "@/app/lib/retention";
@@ -195,7 +196,7 @@ export default function Campanas({
             </div>
             <div>
               <label className={label}>Cupón</label>
-              <select value={form.coupon} onChange={(e) => pickCoupon(e.target.value)} className={input}>
+              <NoraSelect value={form.coupon} onChange={(e) => pickCoupon(e.target.value)} className={input}>
                 <option value="new">Crear uno nuevo</option>
                 {activeCoupons.map((c) => (
                   <option key={c.id} value={c.id}>
@@ -203,7 +204,7 @@ export default function Campanas({
                   </option>
                 ))}
                 <option value="none">Sin cupón</option>
-              </select>
+              </NoraSelect>
             </div>
           </div>
 
