@@ -1,4 +1,5 @@
 "use client";
+import NoraSelect from "@/app/components/NoraSelect";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { unitCostCents } from "@/app/lib/costs";
@@ -187,13 +188,13 @@ export default function InformeStock({ data, api }: { data: Overview; api: strin
           <h2 className="text-[17px] font-semibold">Género parado</h2>
           <label className="flex items-center gap-1.5 text-xs text-[var(--p-muted)]">
             Sin salir en
-            <select value={idleDays} onChange={(e) => setIdleDays(Number(e.target.value))} className="rounded-lg border border-[var(--p-line)] bg-white px-2 py-1 text-xs text-[var(--p-ink)]">
+            <NoraSelect value={idleDays} onChange={(e) => setIdleDays(Number(e.target.value))} className="rounded-lg border border-[var(--p-line)] bg-white px-2 py-1 text-xs text-[var(--p-ink)]">
               {[3, 7, 14, 30].map((d) => (
                 <option key={d} value={d}>
                   {d} días
                 </option>
               ))}
-            </select>
+            </NoraSelect>
           </label>
         </div>
         <p className="px-5 pt-1 text-xs text-[var(--p-muted)]">Lo que tienes en cámara y no se ha gastado. Úsalo antes de que caduque o deja de pedirlo.</p>
