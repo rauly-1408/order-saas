@@ -1,4 +1,5 @@
 "use client";
+import NoraSelect from "@/app/components/NoraSelect";
 
 import { ask } from "@/app/lib/dialog";
 import { useCallback, useEffect, useState } from "react";
@@ -166,14 +167,14 @@ export default function Impresoras({ tenant }: { tenant: string }) {
               {(data.stores?.length ?? 0) > 1 && (
                 <label className="mt-3 block text-sm">
                   Local
-                  <select value={p.storeId ?? ""} onChange={(e) => patch(i, { storeId: e.target.value || null })} className={input}>
+                  <NoraSelect value={p.storeId ?? ""} onChange={(e) => patch(i, { storeId: e.target.value || null })} className={input}>
                     <option value="">Todos los locales</option>
                     {data.stores!.map((s) => (
                       <option key={s.id} value={s.id}>
                         {s.name}
                       </option>
                     ))}
-                  </select>
+                  </NoraSelect>
                   <span className="mt-1 block text-xs text-[var(--p-muted)]">Imprime solo los pedidos de ese local. Con varios locales, cada uno necesita su agente con su local (ver instrucciones).</span>
                 </label>
               )}
@@ -192,26 +193,26 @@ export default function Impresoras({ tenant }: { tenant: string }) {
               <div className="mt-3 grid gap-3 sm:grid-cols-4">
                 <label className="text-sm">
                   Papel
-                  <select value={p.width} onChange={(e) => patch(i, { width: Number(e.target.value) as 48 | 42 | 32 })} className={input}>
+                  <NoraSelect value={p.width} onChange={(e) => patch(i, { width: Number(e.target.value) as 48 | 42 | 32 })} className={input}>
                     <option value={48}>80 mm (48 caracteres)</option>
                     <option value={42}>80 mm, letra grande (42)</option>
                     <option value={32}>58 mm (32 caracteres)</option>
-                  </select>
+                  </NoraSelect>
                 </label>
                 <label className="text-sm">
                   Acentos
-                  <select value={p.codepage} onChange={(e) => patch(i, { codepage: e.target.value as "cp858" | "ascii" })} className={input}>
+                  <NoraSelect value={p.codepage} onChange={(e) => patch(i, { codepage: e.target.value as "cp858" | "ascii" })} className={input}>
                     <option value="cp858">Con acentos y €</option>
                     <option value="ascii">Sin acentos (si salen símbolos raros)</option>
-                  </select>
+                  </NoraSelect>
                 </label>
                 <label className="text-sm">
                   Copias de comanda
-                  <select value={p.copies} onChange={(e) => patch(i, { copies: Number(e.target.value) })} className={input}>
+                  <NoraSelect value={p.copies} onChange={(e) => patch(i, { copies: Number(e.target.value) })} className={input}>
                     <option value={1}>1</option>
                     <option value={2}>2</option>
                     <option value={3}>3</option>
-                  </select>
+                  </NoraSelect>
                 </label>
                 <div className="flex items-end">
                   <Toggle checked={p.drawer} onChange={(v) => patch(i, { drawer: v })} label="Abre el cajón" hint="Al cobrar en efectivo" />
