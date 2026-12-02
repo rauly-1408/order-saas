@@ -1,4 +1,5 @@
 "use client";
+import NoraSelect from "@/app/components/NoraSelect";
 
 import { ask } from "@/app/lib/dialog";
 import Link from "next/link";
@@ -215,7 +216,7 @@ export default function OrderCard({ order, perms = ALL_PERMS, estimates, now, bu
       {order.channel === "DELIVERY" && onAssignRider && (
         <label className="mb-2 flex flex-col gap-1 rounded-xl bg-black/[0.04] px-3 py-2 text-xs text-[var(--p-muted)]">
           <span className="font-semibold">Repartidor del comercio</span>
-          <select
+          <NoraSelect
             value={order.deliveryRider?.id ?? ""}
             onChange={(e) => onAssignRider(order.id, e.target.value || null)}
             disabled={busy || !["CREATED", "ACCEPTED", "PREPARING", "READY"].includes(order.status)}
@@ -223,7 +224,7 @@ export default function OrderCard({ order, perms = ALL_PERMS, estimates, now, bu
           >
             <option value="">Sin asignar</option>
             {deliveryRiders.map((rider) => <option key={rider.id} value={rider.id} disabled={!rider.active && order.deliveryRider?.id !== rider.id}>{rider.name}{rider.active ? "" : " (inactivo)"}</option>)}
-          </select>
+          </NoraSelect>
           {deliveryRiders.length === 0 && <span>Añade repartidores en Configuración → Envío y entrega.</span>}
         </label>
       )}
