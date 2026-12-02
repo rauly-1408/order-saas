@@ -1,4 +1,5 @@
 "use client";
+import NoraSelect from "@/app/components/NoraSelect";
 
 import { useRef, useState } from "react";
 import { speechCtor, type Recognition } from "@/app/lib/speech";
@@ -177,7 +178,7 @@ export default function RecuentoVoz({ ingredients, api, onSaved }: Props) {
                           </button>
                         )}
                       </div>
-                      <select
+                      <NoraSelect
                         value={r.ingredientId ?? ""}
                         onChange={(e) => update(r.key, { ingredientId: e.target.value || null })}
                         disabled={r.state === "done"}
@@ -190,7 +191,7 @@ export default function RecuentoVoz({ ingredients, api, onSaved }: Props) {
                             {i.name}
                           </option>
                         ))}
-                      </select>
+                      </NoraSelect>
                       <div className="mt-2 flex flex-wrap items-center gap-2">
                         <div className="flex rounded-full bg-white p-0.5 ring-1 ring-[var(--p-line)]" role="radiogroup" aria-label="Tipo de movimiento">
                           {(Object.keys(TYPE_LABEL) as VoiceType[]).map((t) => (
