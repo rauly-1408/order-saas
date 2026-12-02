@@ -1,4 +1,5 @@
 "use client";
+import NoraSelect from "@/app/components/NoraSelect";
 
 import { useState } from "react";
 import { ask } from "@/app/lib/dialog";
@@ -54,7 +55,7 @@ export default function CashTerminalControls({ tenant, operator, stores, registe
               <button type="button" disabled={busy} onClick={() => void act("remove")} className="p-press min-h-11 rounded-full border border-[var(--p-line)] px-4 font-semibold">Deshabilitar en este dispositivo</button>
             ) : (
               <>
-                {stores.length > 1 && <select aria-label="Local del terminal" className="min-h-11 rounded-xl border border-[var(--p-line)] px-3" value={storeId} onChange={(event) => setStoreId(event.target.value)}>{stores.map((store) => <option key={store.id} value={store.id}>{store.name}</option>)}</select>}
+                {stores.length > 1 && <NoraSelect aria-label="Local del terminal" className="min-h-11 rounded-xl border border-[var(--p-line)] px-3" value={storeId} onChange={(event) => setStoreId(event.target.value)}>{stores.map((store) => <option key={store.id} value={store.id}>{store.name}</option>)}</NoraSelect>}
                 <button type="button" disabled={busy || !storeId} onClick={() => void act("setup")} className="p-press min-h-11 rounded-full border border-[var(--p-line)] px-4 font-semibold">Habilitar en este dispositivo</button>
               </>
             )}
