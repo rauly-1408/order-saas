@@ -60,8 +60,20 @@ export async function GET(req: NextRequest) {
     usualHour,
   });
   offer.message = offer.message.replace("{restaurante}", ctx.tenant.name);
+  const legacy = c.legacyOrderSummary;
+  const legacySummary = legacy && typeof legacy === "object" && !Array.isArray(legacy)
+    && legacy.source === "Last.app" && typeof legacy.orders === "number"
+    ? {
+        orders: legacy.orders,
+        spentCents: sees && typeof legacy.spentCents === "number" ? legacy.spentCents : null,
+        avgTicketCents: sees && typeof legacy.avgTicketCents === "number" ? legacy.avgTicketCents : null,
+        lastOrderDate: typeof legacy.lastOrderDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(legacy.lastOrderDate)
+          ? legacy.lastOrderDate : null,
+      }
+    : null;
   return NextResponse.json({
     customer: { id: c.id, name: c.name, phone: c.phone, email: c.email, segment: c.segment, marketingConsent: c.marketingConsent, firstOrderAt: c.firstOrderAt, notes: c.notes },
+    legacySummary,
     summary: {
       orders: valid.length,
       cancelled: orders.length - valid.length,

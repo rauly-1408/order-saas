@@ -744,6 +744,9 @@ model Customer {
   firstOrderAt    DateTime?
   lastOrderAt     DateTime?
 
+  // Resumen histórico del TPV anterior, separado de las métricas de NORAPP.
+  legacyOrderSummary Json?
+
   // Consentimiento de marketing — REQUISITO LEGAL para WhatsApp/email (RGPD + LSSI)
   marketingConsent   Boolean   @default(false)
   marketingConsentAt DateTime?
