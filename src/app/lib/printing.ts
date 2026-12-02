@@ -168,7 +168,7 @@ const isTable = (o: OrderForPrint) => o.source === "TABLE";
 // Comanda para cocina: grande y sin precios.
 // Mesas: `round` imprime solo esa ronda; `voided` imprime una anulación.
 export type KitchenOpts = { round?: number; voided?: KitchenLine[]; lines?: KitchenLine[] };
-export function renderKitchen(o: OrderForPrint, p: Printer, opts: KitchenOpts = {}): Uint8Array {
+export function renderKitchen(o: OrderForPrint, p: PrintFormat, opts: KitchenOpts = {}): Uint8Array {
   const tz = tenantTimeZone(o.tenant.settings);
   const t = new Escpos({ width: p.width, codepage: p.codepage });
   if (o.table) {
@@ -209,7 +209,9 @@ export function renderKitchen(o: OrderForPrint, p: Printer, opts: KitchenOpts = 
 }
 
 // Ticket para el cliente: con precios, IVA incluido y datos del negocio.
-type ReceiptFormat = Pick<Printer, "width" | "codepage" | "drawer">;
+type PrintFormat = Pick<Printer, "width" | "codepage">;
+type ReceiptFormat = PrintFormat & Pick<Printer, "drawer">;
+const DEMO_PAPER = { width: 48, codepage: "cp858", drawer: false } satisfies ReceiptFormat;
 
 export function renderReceipt(o: OrderForPrint, p: ReceiptFormat, opts: { drawer?: boolean; logo?: Raster | null } = {}): Uint8Array {
   const tz = tenantTimeZone(o.tenant.settings);
@@ -506,11 +508,13 @@ export type PrintPreviewItem = { printer: string | null; width: number; copies: 
 export async function previewOrderPrint(orderId: string, kind: "KITCHEN" | "RECEIPT"): Promise<{ skipPreview: boolean; items: PrintPreviewItem[] } | null> {
   const r = await orderPrints(orderId, [kind], { reprint: true });
   if (!r) return null;
-  const demoReceipt = r.order.tenant.slug === "demo" && kind === "RECEIPT";
+  const demo = r.order.tenant.slug === "demo";
   const previews: (Omit<PrintPreviewItem, "preview"> & { data: Uint8Array })[] = r.prints.map(({ printer, copies, data }) => ({ printer: printer.name, width: printer.width, copies, data }));
-  if (demoReceipt && !previews.length) {
-    const format = { width: 48, codepage: "cp858", drawer: false } satisfies ReceiptFormat;
-    previews.push({ printer: null, width: format.width, copies: 1, data: await receiptBytes(r.order, format, { drawer: false }) });
+  if (demo && !previews.length) {
+    const data = kind === "KITCHEN"
+      ? renderKitchen(r.order, DEMO_PAPER)
+      : await receiptBytes(r.order, DEMO_PAPER, { drawer: false });
+    previews.push({ printer: null, width: DEMO_PAPER.width, copies: 1, data });
   }
   const items = await Promise.all(
     previews.map(async (x) => {
@@ -525,7 +529,7 @@ export async function previewOrderPrint(orderId: string, kind: "KITCHEN" | "RECE
       return { printer: x.printer, width: x.width, copies: x.copies, preview: { ...pv, lines } };
     })
   );
-  return { skipPreview: !demoReceipt && readPrinting(r.order.tenant.settings).skipPreview, items };
+  return { skipPreview: !demo && readPrinting(r.order.tenant.settings).skipPreview, items };
 }
 
 // Al entrar un pedido (ya pagado si era online): comanda; y ticket si se cobró en la Caja.
@@ -658,7 +662,7 @@ function invitationsBlock(t: Escpos, sm: ClosingSummary) {
   for (const i of inv) t.row(`  ${i.quantity}x ${i.name}${i.by ? ` (${i.by})` : ""}`, euros(i.valueCents));
 }
 
-export function renderShift(sh: ShiftForPrint & { tenantName: string; storeName: string; tz: string }, p: Printer): Uint8Array {
+export function renderShift(sh: ShiftForPrint & { tenantName: string; storeName: string; tz: string }, p: PrintFormat): Uint8Array {
   const t = new Escpos({ width: p.width, codepage: p.codepage });
   t.align("center").bold(true).size(2, 2).line(`TURNO X${sh.number}`).size(1, 1).bold(false);
   t.line("Cierre de turno").line(sh.tenantName).line(sh.storeName);
@@ -703,7 +707,7 @@ export function renderClosing(
     tenantName: string;
     tz: string;
   },
-  p: Printer
+  p: PrintFormat
 ): Uint8Array {
   const t = new Escpos({ width: p.width, codepage: p.codepage });
   t.align("center").bold(true).size(2, 2).line(c.partial ? "INFORME X" : "CIERRE DEL DÍA").size(1, 1).bold(false);
@@ -756,13 +760,13 @@ export function renderClosing(
 
 async function receiptPrinters(tenantId: string, storeId: string) {
   const [tenant, store] = await Promise.all([
-    prisma.tenant.findUnique({ where: { id: tenantId }, select: { name: true, settings: true } }),
+    prisma.tenant.findUnique({ where: { id: tenantId }, select: { name: true, slug: true, settings: true } }),
     prisma.store.findUnique({ where: { id: storeId }, select: { name: true } }),
   ]);
   if (!tenant) return null;
   const cfg = readPrinting(tenant.settings);
   const printers = cfg.agentToken ? cfg.printers.filter((x) => x.roles.includes("receipt") && (!x.storeId || x.storeId === storeId)) : [];
-  return { printers, skipPreview: cfg.skipPreview, tenantName: tenant.name, storeName: store?.name ?? "", tz: tenantTimeZone(tenant.settings) };
+  return { printers, demo: tenant.slug === "demo", skipPreview: cfg.skipPreview, tenantName: tenant.name, storeName: store?.name ?? "", tz: tenantTimeZone(tenant.settings) };
 }
 
 export async function enqueueCashDrawer(tenantId: string, storeId: string, db: Prisma.TransactionClient, printerId?: string | null): Promise<string | null> {
@@ -792,7 +796,7 @@ async function cashReportPrints(rep: CashReport) {
     const r = await receiptPrinters(sh.session.tenantId, sh.session.storeId);
     if (!r) return null;
     const data = { ...shiftForPrint(sh), tenantName: r.tenantName, storeName: r.storeName, tz: r.tz };
-    return { tenantId: sh.session.tenantId, skipPreview: r.skipPreview, prints: r.printers.map((p) => ({ printer: p, data: renderShift(data, p) })) };
+    return cashReportOutput(sh.session.tenantId, r, (paper) => renderShift(data, paper));
   }
   const s = await prisma.cashSession.findUnique({ where: { id: rep.sessionId }, include: { shifts: { orderBy: { number: "asc" } } } });
   if (!s || !s.closedAt || s.countedCashCents == null || s.expectedCashCents == null || s.differenceCents == null) return null;
@@ -815,14 +819,28 @@ async function cashReportPrints(rep: CashReport) {
     tenantName: r.tenantName,
     tz: r.tz,
   };
-  return { tenantId: s.tenantId, skipPreview: r.skipPreview, prints: r.printers.map((p) => ({ printer: p, data: renderClosing(data, p) })) };
+  return cashReportOutput(s.tenantId, r, (paper) => renderClosing(data, paper));
+}
+
+function cashReportOutput(tenantId: string, config: { demo: boolean; printers: Printer[]; skipPreview: boolean }, render: (paper: PrintFormat) => Uint8Array) {
+  return {
+    tenantId,
+    demo: config.demo,
+    skipPreview: config.skipPreview,
+    render,
+    prints: config.printers.map((printer) => ({ printer, data: render(printer) })),
+  };
 }
 
 // Vista previa de un informe de caja: el papel tal como saldrá, por impresora.
 export async function previewCashReport(rep: CashReport): Promise<{ skipPreview: boolean; items: PrintPreviewItem[] } | null> {
   const r = await cashReportPrints(rep);
   if (!r) return null;
-  return { skipPreview: r.skipPreview, items: r.prints.map((x) => ({ printer: x.printer.name, width: x.printer.width, copies: 1, preview: previewEscpos(x.data) })) };
+  const items: PrintPreviewItem[] = r.prints.map((x) => ({ printer: x.printer.name, width: x.printer.width, copies: 1, preview: previewEscpos(x.data) }));
+  if (r.demo && !items.length) {
+    items.push({ printer: null, width: DEMO_PAPER.width, copies: 1, preview: previewEscpos(r.render(DEMO_PAPER)) });
+  }
+  return { skipPreview: !r.demo && r.skipPreview, items };
 }
 
 // Mandar un informe de caja a la impresora de tickets. Devuelve los trabajos.
