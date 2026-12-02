@@ -3,7 +3,7 @@ import { CashClosedError } from "./cashRegister";
 import { employeeOperation } from "@/app/lib/employeeAudit";
 import type { SessionPayload } from "@/app/lib/session";
 import { prisma } from "@/app/lib/prisma";
-import { accessOf } from "@/app/lib/roles";
+import { accessOf, canManageTenant } from "@/app/lib/roles";
 import { once, requestIdOf } from "@/app/lib/idempotency";
 import { prepareRound, roundHasDiscount, type CustomInput } from "@/app/lib/tableRound";
 import type { OrderLineInput } from "@/app/lib/orderPricing";
@@ -11,7 +11,7 @@ import { enqueueTablePrint, printTablePayment, readPrinting } from "@/app/lib/pr
 import { issueInvoiceSafe } from "@/app/lib/verifactu";
 import { cancelOrder } from "@/app/lib/cancelOrder";
 import { notifyCollaboratorSale } from "@/app/lib/push";
-import { PAY_METHODS, addRound, attachTable, detachTable, joinTables, moveTable, payTable, requestBill, setTableCollaborator, setTableLabel, voidLine, type PayMethod } from "@/app/lib/tables";
+import { PAY_METHODS, addRound, attachTable, closeCourtesyTable, detachTable, inviteTableRound, joinTables, moveTable, payTable, requestBill, setTableCollaborator, setTableLabel, voidLine, type PayMethod } from "@/app/lib/tables";
 
 // Acciones sobre la cuenta de una mesa (ronda, anular, cuenta, cobrar, cambiar
 // de mesa, cerrar, colaborador). Las usan POST /mesas/[orderId] y, para lo
@@ -22,13 +22,16 @@ import { PAY_METHODS, addRound, attachTable, detachTable, joinTables, moveTable,
 export const partNote = (n: number | null) => `Parte de la cuenta nº ${n ?? "?"}`;
 
 export type TableActionBody = {
-  action?: "round" | "void" | "bill" | "pay" | "move" | "cancel" | "collab" | "label" | "join" | "attach" | "detach";
+  action?: "round" | "void" | "bill" | "pay" | "move" | "cancel" | "collab" | "label" | "join" | "attach" | "detach" | "inviteRound" | "closeCourtesy";
   label?: string;
   code?: string;
   items?: OrderLineInput[];
   custom?: CustomInput[];
   requestId?: string; // guardado sin conexión: no se duplica al reenviarlo
   lineId?: string;
+  round?: number;
+  expectedCents?: number;
+  reason?: string;
   method?: string;
   cashTenderedCents?: number;
   cashPartCents?: number; // pago mixto: lo que paga en efectivo (el resto, con method)
@@ -68,6 +71,24 @@ export async function runTableAction({ tenant, session, order }: Ctx, b: TableAc
       await employeeOperation(session, tenant.id, order.storeId, "TABLE_VOID_LINE", line.id);
       after(() => enqueueTablePrint(order.id, { kind: "VOID", lines: [{ quantity: line.quantity, productName: line.productName, productId: line.productId, modifiers: line.modifiers, note: line.note }] }));
       return NextResponse.json({ totalCents });
+    }
+    case "inviteRound":
+    case "closeCourtesy": {
+      if (!canManageTenant(session.role) || !access.discounts) {
+        return NextResponse.json({ error: "Solo gerencia puede registrar cortesías" }, { status: 403 });
+      }
+      if (b.action === "closeCourtesy") {
+        await closeCourtesyTable(tenant.id, order.id, session.userId);
+        return NextResponse.json({ closed: true });
+      }
+      const { round, expectedCents } = b;
+      const reason = typeof b.reason === "string" ? b.reason.trim() : "";
+      if (typeof round !== "number" || !Number.isSafeInteger(round) || round < 1 ||
+          typeof expectedCents !== "number" || !Number.isSafeInteger(expectedCents) || expectedCents <= 0 ||
+          !reason || reason.length > 200) {
+        return NextResponse.json({ error: "Indica la ronda, su importe y el motivo de la cortesía." }, { status: 400 });
+      }
+      return NextResponse.json(await inviteTableRound(tenant.id, order.id, session.userId, round, expectedCents, reason));
     }
     case "bill":
       return once(tenant.id, rid, async () => {

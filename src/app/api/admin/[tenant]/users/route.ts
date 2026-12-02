@@ -95,7 +95,7 @@ export async function GET(req: NextRequest) {
       where: { tenantId: c.tenantId },
       orderBy: [{ createdAt: "desc" }, { id: "desc" }],
       take: 50,
-      select: { id: true, employeeId: true, storeId: true, action: true, createdAt: true },
+      select: { id: true, employeeId: true, storeId: true, action: true, details: true, createdAt: true },
     });
     return NextResponse.json({ activity }, { headers: { "Cache-Control": "no-store" } });
   }

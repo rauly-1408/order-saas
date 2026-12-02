@@ -245,7 +245,7 @@ export function renderReceipt(o: OrderForPrint, p: Printer, opts: { drawer?: boo
     const mods = modifierLabels(l.modifiers);
     if (mods.length) t.wrap(mods.join(", "), { indent: 3 });
     if (l.note) t.wrap(l.note, { indent: 3 });
-    if ((l.discountCents ?? 0) > 0) t.row("descuento", `-${euros(l.discountCents ?? 0)}`, { indent: 3 });
+    if ((l.discountCents ?? 0) > 0) t.row(l.courtesy ? "Invita la casa" : "descuento", `-${euros(l.discountCents ?? 0)}`, { indent: 3 });
   }
   t.rule();
   const lines = o.items.reduce((a, l) => a + l.totalCents, 0);
@@ -392,7 +392,7 @@ async function receiptModel(o: OrderForPrint): Promise<ReceiptModel> {
       qty: l.quantity,
       name: l.productName,
       price: euros(l.totalCents + (l.discountCents ?? 0)),
-      detail: [...(modifierLabels(l.modifiers).length ? [modifierLabels(l.modifiers).join(", ")] : []), ...(l.note ? [l.note] : []), ...((l.discountCents ?? 0) > 0 ? [`Descuento -${euros(l.discountCents ?? 0)}`] : [])],
+      detail: [...(modifierLabels(l.modifiers).length ? [modifierLabels(l.modifiers).join(", ")] : []), ...(l.note ? [l.note] : []), ...((l.discountCents ?? 0) > 0 ? [`${l.courtesy ? "Invita la casa" : "Descuento"} -${euros(l.discountCents ?? 0)}`] : [])],
     })),
     extras,
     tax: showTax ? { label: `IVA (${rate}%):`, base: euros(baseCents), tax: euros(taxCents), total: euros(o.totalCents) } : null,

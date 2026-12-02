@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/app/lib/prisma";
 import { getSessionFromRequest } from "@/app/lib/auth";
-import { accessOf } from "@/app/lib/roles";
+import { accessOf, canManageTenant } from "@/app/lib/roles";
 import { modifierLabels } from "@/app/lib/menuOptions";
 import { TableError, tableLabel } from "@/app/lib/tables";
 import { partNote, runTableAction, type TableActionBody } from "@/app/lib/tableActions";
@@ -57,7 +57,7 @@ export async function GET(req: NextRequest) {
     const rounds = new Map<number, { round: number; at: Date; by: string | null; lines: unknown[] }>();
     for (const l of o.items) {
       const r = rounds.get(l.round) ?? { round: l.round, at: l.createdAt, by: nameOf(l.addedByUserId ? users.get(l.addedByUserId) : undefined), lines: [] };
-      r.lines.push({ id: l.id, name: l.productName, quantity: l.quantity, totalCents: l.totalCents, discountCents: l.discountCents, modifiers: modifierLabels(l.modifiers), note: l.note, ready: Boolean(l.readyAt) });
+      r.lines.push({ id: l.id, name: l.productName, quantity: l.quantity, totalCents: l.totalCents, discountCents: l.discountCents, courtesy: l.courtesy, modifiers: modifierLabels(l.modifiers), note: l.note, ready: Boolean(l.readyAt) });
       rounds.set(l.round, r);
     }
     // Otras mesas abiertas del local: para «Juntar con otra mesa».
@@ -87,6 +87,7 @@ export async function GET(req: NextRequest) {
         billRequestedAt: o.billRequestedAt,
         totalCents: o.totalCents,
         subtotalCents: o.subtotalCents,
+        tablePromotionLocked: o.tablePromotionLocked,
         collaboratorDiscountCents: o.collaboratorDiscountCents,
         collaborator: o.collaborator,
         waiter: nameOf(o.createdByUserId ? users.get(o.createdByUserId) : undefined),
@@ -97,6 +98,7 @@ export async function GET(req: NextRequest) {
       freeTables: free,
       busyTables: busy.flatMap((b) => (b.table ? [{ ...b.table, label: tableLabel(b.customerName, b.table.name), totalCents: b.totalCents }] : [])),
       canDiscount: accessOf(session).discounts,
+      canInvite: canManageTenant(session.role) && accessOf(session).discounts,
       canVoid: accessOf(session).anular,
       canCharge: accessOf(session).cobrar,
     });

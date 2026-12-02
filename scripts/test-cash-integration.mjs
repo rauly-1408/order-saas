@@ -208,6 +208,47 @@ try {
 
 
   assert(await db.employeeOperation.count({ where: { tenantId: tenant.id, storeId: store.id, employeeId: manager.id } }) >= 9);
+  const mesas = prefix + "/mesas";
+  const courtesyTable = await db.diningTable.create({ data: { tenantId: tenant.id, storeId: store.id, name: "Mesa de cortesía" } });
+  const welcome = check(await call(mesas, { action: "open", tableId: courtesyTable.id, guests: 2 }));
+  const detail = mesas + "/" + welcome.orderId;
+  check(await call(detail, { action: "round", requestId: randomUUID(), items: [{ productId: product.id, quantity: 2 }] }));
+  const initial = await db.order.findUniqueOrThrow({ where: { id: welcome.orderId }, include: { items: true } });
+  const when = new Date();
+  await db.orderLine.updateMany({ where: { orderId: welcome.orderId }, data: { readyAt: when, servedAt: when } });
+  const before = check(await call(detail));
+  assert.equal(before.canInvite, true);
+  assert.equal(before.order.totalCents, 2000);
+  const request = { action: "inviteRound", round: 1, expectedCents: 2000, reason: "Detalle de la casa" };
+  check(await call(detail, request, device), 403);
+  check(await call(detail, { ...request, reason: " " }), 400);
+  check(await call(detail, { ...request, expectedCents: 1000 }), 409);
+  check(await call(detail, { action: "closeCourtesy" }), 409);
+  const results = await Promise.all([call(detail, request), call(detail, request)]);
+  assert.deepEqual(results.map(result => check(result).alreadyInvited).sort(), [false, true]);
+  const after = check(await call(detail));
+  assert.equal(after.order.totalCents, 0);
+  assert.equal(after.rounds[0].lines[0].courtesy, true);
+  const item = await db.orderLine.findUniqueOrThrow({ where: { id: initial.items[0].id } });
+  assert.equal(item.totalCents, 0);
+  assert.equal(item.discountCents, 2000);
+  assert.deepEqual(item.servedAt, when);
+  assert.deepEqual(item.readyAt, when);
+  const audit = await db.employeeOperation.findMany({ where: { action: "TABLE_ROUND_COURTESY", targetId: welcome.orderId } });
+  assert.equal(audit.length, 1);
+  assert.equal(audit[0].employeeId, manager.id);
+  assert.deepEqual(audit[0].details, { round: 1, orderNumber: initial.orderNumber, reason: request.reason, roundCents: 2000, balanceBeforeCents: 2000, balanceAfterCents: 0 });
+  const courtesyActivity = check(await call(prefix + "/users?activity=recent"));
+  assert(courtesyActivity.activity.some(row => row.action === "TABLE_ROUND_COURTESY" && row.details?.reason === request.reason));
+  check(await call(detail, { action: "pay", method: "CARD_TERMINAL", requestId: randomUUID() }), 409);
+  check(await call(detail, { action: "closeCourtesy" }));
+  const completed = await db.order.findUniqueOrThrow({ where: { id: welcome.orderId } });
+  assert.equal(completed.status, "DELIVERED");
+  assert.notEqual(completed.paymentStatus, "PAID");
+  assert.equal(completed.cashSessionId, null);
+  assert.equal(await db.invoice.count({ where: { orderId: completed.id } }), 0);
+  check(await call(detail, request), 409);
+  console.log("Cortesías OK: permisos, motivo e importe, concurrencia, estado de servicio, trazabilidad y cierre a cero sin cobro.");
   console.log("Caja local OK: concurrencia, reintentos, mixto, devoluciones, retiros, arqueos, permisos PIN, aislamiento, cajón, histórico y rectificativas locales.", slug);
 } finally {
   await db.$disconnect();
