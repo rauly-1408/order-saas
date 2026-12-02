@@ -1,4 +1,5 @@
 "use client";
+import NoraSelect from "@/app/components/NoraSelect";
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { modifierLabels } from "@/app/lib/menuOptions";
@@ -363,7 +364,7 @@ export default function AdminPanel({ tenant, perms = ALL_PERMS, newOrder = null 
       {stores.length > 1 && (
         <label className="mb-4 flex items-center gap-2 text-sm">
           <span className="font-medium text-[var(--p-muted)]">📍 Local</span>
-          <select
+          <NoraSelect
             value={storeFilter}
             onChange={(e) => {
               setStoreFilter(e.target.value);
@@ -379,7 +380,7 @@ export default function AdminPanel({ tenant, perms = ALL_PERMS, newOrder = null 
                 {st.name}
               </option>
             ))}
-          </select>
+          </NoraSelect>
         </label>
       )}
       {storeLive && (stores.length <= 1 || storeFilter) && <StoreControls tenant={tenant} live={storeLive} onChange={loadOrders} store={storeFilter || null} />}
