@@ -1,4 +1,5 @@
 "use client";
+import NoraSelect from "@/app/components/NoraSelect";
 
 import Link from "next/link";
 import ConnectHistory from "./ConnectHistory";
@@ -90,10 +91,10 @@ export default function Reservas({ tenant }: { tenant: string }) {
           {num("Reservar hasta", "Con cuántos días de antelación como mucho.", r.maxDaysAhead, "días", 1, 180, "maxDaysAhead")}
           <label className="block text-[13px] font-medium leading-tight sm:text-sm">
             Horas cada
-            <select value={r.stepMinutes} onChange={(e) => set({ stepMinutes: Number(e.target.value) })} className={`${input} w-full sm:w-40`}>
+            <NoraSelect value={r.stepMinutes} onChange={(e) => set({ stepMinutes: Number(e.target.value) })} className={`${input} w-full sm:w-40`}>
               <option value={15}>15 minutos</option>
               <option value={30}>30 minutos</option>
-            </select>
+            </NoraSelect>
             <span className="mt-1 block text-xs font-normal text-[var(--p-muted)]">13:00, 13:15, 13:30… o 13:00, 13:30…</span>
           </label>
         </div>

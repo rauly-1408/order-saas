@@ -1,4 +1,5 @@
 "use client";
+import NoraSelect from "@/app/components/NoraSelect";
 import { useEffect, useState } from "react";
 import { addDays, localParts } from "@/app/lib/time";
 import { ask } from "@/app/lib/dialog";
@@ -23,10 +24,10 @@ function MadridField({ value, onChange }: { value: string; onChange: (value: str
   return <div>
     <label className="text-xs">Fecha y hora (Madrid)<input type="datetime-local" step={1} className={field} value={local} required
       onChange={e => { setLocal(e.target.value); const choices = madridAttendanceCandidates(e.target.value); onChange(choices.length === 1 ? choices[0] : ""); }} /></label>
-    {options.length === 2 && <label className="text-xs">Ocurrencia al cambiar la hora<select className={field}
+    {options.length === 2 && <label className="text-xs">Ocurrencia al cambiar la hora<NoraSelect className={field}
       value={options.find(option => option.slice(0, 19) === value.slice(0, 19)) ?? ""} onChange={e => onChange(e.target.value)} required>
       <option value="">Elige una hora</option><option value={options[0]}>Primera (horario de verano)</option><option value={options[1]}>Segunda (horario de invierno)</option>
-    </select></label>}
+    </NoraSelect></label>}
     {local && !options.length && <p className="text-xs text-red-700">Esa hora no existe en Madrid.</p>}
   </div>;
 }
@@ -58,13 +59,13 @@ function Correction({ row, endpoint, onSaved, people }: { row?: Row; endpoint: s
       finally { setSaving(false); }
     }}>
       {!row && people && <div className="grid gap-2 sm:grid-cols-2">
-        <label className="text-xs">Empleado<select className={field} required value={employeeId} onChange={e => setEmployeeId(e.target.value)}><option value="">Seleccionar</option>{people.employees.map(person => <option key={person.id} value={person.id}>{person.name ?? "Empleado"}</option>)}</select></label>
-        <label className="text-xs">Local<select className={field} required value={storeId} onChange={e => setStoreId(e.target.value)}><option value="">Seleccionar</option>{people.stores.map(store => <option key={store.id} value={store.id}>{store.name}</option>)}</select></label>
+        <label className="text-xs">Empleado<NoraSelect className={field} required value={employeeId} onChange={e => setEmployeeId(e.target.value)}><option value="">Seleccionar</option>{people.employees.map(person => <option key={person.id} value={person.id}>{person.name ?? "Empleado"}</option>)}</NoraSelect></label>
+        <label className="text-xs">Local<NoraSelect className={field} required value={storeId} onChange={e => setStoreId(e.target.value)}><option value="">Seleccionar</option>{people.stores.map(store => <option key={store.id} value={store.id}>{store.name}</option>)}</NoraSelect></label>
       </div>}
       {events.map((event, index) => <div className="grid items-end gap-2 sm:grid-cols-[1fr_2fr_auto]" key={event.id}>
-        <label className="text-xs">Evento {index + 1}<select className={field} value={event.action} onChange={e => setEvents(list => list.map((item, i) => i === index ? { ...item, action: e.target.value as AttendancePoint["action"] } : item))}>
+        <label className="text-xs">Evento {index + 1}<NoraSelect className={field} value={event.action} onChange={e => setEvents(list => list.map((item, i) => i === index ? { ...item, action: e.target.value as AttendancePoint["action"] } : item))}>
           {Object.entries(attendanceLabels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
-        </select></label>
+        </NoraSelect></label>
         <MadridField value={event.occurredAt} onChange={value => setEvents(list => list.map((item, i) => i === index ? { ...item, occurredAt: value } : item))} />
         {index > 0 && <button className={button} type="button" onClick={() => setEvents(list => list.filter((_, i) => i !== index))}>Quitar del cálculo</button>}
       </div>)}
@@ -140,9 +141,9 @@ export default function AttendanceHistory({ tenant, personal = false }: { tenant
       <label className="text-xs">Desde<input type="date" className={field} value={filters.from} onChange={e => filter("from", e.target.value)} /></label>
       <label className="text-xs">Hasta<input type="date" className={field} value={filters.to} onChange={e => filter("to", e.target.value)} /></label>
       {!personal && <>
-        <label className="text-xs">Empleado<select className={field} value={filters.employee} onChange={e => filter("employee", e.target.value)}><option value="">Todos</option>{data?.employees.map(e => <option key={e.id} value={e.id}>{e.name ?? "Empleado"}</option>)}</select></label>
-        <label className="text-xs">Local<select className={field} value={filters.store} onChange={e => filter("store", e.target.value)}><option value="">Todos</option>{data?.stores.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
-        <label className="text-xs">Puesto<select className={field} value={filters.position} onChange={e => filter("position", e.target.value)}><option value="">Todos</option>{[...new Set(data?.employees.map(e => e.position).filter(Boolean))].map(p => <option key={p} value={p ?? ""}>{p}</option>)}</select></label>
+        <label className="text-xs">Empleado<NoraSelect className={field} value={filters.employee} onChange={e => filter("employee", e.target.value)}><option value="">Todos</option>{data?.employees.map(e => <option key={e.id} value={e.id}>{e.name ?? "Empleado"}</option>)}</NoraSelect></label>
+        <label className="text-xs">Local<NoraSelect className={field} value={filters.store} onChange={e => filter("store", e.target.value)}><option value="">Todos</option>{data?.stores.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}</NoraSelect></label>
+        <label className="text-xs">Puesto<NoraSelect className={field} value={filters.position} onChange={e => filter("position", e.target.value)}><option value="">Todos</option>{[...new Set(data?.employees.map(e => e.position).filter(Boolean))].map(p => <option key={p} value={p ?? ""}>{p}</option>)}</NoraSelect></label>
       </>}
     </div>
     <div className="flex flex-wrap gap-2"><a href={`${url}&format=csv`} className={button + " inline-flex items-center"}>Descargar CSV</a><button className={button} disabled={printing} onClick={() => void print()}>Imprimir / Guardar PDF</button></div>

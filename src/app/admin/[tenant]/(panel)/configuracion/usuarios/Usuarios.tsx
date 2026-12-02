@@ -1,4 +1,5 @@
 "use client";
+import NoraSelect from "@/app/components/NoraSelect";
 
 import PinFields from "../../../PinFields";
 import { attendanceDuration } from "@/app/lib/attendance";
@@ -219,9 +220,9 @@ export default function Usuarios({ tenant, overview = false }: { tenant: string;
             </div>
             <div className="grid gap-2 sm:grid-cols-2">
               <input aria-label="Buscar empleados" placeholder="Buscar por nombre, email o puesto" value={search} onChange={(e) => setSearch(e.target.value)} className={input} />
-              <select aria-label="Estado del empleado" value={status} onChange={(e) => setStatus(e.target.value as typeof status)} className={input}><option value="all">Todos los estados</option>{Object.entries(workStates).map(([key, state]) => <option key={key} value={key}>{state.label}</option>)}</select>
-              <select aria-label="Filtrar por local" className={input} value={storeFilter} onChange={e => setStoreFilter(e.target.value)}><option value="">Todos los locales</option>{stores.map(store => <option key={store.id} value={store.id}>{store.name}</option>)}</select>
-              <select aria-label="Filtrar por puesto" value={positionFilter} onChange={e => setPositionFilter(e.target.value as typeof positionFilter)} className={input}><option value="all">Todos los puestos</option>{PUESTOS.map(p => <option key={p.key} value={p.key}>{p.label}</option>)}</select>
+              <NoraSelect aria-label="Estado del empleado" value={status} onChange={(e) => setStatus(e.target.value as typeof status)} className={input}><option value="all">Todos los estados</option>{Object.entries(workStates).map(([key, state]) => <option key={key} value={key}>{state.label}</option>)}</NoraSelect>
+              <NoraSelect aria-label="Filtrar por local" className={input} value={storeFilter} onChange={e => setStoreFilter(e.target.value)}><option value="">Todos los locales</option>{stores.map(store => <option key={store.id} value={store.id}>{store.name}</option>)}</NoraSelect>
+              <NoraSelect aria-label="Filtrar por puesto" value={positionFilter} onChange={e => setPositionFilter(e.target.value as typeof positionFilter)} className={input}><option value="all">Todos los puestos</option>{PUESTOS.map(p => <option key={p.key} value={p.key}>{p.label}</option>)}</NoraSelect>
             </div>
             {visibleUsers.length === 0 && <p className="py-4 text-center text-sm text-[var(--p-muted)]">No hay empleados que coincidan con los filtros.</p>}
           </div>
@@ -280,25 +281,25 @@ export default function Usuarios({ tenant, overview = false }: { tenant: string;
                       <div className="grid gap-3">
                         <label className="text-xs text-[var(--p-muted)]">
                           Puesto
-                          <select value={puesto} onChange={(e) => call(`puesto-${u.id}`, "PATCH", { id: u.id, puesto: e.target.value })} disabled={!!busy} className={`${input} mt-1 w-full !bg-[var(--p-bg)] !border !border-[var(--p-line)]`}>
+                          <NoraSelect value={puesto} onChange={(e) => call(`puesto-${u.id}`, "PATCH", { id: u.id, puesto: e.target.value })} disabled={!!busy} className={`${input} mt-1 w-full !bg-[var(--p-bg)] !border !border-[var(--p-line)]`}>
                             {PUESTOS.map((p) => (
                               <option key={p.key} value={p.key}>
                                 {p.label}
                               </option>
                             ))}
-                          </select>
+                          </NoraSelect>
                         </label>
                         {u.role === "STORE_MANAGER" && stores.length > 1 && (
                           <label className="text-xs text-[var(--p-muted)]">
                             Local
-                            <select value={u.storeId ?? ""} onChange={(e) => call(`store-${u.id}`, "PATCH", { id: u.id, storeId: e.target.value })} disabled={!!busy} className={`${input} bg-[var(--p-surface)]`}>
+                            <NoraSelect value={u.storeId ?? ""} onChange={(e) => call(`store-${u.id}`, "PATCH", { id: u.id, storeId: e.target.value })} disabled={!!busy} className={`${input} bg-[var(--p-surface)]`}>
                               <option value="">Todos los locales</option>
                               {stores.map((s) => (
                                 <option key={s.id} value={s.id}>
                                   {s.name}
                                 </option>
                               ))}
-                            </select>
+                            </NoraSelect>
                           </label>
                         )}
                       </div>
@@ -392,25 +393,25 @@ export default function Usuarios({ tenant, overview = false }: { tenant: string;
               </label>
               <label className="text-xs text-[var(--p-muted)]">
                 Puesto
-                <select value={form.puesto} onChange={(e) => setForm({ ...form, puesto: e.target.value as Puesto, stationCategoryIds: null })} className={input}>
+                <NoraSelect value={form.puesto} onChange={(e) => setForm({ ...form, puesto: e.target.value as Puesto, stationCategoryIds: null })} className={input}>
                   {PUESTOS.map((p) => (
                     <option key={p.key} value={p.key}>
                       {p.label}
                     </option>
                   ))}
-                </select>
+                </NoraSelect>
               </label>
               {form.puesto !== "GERENTE" && stores.length > 1 && (
                 <label className="text-xs text-[var(--p-muted)]">
                   Local
-                  <select value={form.storeId} onChange={(e) => setForm({ ...form, storeId: e.target.value })} className={input}>
+                  <NoraSelect value={form.storeId} onChange={(e) => setForm({ ...form, storeId: e.target.value })} className={input}>
                     <option value="">Todos los locales</option>
                     {stores.map((s) => (
                       <option key={s.id} value={s.id}>
                         {s.name}
                       </option>
                     ))}
-                  </select>
+                  </NoraSelect>
                 </label>
               )}
             </div>

@@ -1,4 +1,5 @@
 "use client";
+import NoraSelect from "@/app/components/NoraSelect";
 
 import { ask } from "@/app/lib/dialog";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
@@ -151,13 +152,13 @@ export default function MesasClient({ tenant }: { tenant: string }) {
         )}
         <div className="ml-auto flex flex-wrap items-center gap-2">
           {data && data.stores.length > 1 && (
-            <select value={data.storeId ?? ""} onChange={(e) => setStoreId(e.target.value)} aria-label="Local" className="rounded-full border border-[var(--p-line)] bg-[var(--p-surface)] px-3 py-2 text-sm">
+            <NoraSelect value={data.storeId ?? ""} onChange={(e) => setStoreId(e.target.value)} aria-label="Local" className="rounded-full border border-[var(--p-line)] bg-[var(--p-surface)] px-3 py-2 text-sm">
               {data.stores.map((s) => (
                 <option key={s.id} value={s.id}>
                   {s.name}
                 </option>
               ))}
-            </select>
+            </NoraSelect>
           )}
           {data?.canManage && (
             <button type="button" onClick={async () => {

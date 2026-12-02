@@ -1,4 +1,5 @@
 "use client";
+import NoraSelect from "@/app/components/NoraSelect";
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
@@ -170,11 +171,11 @@ export default function ReservasClient({ tenant, initialDate, canConfigure }: { 
       <div className="flex flex-wrap items-center gap-3">
         <h1 className="mr-auto text-[28px] font-semibold tracking-tight">Reservas</h1>
         {data && data.stores.length > 1 && (
-          <select value={data.storeId} onChange={(e) => setStore(e.target.value)} aria-label="Local" className="min-h-11 rounded-full border border-[var(--p-line)] bg-[var(--p-surface)] px-3 text-sm font-medium">
+          <NoraSelect value={data.storeId} onChange={(e) => setStore(e.target.value)} aria-label="Local" className="min-h-11 rounded-full border border-[var(--p-line)] bg-[var(--p-surface)] px-3 text-sm font-medium">
             {data.stores.map((s) => (
               <option key={s.id} value={s.id}>{s.name}</option>
             ))}
-          </select>
+          </NoraSelect>
         )}
         <button type="button" onClick={() => setAdding(true)} className={primary}>+ Nueva reserva</button>
       </div>

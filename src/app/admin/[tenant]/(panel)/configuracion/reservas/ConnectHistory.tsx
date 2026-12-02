@@ -1,4 +1,5 @@
 "use client";
+import NoraSelect from "@/app/components/NoraSelect";
 import { useState } from "react";
 import { ghostBtn } from "../ui";
 
@@ -31,9 +32,9 @@ export default function ConnectHistory({ tenant }: { tenant: string }) {
     {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
     {rows && <>
       <label className="flex flex-wrap items-center gap-2 text-sm">Estado
-        <select className="rounded-lg border border-[var(--p-line)] bg-transparent p-2" value={filter} onChange={e => setFilter(e.target.value)}>
+        <NoraSelect className="rounded-lg border border-[var(--p-line)] bg-transparent p-2" value={filter} onChange={e => setFilter(e.target.value)}>
           <option value="all">Todos</option>{Object.entries(states).map(([k,v]) => <option key={k} value={k}>{v}</option>)}
-        </select>
+        </NoraSelect>
       </label>
       <p className="text-xs text-[var(--p-muted)]">Últimos 100 intentos registrados. Aceptado no significa entregado.</p>
       {!visible?.length && <p className="py-4 text-sm text-[var(--p-muted)]">No hay comunicaciones para mostrar.</p>}

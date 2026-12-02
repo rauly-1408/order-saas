@@ -1,4 +1,5 @@
 "use client";
+import NoraSelect from "@/app/components/NoraSelect";
 
 import { useMemo, useRef, useState } from "react";
 import { invoiceCheck, lineMismatch, lineVatCents, type LineKind, type ScanResult } from "@/app/lib/invoice";
@@ -267,13 +268,13 @@ export default function Albaran({ data, api, onSaved, onInvoice }: { data: Overv
           <div className="mt-4 grid gap-3 sm:grid-cols-3">
             <label className="block text-[13px] font-medium text-[var(--p-muted)]">
               Proveedor
-              <select value={supplierId} onChange={(e) => setSupplierId(e.target.value)} className="mt-1 block w-full rounded-lg px-3 py-2 text-sm text-[var(--p-ink)]">
+              <NoraSelect value={supplierId} onChange={(e) => setSupplierId(e.target.value)} className="mt-1 block w-full rounded-lg px-3 py-2 text-sm text-[var(--p-ink)]">
                 <option value="">{scan.supplierName ? `Sin asignar (${scan.supplierName})` : "Sin asignar"}</option>
                 {scan.supplierName && !scan.supplierId && <option value={NEW}>➕ Crear proveedor «{scan.supplierName}»</option>}
                 {data.suppliers.map((s) => (
                   <option key={s.id} value={s.id}>{s.name}</option>
                 ))}
-              </select>
+              </NoraSelect>
             </label>
             <label className="block text-[13px] font-medium text-[var(--p-muted)]">
               Nº de factura o albarán
@@ -353,7 +354,7 @@ export default function Albaran({ data, api, onSaved, onInvoice }: { data: Overv
                   </div>
                   {r.kind === "EXPENSE" && (
                     <div className="mt-2 grid gap-2 sm:grid-cols-[1fr_9rem] sm:items-end">
-                      <select
+                      <NoraSelect
                         value={r.consumableId}
                         onChange={(e) => update(i, { consumableId: e.target.value, quantity: r.quantity.trim() ? r.quantity : String(r.docQuantity ?? 1).replace(".", ",") })}
                         aria-label={`Consumible para «${r.description}»`}
@@ -364,7 +365,7 @@ export default function Albaran({ data, api, onSaved, onInvoice }: { data: Overv
                         {consumables.map((x) => (
                           <option key={x.id} value={x.id}>Consumibles: {x.name}</option>
                         ))}
-                      </select>
+                      </NoraSelect>
                       {r.consumableId && (
                         <label className="block text-[11px] font-medium text-[var(--p-muted)]">
                           Entra al stock
@@ -377,7 +378,7 @@ export default function Albaran({ data, api, onSaved, onInvoice }: { data: Overv
                   {r.kind === "INGREDIENT" && (
                   <>
                   <div className="mt-2 grid gap-2 sm:grid-cols-[1fr_9rem_9rem] sm:items-end">
-                    <select
+                    <NoraSelect
                       value={r.ingredientId || (r.newIng ? NEW : "")}
                       onChange={(e) => {
                         const v = e.target.value;
@@ -391,7 +392,7 @@ export default function Albaran({ data, api, onSaved, onInvoice }: { data: Overv
                       {data.ingredients.map((x) => (
                         <option key={x.id} value={x.id}>{x.name}</option>
                       ))}
-                    </select>
+                    </NoraSelect>
                     <label className="block text-[11px] font-medium text-[var(--p-muted)]">
                       Entra al stock
                       <span className="mt-0.5 flex items-center gap-1">
@@ -417,11 +418,11 @@ export default function Albaran({ data, api, onSaved, onInvoice }: { data: Overv
                       </label>
                       <label className="block text-[11px] font-medium text-[var(--p-muted)]">
                         Unidad
-                        <select value={r.newIng.baseUnit} onChange={(e) => update(i, { newIng: { ...r.newIng!, baseUnit: e.target.value as BaseUnit } })} className="mt-0.5 w-full rounded-lg px-2 py-2 text-sm text-[var(--p-ink)]">
+                        <NoraSelect value={r.newIng.baseUnit} onChange={(e) => update(i, { newIng: { ...r.newIng!, baseUnit: e.target.value as BaseUnit } })} className="mt-0.5 w-full rounded-lg px-2 py-2 text-sm text-[var(--p-ink)]">
                           {(Object.keys(UNIT_LABEL) as BaseUnit[]).map((u) => (
                             <option key={u} value={u}>{UNIT_LABEL[u]}</option>
                           ))}
-                        </select>
+                        </NoraSelect>
                       </label>
                       <label className="block text-[11px] font-medium text-[var(--p-muted)]">
                         Formato de compra

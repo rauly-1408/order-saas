@@ -1,4 +1,5 @@
 "use client";
+import NoraSelect from "@/app/components/NoraSelect";
 
 import { ask } from "@/app/lib/dialog";
 import { useMemo, useState } from "react";
@@ -259,13 +260,13 @@ function Editor({
           <span className={label}>Rinde el lote (ya terminado)</span>
           <div className="flex gap-2">
             <input inputMode="decimal" value={form.yieldQty} onChange={(e) => set({ yieldQty: e.target.value })} placeholder="60" className={`${input} w-28`} />
-            <select value={form.yieldShown} onChange={(e) => set({ yieldShown: e.target.value as Shown })} className="rounded-lg border border-[var(--p-line)] px-2 py-2 text-sm">
+            <NoraSelect value={form.yieldShown} onChange={(e) => set({ yieldShown: e.target.value as Shown })} className="rounded-lg border border-[var(--p-line)] px-2 py-2 text-sm">
               <option value="kg">kg</option>
               <option value="g">g</option>
               <option value="l">l</option>
               <option value="ml">ml</option>
               <option value="ud">raciones / ud</option>
-            </select>
+            </NoraSelect>
           </div>
         </div>
       </div>
@@ -279,7 +280,7 @@ function Editor({
           return (
             <li key={i} className="rounded-xl border border-[var(--p-line)] p-2">
               <div className="grid grid-cols-[1fr_auto] gap-2 sm:grid-cols-[1fr_auto_6rem_auto]">
-                <select
+                <NoraSelect
                   value={l.ingredientId}
                   onChange={(e) => {
                     const ing = byId.get(e.target.value);
@@ -294,15 +295,15 @@ function Editor({
                       {c.isPrep ? " · elaboración" : ""}
                     </option>
                   ))}
-                </select>
+                </NoraSelect>
                 <div className="flex items-center gap-1">
                   <input inputMode="decimal" value={l.qty} onChange={(e) => setLine(i, { qty: e.target.value })} placeholder="0" aria-label="Cantidad" className="w-20 rounded-lg border border-[var(--p-line)] bg-white px-2 py-2 text-sm" />
                   {units.length > 1 ? (
-                    <select value={l.shown} onChange={(e) => setLine(i, { shown: e.target.value as Shown })} aria-label="Unidad" className="rounded-lg border border-[var(--p-line)] bg-white px-1 py-2 text-sm">
+                    <NoraSelect value={l.shown} onChange={(e) => setLine(i, { shown: e.target.value as Shown })} aria-label="Unidad" className="rounded-lg border border-[var(--p-line)] bg-white px-1 py-2 text-sm">
                       {units.map((u) => (
                         <option key={u} value={u}>{u}</option>
                       ))}
-                    </select>
+                    </NoraSelect>
                   ) : (
                     <span className="w-6 text-xs text-[var(--p-muted)]">{units[0]}</span>
                   )}

@@ -1,4 +1,5 @@
 "use client";
+import NoraSelect from "@/app/components/NoraSelect";
 
 import { ask } from "@/app/lib/dialog";
 import { useState } from "react";
@@ -224,13 +225,13 @@ export default function Proveedores({ data, api, onSaved }: { data: Overview; ap
           <div className="mt-4 grid gap-4 sm:grid-cols-2">
             <div>
               <span className={label}>Hay que pedir</span>
-              <select className={input} value={form.leadDays} onChange={(e) => setForm({ ...form, leadDays: e.target.value })}>
+              <NoraSelect className={input} value={form.leadDays} onChange={(e) => setForm({ ...form, leadDays: e.target.value })}>
                 <option value="0">El mismo día de la entrega</option>
                 <option value="1">1 día antes</option>
                 <option value="2">2 días antes</option>
                 <option value="3">3 días antes</option>
                 <option value="7">1 semana antes</option>
-              </select>
+              </NoraSelect>
             </div>
             <div>
               <span className={label}>Hasta las (opcional)</span>

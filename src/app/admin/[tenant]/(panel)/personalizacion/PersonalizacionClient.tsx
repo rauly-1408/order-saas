@@ -1,4 +1,5 @@
 "use client";
+import NoraSelect from "@/app/components/NoraSelect";
 import { toast, useSaveBar } from "../configuracion/ui";
 
 import { useEffect, useMemo, useState } from "react";
@@ -747,7 +748,7 @@ function FontSelect({
       <label className={labelCls} htmlFor={`font-${label}`}>
         {label}
       </label>
-      <select
+      <NoraSelect
         id={`font-${label}`}
         value={value}
         onChange={(e) => onChange(e.target.value)}
@@ -762,7 +763,7 @@ function FontSelect({
             ))}
           </optgroup>
         ))}
-      </select>
+      </NoraSelect>
     </div>
   );
 }

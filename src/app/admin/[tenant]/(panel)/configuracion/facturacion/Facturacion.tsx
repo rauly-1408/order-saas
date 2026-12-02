@@ -1,4 +1,5 @@
 "use client";
+import NoraSelect from "@/app/components/NoraSelect";
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
@@ -96,10 +97,10 @@ export default function Facturacion({ tenant }: { tenant: string }) {
         <div className="grid gap-4 sm:grid-cols-2">
           <label className="text-sm">
             Entorno
-            <select value={cfg.environment} onChange={(e) => set({ environment: e.target.value as Cfg["environment"] })} className={input}>
+            <NoraSelect value={cfg.environment} onChange={(e) => set({ environment: e.target.value as Cfg["environment"] })} className={input}>
               <option value="PRUEBAS">Pruebas (el QR apunta al entorno de pruebas de la AEAT)</option>
               <option value="PRODUCCION">Producción (facturas reales)</option>
-            </select>
+            </NoraSelect>
           </label>
           <label className="text-sm">
             Letra de la serie

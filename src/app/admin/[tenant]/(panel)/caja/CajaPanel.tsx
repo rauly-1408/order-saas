@@ -1,4 +1,5 @@
 "use client";
+import NoraSelect from "@/app/components/NoraSelect";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { HoyOrder, HoyPayment, HoyResponse } from "@/app/api/admin/[tenant]/caja/hoy/route";
@@ -208,12 +209,12 @@ export default function CajaPanel({ tenant, canSeeTakings, newOrder }: { tenant:
       </header>
 
       {cash && ((cash.stores?.length ?? 0) > 1 || cash.registers.length > 0) && <div className="mb-4 flex flex-wrap items-end gap-2">
-        {(cash.stores ?? []).length > 1 && <label className="min-w-0 text-xs">Local<select className={SELECT} value={cash.storeId} disabled={savingRegister} onChange={(event) => { setCash(null); setRegisterName(""); setRegisterPrinter(""); setRegisterStatus(undefined); setSelection({ store: event.target.value, register: "" }); }}>
+        {(cash.stores ?? []).length > 1 && <label className="min-w-0 text-xs">Local<NoraSelect className={SELECT} value={cash.storeId} disabled={savingRegister} onChange={(event) => { setCash(null); setRegisterName(""); setRegisterPrinter(""); setRegisterStatus(undefined); setSelection({ store: event.target.value, register: "" }); }}>
           {cash.stores?.map((store) => <option key={store.id} value={store.id}>{store.name}</option>)}
-        </select></label>}
-        {cash.registers.length > 0 && <label className="min-w-0 text-xs">Caja operativa<select className={SELECT} value={cash.registerId ?? ""} disabled={savingRegister} onChange={(event) => { setCash(null); setSelection({ store: cash.storeId, register: event.target.value }); }}>
+        </NoraSelect></label>}
+        {cash.registers.length > 0 && <label className="min-w-0 text-xs">Caja operativa<NoraSelect className={SELECT} value={cash.registerId ?? ""} disabled={savingRegister} onChange={(event) => { setCash(null); setSelection({ store: cash.storeId, register: event.target.value }); }}>
           <option value="">Principal</option>{cash.registers.map((register) => <option key={register.id} value={register.id}>{register.name}</option>)}
-        </select></label>}
+        </NoraSelect></label>}
       </div>}
       <div className="grid gap-4 lg:grid-cols-2">
         {/* 1. Tu caja */}
@@ -444,9 +445,9 @@ export default function CajaPanel({ tenant, canSeeTakings, newOrder }: { tenant:
               </label>
               {!!cash.drawers?.length && <label className="block text-sm font-medium">
                 Cajón de efectivo (opcional)
-                <select className={`${SELECT} mt-1`} value={registerPrinter} onChange={(event) => setRegisterPrinter(event.target.value)} disabled={savingRegister}>
+                <NoraSelect className={`${SELECT} mt-1`} value={registerPrinter} onChange={(event) => setRegisterPrinter(event.target.value)} disabled={savingRegister}>
                   <option value="">Sin asociar</option>{cash.drawers.map((drawer) => <option key={drawer.id} value={drawer.id}>{drawer.name}</option>)}
-                </select>
+                </NoraSelect>
               </label>}
               <button type="submit" disabled={savingRegister || !registerName.trim()} className="min-h-11 justify-self-start rounded-full bg-[var(--p-brand)] px-4 text-sm font-semibold text-[var(--p-on-brand)] disabled:opacity-50">
                 {savingRegister ? "Añadiendo…" : "Añadir caja"}
@@ -664,15 +665,15 @@ export default function CajaPanel({ tenant, canSeeTakings, newOrder }: { tenant:
           <h2 className="text-lg font-semibold">Cierres de caja</h2>
           <div className="mt-3 grid gap-2 sm:grid-cols-3">
             {(["from", "to"] as const).map((key) => <label key={key} className="min-w-0 text-xs">{key === "from" ? "Desde" : "Hasta"}<input type="date" className={SELECT} value={historyQuery[key]} onChange={(event) => { setHistoryPage(1); setHistoryQuery({ ...historyQuery, [key]: event.target.value }); }} /></label>)}
-            <label className="min-w-0 text-xs">Local<select className={SELECT} value={historyQuery.store} onChange={(event) => { setHistoryPage(1); setHistoryQuery({ ...historyQuery, store: event.target.value, register: "" }); }}>
+            <label className="min-w-0 text-xs">Local<NoraSelect className={SELECT} value={historyQuery.store} onChange={(event) => { setHistoryPage(1); setHistoryQuery({ ...historyQuery, store: event.target.value, register: "" }); }}>
               <option value="">Locales disponibles</option>{history?.stores.map((store) => <option key={store.id} value={store.id}>{store.name}</option>)}
-            </select></label>
-            <label className="min-w-0 text-xs">Caja<select className={SELECT} value={historyQuery.register} onChange={(event) => { setHistoryPage(1); setHistoryQuery({ ...historyQuery, register: event.target.value }); }}>
+            </NoraSelect></label>
+            <label className="min-w-0 text-xs">Caja<NoraSelect className={SELECT} value={historyQuery.register} onChange={(event) => { setHistoryPage(1); setHistoryQuery({ ...historyQuery, register: event.target.value }); }}>
               <option value="">Todas</option><option value="main">Principal</option>{history?.registers.filter((register) => !historyQuery.store || register.storeId === historyQuery.store).map((register) => <option key={register.id} value={register.id}>{register.name}</option>)}
-            </select></label>
-            <label className="min-w-0 text-xs">Empleado<select className={SELECT} value={historyQuery.employee} onChange={(event) => { setHistoryPage(1); setHistoryQuery({ ...historyQuery, employee: event.target.value }); }}>
+            </NoraSelect></label>
+            <label className="min-w-0 text-xs">Empleado<NoraSelect className={SELECT} value={historyQuery.employee} onChange={(event) => { setHistoryPage(1); setHistoryQuery({ ...historyQuery, employee: event.target.value }); }}>
               <option value="">Todos</option>{history?.employees.map((employee) => <option key={employee.id} value={employee.id}>{employee.name}</option>)}
-            </select></label>
+            </NoraSelect></label>
             <a className="self-end rounded-xl bg-black/[0.05] px-3 py-3 text-center text-sm font-semibold" href={`${historyApi}&format=csv`}>Exportar CSV</a>
           </div>
           {historyError && <p role="alert" className="mt-3 text-sm">{historyError}</p>}
