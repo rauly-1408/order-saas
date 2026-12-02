@@ -1,4 +1,5 @@
 "use client";
+import NoraSelect from "@/app/components/NoraSelect";
 
 import { useEffect, useState } from "react";
 
@@ -23,7 +24,7 @@ export default function StorePicker({ tenant }: { tenant: string }) {
   return (
     <label className="mb-5 flex flex-wrap items-center gap-2 rounded-2xl bg-[var(--p-surface)] px-4 py-3 text-sm shadow-[0_1px_2px_rgba(0,0,0,0.04)]">
       <span className="font-semibold">📍 Local:</span>
-      <select
+      <NoraSelect
         value={current}
         onChange={(e) => {
           document.cookie = `panel_store=${encodeURIComponent(e.target.value)}; path=/; max-age=31536000; samesite=lax`;
@@ -37,7 +38,7 @@ export default function StorePicker({ tenant }: { tenant: string }) {
             {s.active ? "" : " (cerrado al público)"}
           </option>
         ))}
-      </select>
+      </NoraSelect>
       <span className="text-xs text-[var(--p-muted)]">Lo que cambies abajo es solo de este local.</span>
     </label>
   );
