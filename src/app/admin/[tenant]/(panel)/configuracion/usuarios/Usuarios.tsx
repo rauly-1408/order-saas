@@ -9,7 +9,7 @@ import { accessOf, canCancelOrder, EMPLOYEE_PERMISSIONS, PUESTOS, puestoOf, type
 import { Card, Msg, Toggle, ghostBtn, input, primaryBtn, toast } from "../ui";
 import PanelPortal from "../../PanelPortal";
 
-type Activity = { id: string; employeeId: string; storeId: string | null; action: string; createdAt: string };
+type Activity = { id: string; employeeId: string; storeId: string | null; action: string; createdAt: string; details?: { round?: number; orderNumber?: number | null; reason?: string; roundCents?: number } | null };
 
 const activityLabel: Record<string, string> = {
   PIN_LOGIN: "Acceso con PIN", PIN_TERMINAL_ENABLE: "Activó el terminal",
@@ -19,6 +19,7 @@ const activityLabel: Record<string, string> = {
   ORDER_PAYMENT_METHOD: "Cambió el método de pago", ORDER_CANCEL: "Anuló un pedido", ORDER_REFUND_REQUEST: "Solicitó una devolución",
   ORDER_REFUND: "Registró una devolución", ORDER_ACCEPTED: "Aceptó un pedido", ORDER_PREPARING: "Puso un pedido en preparación",
   ORDER_READY: "Marcó un pedido como listo", ORDER_DELIVERING: "Puso un pedido en reparto", ORDER_DELIVERED: "Marcó un pedido como entregado",
+  TABLE_ROUND_COURTESY: "Invitó una ronda", TABLE_COURTESY_CLOSE: "Cerró una cuenta de cortesía",
   TABLE_ROUND: "Envió una ronda", TABLE_VOID_LINE: "Anuló una línea",
   CASH_OPEN: "Abrió la caja", CASH_REOPEN: "Reabrió la caja", CASH_CLOSE_DAY: "Cerró la caja del día",
   CASH_CLOSE_SHIFT: "Cerró un turno", CASH_DRAWER_REQUEST: "Envió la orden de abrir el cajón",
@@ -512,6 +513,11 @@ export default function Usuarios({ tenant, overview = false }: { tenant: string;
                 <li key={event.id} className="grid gap-1 py-2 text-sm sm:grid-cols-[1fr_auto]">
                   <div>
                     <p className="font-semibold">{activityLabel[event.action] ?? event.action}</p>
+                    {event.action === "TABLE_ROUND_COURTESY" && event.details?.reason && (
+                      <p className="break-words text-sm">
+                        {event.details.orderNumber != null && `Cuenta nº ${event.details.orderNumber} · `}Ronda {event.details.round} · {event.details.reason}
+                      </p>
+                    )}
                     <p className="text-[var(--p-muted)]">{actor?.name || actor?.email || "Usuario del panel"} · {event.storeId ? storeName(event.storeId) : "Restaurante"}</p>
                   </div>
                   <time dateTime={event.createdAt} className="text-xs tabular-nums text-[var(--p-muted)]">{new Date(event.createdAt).toLocaleString("es-ES")}</time>

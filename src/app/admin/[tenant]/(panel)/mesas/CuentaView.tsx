@@ -71,6 +71,8 @@ export default function CuentaView({ tenant, table, overlay, offlineFreeTables, 
   const [naming, setNaming] = useState(false); // nombre de la mesa («Cumpleaños»)
   const [joining, setJoining] = useState(false); // juntar con otra mesa
   const [busy, setBusy] = useState(false);
+  const [invitation, setInvitation] = useState<{ round: number; cents: number } | null>(null);
+  const [courtesyReason, setCourtesyReason] = useState("");
   const [, setTick] = useState(0);
   const portal = usePortal();
 
@@ -209,6 +211,20 @@ export default function CuentaView({ tenant, table, overlay, offlineFreeTables, 
     await act({ action: "void", lineId: l.id }, "Línea anulada");
   }
 
+  async function confirmInvitation() {
+    if (!invitation || !courtesyReason.trim() || busy) return;
+    const result = await act({ action: "inviteRound", round: invitation.round, expectedCents: invitation.cents, reason: courtesyReason.trim() });
+    if (result) {
+      setInvitation(null);
+      flash(result.alreadyInvited ? "La ronda ya era una cortesía" : "Ronda invitada");
+    }
+  }
+
+  async function closeWithoutPayment() {
+    if (!(await ask("¿Cerrar la cuenta de cortesía de esta mesa con saldo de 0,00 €?", { confirm: "Cerrar cuenta" }))) return;
+    if (await act({ action: "closeCourtesy" })) onBack({ closed: true, notice: "Cuenta de cortesía cerrada" });
+  }
+
   async function closeEmpty() {
     const has = (data?.rounds.length ?? 0) > 0;
     if (!(await ask(has ? "¿Cerrar la mesa sin cobrar? Lo consumido no se cobrará (el stock vuelve)." : "¿Cerrar la mesa? No tiene nada pedido.", { confirm: has ? "Cerrar sin cobrar" : "Cerrar la mesa", danger: has }))) return;
@@ -236,6 +252,8 @@ export default function CuentaView({ tenant, table, overlay, offlineFreeTables, 
   const paidParts = data.parts.reduce((a, p) => a + p.totalCents, 0);
   const canBill = !busy && (lineCount > 0 || blind);
   const canPay = canBill && o.totalCents > 0;
+  const canCloseCourtesy = data.canInvite && !offline && !unsent && o.totalCents === 0 &&
+    data.rounds.some(round => round.lines.some(line => line.courtesy));
   const panel = wide && !closed;
   const summary = [`${lineCount} ${lineCount === 1 ? "producto" : "productos"}`, paidParts > 0 && "queda por cobrar", o.collaboratorDiscountCents > 0 && `−${euros(o.collaboratorDiscountCents)} de ${o.collaborator?.name.split(" ")[0] ?? "colaborador"}`].filter(Boolean).join(" · ");
   const shadow = "shadow-[0_10px_24px_-14px_rgba(0,0,0,0.5)]";
@@ -245,7 +263,11 @@ export default function CuentaView({ tenant, table, overlay, offlineFreeTables, 
     </button>
   );
   const payBtn = (cls: string) =>
-    canCharge ? (
+    canCloseCourtesy ? (
+      <button type="button" onClick={closeWithoutPayment} disabled={busy} className={`p-press rounded-2xl bg-[var(--p-ink)] font-bold text-white disabled:opacity-50 ${shadow} ${cls}`}>
+        Cerrar cuenta
+      </button>
+    ) : canCharge ? (
       <button type="button" onClick={() => setPaying(true)} disabled={!canPay} className={`p-press rounded-2xl bg-[var(--p-ink)] font-bold text-white disabled:opacity-50 ${shadow} ${cls}`}>
         Cobrar
       </button>
@@ -273,7 +295,7 @@ export default function CuentaView({ tenant, table, overlay, offlineFreeTables, 
           {o.label ? "Cambiar el nombre" : "Ponerle nombre"}
         </button>
       )}
-      {!offline && (!lineCount || data.canVoid) && (
+      {!offline && !canCloseCourtesy && (!lineCount || data.canVoid) && (
         <button type="button" onClick={closeEmpty} disabled={busy} className={`p-press min-h-11 font-medium text-[var(--p-accent)] hover:bg-[var(--p-accent-soft)] ${cls}`}>
           Cerrar sin cobrar
         </button>
@@ -333,37 +355,51 @@ export default function CuentaView({ tenant, table, overlay, offlineFreeTables, 
         </button>
       ) : (
         <div className="mt-5 space-y-3">
-          {data.rounds.map((r) => (
-            <section key={r.round} className="overflow-hidden rounded-2xl bg-[var(--p-surface)] shadow-[0_1px_2px_rgba(0,0,0,0.04)]" aria-label={`Ronda ${r.round}`}>
-              <p className="flex items-center justify-between gap-2 border-b border-[var(--p-line)] px-4 py-2 text-xs font-semibold text-[var(--p-muted)]">
-                <span className="flex items-center gap-2">
-                  {r.round < 0 ? <span className="text-amber-700">Sin enviar · saldrá al volver internet</span> : `Ronda ${r.round}`}
-                  <ReadyChip lines={r.lines} />
-                </span>
-                <span className="font-normal">{[hhmm(r.at), r.by].filter(Boolean).join(" · ")}</span>
-              </p>
-              <ul className="divide-y divide-[var(--p-line)]">
-                {r.lines.map((l) => (
-                  <li key={l.id} className="flex items-start gap-3 px-4 py-3">
-                    <span className="w-7 shrink-0 text-sm font-semibold tabular-nums">{l.quantity}×</span>
-                    <div className="min-w-0 flex-1">
-                      <p className="text-sm font-medium">{l.name}</p>
-                      {l.modifiers.length > 0 && <p className="text-xs text-[var(--p-muted)]">{l.modifiers.join(" · ")}</p>}
-                      {l.note && <p className="text-xs font-semibold text-[var(--p-brand)] wrap-anywhere">Nota: {l.note}</p>}
-                    </div>
-                    <div className="flex shrink-0 flex-col items-end gap-1">
-                      <span className="text-sm font-semibold tabular-nums">{euros(l.totalCents)}</span>
-                      {data.canVoid && !closed && !isPendingLine(l.id) && (
-                        <button type="button" onClick={() => voidLine(l)} disabled={busy} className="rounded-full px-3 py-1.5 text-sm font-medium text-[var(--p-accent)] hover:bg-[var(--p-accent-soft)]">
-                          Anular
-                        </button>
-                      )}
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          ))}
+          {data.rounds.map((r) => {
+            const roundCents = r.lines.reduce((sum, line) => sum + line.totalCents, 0);
+            const invited = r.lines.every(line => line.courtesy);
+            return (
+              <section key={r.round} className="overflow-hidden rounded-2xl bg-[var(--p-surface)] shadow-[0_1px_2px_rgba(0,0,0,0.04)]" aria-label={`Ronda ${r.round}`}>
+                <p className="flex items-center justify-between gap-2 border-b border-[var(--p-line)] px-4 py-2 text-xs font-semibold text-[var(--p-muted)]">
+                  <span className="flex items-center gap-2">
+                    {r.round < 0 ? <span className="text-amber-700">Sin enviar · saldrá al volver internet</span> : `Ronda ${r.round}`}
+                    <ReadyChip lines={r.lines} />
+                    {invited && <span className="rounded-full bg-[var(--p-brand-soft)] px-2 py-1 text-[var(--p-brand)]">Invita la casa</span>}
+                  </span>
+                  <span className="font-normal">{[hhmm(r.at), r.by].filter(Boolean).join(" · ")}</span>
+                </p>
+                <ul className="divide-y divide-[var(--p-line)]">
+                  {r.lines.map((l) => (
+                    <li key={l.id} className="flex items-start gap-3 px-4 py-3">
+                      <span className="w-7 shrink-0 text-sm font-semibold tabular-nums">{l.quantity}×</span>
+                      <div className="min-w-0 flex-1">
+                        <p className="text-sm font-medium">{l.name}</p>
+                        {l.modifiers.length > 0 && <p className="text-xs text-[var(--p-muted)]">{l.modifiers.join(" · ")}</p>}
+                        {l.note && <p className="text-xs font-semibold text-[var(--p-brand)] wrap-anywhere">Nota: {l.note}</p>}
+                      </div>
+                      <div className="flex shrink-0 flex-col items-end gap-1">
+                        <span className="text-sm font-semibold tabular-nums">{euros(l.totalCents)}</span>
+                        {data.canVoid && !closed && !isPendingLine(l.id) && (
+                          <button type="button" onClick={() => voidLine(l)} disabled={busy} className="rounded-full px-3 py-1.5 text-sm font-medium text-[var(--p-accent)] hover:bg-[var(--p-accent-soft)]">
+                            Anular
+                          </button>
+                        )}
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+                {data.canInvite && !o.tablePromotionLocked && !closed && !offline && !unsent && r.round > 0 && roundCents > 0 && (
+                  <div className="flex justify-end border-t border-[var(--p-line)] px-4 py-1">
+                    <button type="button" disabled={busy} className="p-press min-h-11 rounded-full px-3 text-sm font-semibold text-[var(--p-brand)]" onClick={() => {
+                      setError("");
+                      setCourtesyReason("");
+                      setInvitation({ round: r.round, cents: roundCents });
+                    }}>Invitar ronda</button>
+                  </div>
+                )}
+              </section>
+            );
+          })}
         </div>
       )}
 
@@ -422,6 +458,25 @@ export default function CuentaView({ tenant, table, overlay, offlineFreeTables, 
         portal
       )}
 
+      {invitation && (
+        <Sheet title={`Invitar ronda ${invitation.round}`} onClose={() => { if (!busy) setInvitation(null); }} footer={
+          <button type="submit" form="table-round-courtesy" disabled={busy || !courtesyReason.trim()} className="p-press min-h-12 w-full rounded-full bg-[var(--p-brand)] px-4 font-semibold text-white disabled:opacity-50">
+            {busy ? "Registrando…" : "Confirmar cortesía"}
+          </button>
+        }>
+          <form id="table-round-courtesy" onSubmit={event => { event.preventDefault(); void confirmInvitation(); }} className="space-y-4">
+            <div className="rounded-2xl bg-[var(--p-bg)] p-4">
+              <p className="text-sm text-[var(--p-muted)]">Importe de la ronda</p>
+              <p className="text-2xl font-semibold tabular-nums">{euros(invitation.cents)}</p>
+              <p className="mt-1 text-sm">La ronda quedará a cero y se recalculará el saldo de la mesa.</p>
+            </div>
+            <label className="block text-sm font-semibold">Motivo de la cortesía
+              <textarea required maxLength={200} disabled={busy} rows={2} value={courtesyReason} onChange={event => setCourtesyReason(event.target.value)} placeholder="Ej. Detalle de la casa" className="mt-1 w-full rounded-xl px-3 py-2 text-base" />
+            </label>
+            {error && <p role="alert" className="text-sm text-[var(--p-accent)]">{error}</p>}
+          </form>
+        </Sheet>
+      )}
       {composing && (
         <RoundComposer
           tenant={tenant}

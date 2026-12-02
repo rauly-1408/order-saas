@@ -619,6 +619,7 @@ model OrderLine {
   // Caja: nota de la línea para cocina y descuento manual (ya restado en totalCents).
   note          String?
   discountCents Int     @default(0)
+  courtesy      Boolean @default(false)
 
   // Mesas: número de ronda (0 fuera de mesas) y quién la añadió
   round         Int       @default(0)
@@ -1738,6 +1739,7 @@ model EmployeeOperation {
   employeeId String
   action     String
   targetId   String?
+  details    Json?
   createdAt  DateTime @default(now())
 
   @@index([tenantId, createdAt])

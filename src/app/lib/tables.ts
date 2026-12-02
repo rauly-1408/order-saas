@@ -83,7 +83,7 @@ async function recompute(tx: Tx, orderId: string): Promise<number> {
   const clock = wallClockIn(tenantTimeZone(order.tenant.settings), now);
   const promos = order.tenant.addons.includes("RETENTION") ? await tx.promotion.findMany({ where: { tenantId: order.tenantId, active: true }, orderBy: { createdAt: "asc" } }) : [];
   const rules = promos.map(p => ({ ...p, salesChannels: p.salesChannels as PromotionChannel[] })).filter(p => promotionLiveAt(p, now, clock));
-  const promo = bestPromotion(rules, { subtotalCents: subtotal, feesCents: 0, channel: "TAKEAWAY", salesChannel: "TABLE", firstOrder: null, lines: lines.map(l => ({ key: l.id, productId: l.productId, categoryId: null, unitBaseCents: l.basePriceCents, quantity: l.quantity })) });
+  const promo = bestPromotion(rules, { subtotalCents: subtotal, feesCents: 0, channel: "TAKEAWAY", salesChannel: "TABLE", firstOrder: null, lines: lines.filter(l => !l.courtesy).map(l => ({ key: l.id, productId: l.productId, categoryId: null, unitBaseCents: l.basePriceCents, quantity: l.quantity })) });
   const winner = promo && promo.discountCents > t.discountCents ? promo : null;
   if (winner) {
     t.discountCents = winner.discountCents;
@@ -240,6 +240,40 @@ export async function voidLine(tenantId: string, orderId: string, lineId: string
   });
 }
 
+export async function inviteTableRound(tenantId: string, orderId: string, userId: string, round: number, expectedCents: number, reason: string) {
+  return prisma.$transaction(async tx => {
+    const order = await lockOpen(tx, orderId, tenantId);
+    if (order.tablePromotionLocked) throw new TableError("Cobra el resto antes de modificar los descuentos de una cuenta con un cobro parcial.");
+    const lines = await tx.orderLine.findMany({ where: { orderId, round } });
+    if (!lines.length) throw new TableError("Esa ronda ya no está en la cuenta");
+    if (lines.every(line => line.courtesy)) return { totalCents: order.totalCents, alreadyInvited: true };
+    const roundCents = lines.reduce((sum, line) => sum + line.totalCents, 0);
+    if (!roundCents || roundCents !== expectedCents) throw new TableError("El importe de la ronda cambió. Revisa la cuenta e inténtalo de nuevo.");
+
+    await tx.$executeRaw`UPDATE "OrderLine" SET "discountCents" = "discountCents" + "totalCents",
+      "totalCents" = 0, "courtesy" = true, "updatedAt" = CURRENT_TIMESTAMP
+      WHERE "orderId" = ${orderId} AND "round" = ${round}`;
+    const totalCents = await recompute(tx, orderId);
+    await tx.employeeOperation.create({ data: {
+      tenantId, storeId: order.storeId, employeeId: userId, action: "TABLE_ROUND_COURTESY", targetId: orderId,
+      details: { round, orderNumber: order.orderNumber, reason, roundCents, balanceBeforeCents: order.totalCents, balanceAfterCents: totalCents },
+    } });
+    return { totalCents, alreadyInvited: false };
+  });
+}
+
+export async function closeCourtesyTable(tenantId: string, orderId: string, userId: string) {
+  return prisma.$transaction(async tx => {
+    const order = await lockOpen(tx, orderId, tenantId);
+    const invited = await tx.orderLine.count({ where: { orderId, courtesy: true } });
+    if (!invited || await recompute(tx, orderId) !== 0) throw new TableError("La cuenta tiene que estar a cero e incluir una cortesía para cerrarla sin pago.");
+    await tx.order.update({ where: { id: orderId }, data: { status: "DELIVERED", billRequestedAt: null } });
+    await tx.employeeOperation.create({ data: {
+      tenantId, storeId: order.storeId, employeeId: userId, action: "TABLE_COURTESY_CLOSE", targetId: orderId,
+    } });
+  });
+}
+
 export async function requestBill(tenantId: string, orderId: string) {
   return prisma.$transaction(async (tx) => {
     const order = await lockOpen(tx, orderId, tenantId);
@@ -300,6 +334,7 @@ export async function payTable(
 
       if (!picks.size || all) {
         const total = await recompute(tx, orderId);
+        if (total === 0 && lines.some(line => line.courtesy)) throw new TableError("Esta cuenta está a cero. Usa Cerrar cuenta para finalizar la cortesía.");
         checkCash(total);
         const done = await tx.order.update({ where: { id: orderId }, data: { ...paid, cashTenderedCents: opts.cashTenderedCents, cashPartCents: cashPart } });
         await recordCollection(done.id);
@@ -328,6 +363,7 @@ export async function payTable(
         t.totalCents = allocation.paidTotal;
         t.commissionCents = terms ? commissionCents(t.totalCents, terms.commissionPct) : 0;
       }
+      if (t.totalCents === 0 && moves.some(({ line }) => line.courtesy)) throw new TableError("Selecciona productos pendientes de cobro.");
       checkCash(t.totalCents);
       const part = await tx.order.create({
         data: {
@@ -371,6 +407,7 @@ export async function payTable(
               basePriceCents: m.line.basePriceCents,
               totalCents: m.movedTotal,
               discountCents: m.movedDiscount,
+              courtesy: m.line.courtesy,
               modifiers: m.line.modifiers as Prisma.InputJsonValue,
               note: m.line.note,
               round: m.line.round,

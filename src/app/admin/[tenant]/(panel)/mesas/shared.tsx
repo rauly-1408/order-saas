@@ -16,15 +16,16 @@ export type TableCombo = { id: string; tables: string[]; min: number; max: numbe
 export type Fixture = { id: string; kind: "BAR" | "WALL" | "LABEL"; x: number; y: number; w: number; h: number; label: string };
 export type MapData = { stores: { id: string; name: string }[]; storeId: string | null; canManage: boolean; canCharge?: boolean; sees: boolean; tables: Table[]; fixtures: Record<string, Fixture[]>; zones?: string[]; combos?: TableCombo[] };
 
-export type CuentaLine = { id: string; name: string; quantity: number; totalCents: number; discountCents: number; modifiers: string[]; note: string | null; ready?: boolean }; // ready: la cocina o la barra lo marcó listo
+export type CuentaLine = { id: string; name: string; quantity: number; totalCents: number; discountCents: number; modifiers: string[]; note: string | null; courtesy?: boolean; ready?: boolean }; // ready: la cocina o la barra lo marcó listo
 export type Round = { round: number; at: string; by: string | null; lines: CuentaLine[] };
 export type Cuenta = {
-  order: { id: string; orderNumber: number | null; status: string; table: { id: string; name: string; zone: string }; joined?: { id: string; name: string; zone: string }[]; label?: string | null; guests: number | null; openedAt: string; billRequestedAt: string | null; totalCents: number; subtotalCents: number; collaboratorDiscountCents: number; collaborator: { name: string; code: string; discountPct: number } | null; waiter: string | null; invoiceNumber: string | null };
+  order: { id: string; orderNumber: number | null; status: string; table: { id: string; name: string; zone: string }; joined?: { id: string; name: string; zone: string }[]; label?: string | null; guests: number | null; openedAt: string; billRequestedAt: string | null; totalCents: number; subtotalCents: number; tablePromotionLocked?: boolean; collaboratorDiscountCents: number; collaborator: { name: string; code: string; discountPct: number } | null; waiter: string | null; invoiceNumber: string | null };
   rounds: Round[];
   parts: { id: string; orderNumber: number | null; totalCents: number; paymentMethod: string; paidAt: string | null }[];
   freeTables: { id: string; name: string; zone: string }[];
   busyTables?: { id: string; name: string; zone: string; label: string | null; totalCents: number }[]; // para juntar mesas
   canDiscount: boolean;
+  canInvite?: boolean;
   canVoid: boolean;
   canCharge?: boolean; // el puesto puede cobrar (camarero sin permiso: no)
 };
