@@ -1,4 +1,5 @@
 "use client";
+import NoraSelect from "@/app/components/NoraSelect";
 
 import { ask } from "@/app/lib/dialog";
 import { useCallback, useEffect, useState } from "react";
@@ -550,13 +551,13 @@ export default function CartaClient({ tenant }: { tenant: string; embedded?: boo
                   </label>
                   <label className="block text-sm font-medium sm:col-span-2">
                     Categoría
-                    <select value={f.categoryId} onChange={(e) => setF({ categoryId: e.target.value })} className={input}>
+                    <NoraSelect value={f.categoryId} onChange={(e) => setF({ categoryId: e.target.value })} className={input}>
                       {categories.map((c) => (
                         <option key={c.id} value={c.id}>
                           {c.name}
                         </option>
                       ))}
-                    </select>
+                    </NoraSelect>
                   </label>
                 </div>
                 <label className="block text-sm font-medium">
