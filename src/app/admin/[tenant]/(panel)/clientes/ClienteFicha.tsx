@@ -13,6 +13,7 @@ type Order = { id: string; orderNumber: number | null; createdAt: string; cancel
 type Ficha = {
   customer: { id: string; name: string | null; phone: string; email: string | null; segment: Segment; marketingConsent: boolean; firstOrderAt: string | null };
   summary: { orders: number; cancelled: number; spentCents: number | null; avgTicketCents: number | null; daysSinceLast: number | null; online: number; inStore: number; payments: { label: string; count: number }[]; usual: string | null };
+  legacySummary: { orders: number; spentCents: number | null; avgTicketCents: number | null; lastOrderDate: string | null } | null;
   top: { name: string; qty: number }[];
   offer: { title: string; why: string; when: string | null; coupon: { type: "PERCENT" | "FIXED"; value: number; minOrderCents: number; days: number }; message: string };
   orders: Order[];
@@ -70,6 +71,10 @@ export default function ClienteFicha({ api, customerId, onClose }: { api: string
 
   const c = data?.customer;
   const s = data?.summary;
+  const legacy = data?.legacySummary;
+  const legacyLast = legacy?.lastOrderDate
+    ? new Intl.DateTimeFormat("es-ES", { dateStyle: "medium", timeZone: "UTC" }).format(new Date(legacy.lastOrderDate))
+    : "—";
   const wa = data && coupon && c?.marketingConsent ? `https://wa.me/34${c.phone.replace(/\D/g, "").replace(/^34(?=\d{9}$)/, "")}?text=${encodeURIComponent(`${data.offer.message} Código: ${coupon}`)}` : null;
 
   if (!portal) return null;
@@ -101,6 +106,7 @@ export default function ClienteFicha({ api, customerId, onClose }: { api: string
               <span className={`rounded-full px-2.5 py-1 text-xs font-medium ${c.marketingConsent ? "bg-emerald-50 text-emerald-700" : "bg-black/[0.05] text-[var(--p-muted)]"}`}>{c.marketingConsent ? "Acepta ofertas" : "No quiere ofertas"}</span>
             </div>
 
+            {legacy && <h3 className="mt-4 text-sm font-semibold">Resumen de NORAPP</h3>}
             {/* Resumen */}
             <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
               {[
@@ -143,8 +149,27 @@ export default function ClienteFicha({ api, customerId, onClose }: { api: string
 
             {/* Historial */}
             <h3 className="mt-5 text-sm font-semibold">Historial de pedidos</h3>
+            {legacy && (
+              <section aria-label="Resumen histórico de Last.app" className="mt-2 rounded-2xl bg-[var(--p-surface)] p-4">
+                <h4 className="text-sm font-semibold">Histórico de Last.app</h4>
+                <dl className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
+                  {[
+                    ["Pedidos", String(legacy.orders)],
+                    ["Gastado", legacy.spentCents == null ? "—" : euros(legacy.spentCents)],
+                    ["Ticket medio", legacy.avgTicketCents == null ? "—" : euros(legacy.avgTicketCents)],
+                    ["Último pedido", legacyLast],
+                  ].map(([label, value]) => (
+                    <div key={label}>
+                      <dt className="text-xs text-[var(--p-muted)]">{label}</dt>
+                      <dd className="mt-0.5 font-semibold tabular-nums">{value}</dd>
+                    </div>
+                  ))}
+                </dl>
+                <p className="mt-3 text-xs text-[var(--p-muted)]">Last.app proporcionó el resumen por cliente. Abajo se muestran los pedidos registrados en NORAPP.</p>
+              </section>
+            )}
             <ul className="mt-2 divide-y divide-[var(--p-line)] overflow-hidden rounded-2xl bg-[var(--p-surface)] shadow-[0_1px_2px_rgba(0,0,0,0.04)]">
-              {data.orders.length === 0 && <li className="px-4 py-6 text-center text-sm text-[var(--p-muted)]">Sin pedidos.</li>}
+              {data.orders.length === 0 && <li className="px-4 py-6 text-center text-sm text-[var(--p-muted)]">{legacy ? "Sin pedidos registrados en NORAPP." : "Sin pedidos."}</li>}
               {data.orders.map((o) => (
                 <li key={o.id}>
                   <button type="button" onClick={() => setOpen(open === o.id ? null : o.id)} aria-expanded={open === o.id} className={`flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-black/[0.02] ${o.cancelled ? "opacity-50" : ""}`}>
