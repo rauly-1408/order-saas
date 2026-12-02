@@ -1,4 +1,5 @@
 "use client";
+import NoraSelect from "@/app/components/NoraSelect";
 
 import { ask } from "@/app/lib/dialog";
 import { useCallback, useEffect, useState } from "react";
@@ -174,10 +175,10 @@ export default function RepartoExterno({ tenant }: { tenant: string }) {
               </label>
               <label className="text-xs text-[var(--p-muted)]">
                 Entorno
-                <select value={g.env} onChange={(e) => setG({ env: e.target.value === "prod" ? "prod" : "stage" })} className={`${input} mt-1 bg-transparent`}>
+                <NoraSelect value={g.env} onChange={(e) => setG({ env: e.target.value === "prod" ? "prod" : "stage" })} className={`${input} mt-1 bg-transparent`}>
                   <option value="stage">Pruebas de Glovo</option>
                   <option value="prod">Real (repartidores de verdad)</option>
-                </select>
+                </NoraSelect>
               </label>
             </div>
           </li>
