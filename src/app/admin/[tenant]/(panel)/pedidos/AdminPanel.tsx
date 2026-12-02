@@ -499,17 +499,17 @@ export default function AdminPanel({ tenant, perms = ALL_PERMS, newOrder = null 
             </div>
           )}
 
-          {tableRounds.some(r => r.status === "SERVED") && <details className="mt-5 rounded-2xl bg-[var(--p-surface)] p-4"><summary className="cursor-pointer font-semibold">Rondas servidas · {tableRounds.filter(r => r.status === "SERVED").length}</summary>{tableRounds.filter(r => r.status === "SERVED").map(r => <details key={r.id} className="mt-2 rounded-2xl bg-[var(--p-surface)] px-3 text-sm shadow-[0_1px_2px_rgba(0,0,0,0.05)] ring-1 ring-black/[0.04]">
-                <summary className="flex min-h-14 cursor-pointer list-none items-center gap-3 py-2 text-left">
-                  <span aria-hidden className="text-[var(--p-muted)]">›</span>
-                  <span className="min-w-0 flex-1"><span className="block font-semibold">{r.orderNumber != null ? "#" + r.orderNumber + " · " : ""}Mesa {r.tableName}</span><span className="block text-xs text-[var(--p-muted)]">Ronda {r.round} · {new Date(r.servedAt ?? r.createdAt).toLocaleTimeString("es-ES",{hour:"2-digit",minute:"2-digit"})}</span></span>
+          {tableRounds.some(r => r.status === "SERVED") && <details className="mt-5 rounded-2xl bg-[var(--p-surface)] shadow-[0_1px_2px_rgba(0,0,0,0.04)] [&[open]]:pb-3 sm:[&[open]]:pb-4"><summary className="cursor-pointer px-5 py-4 text-[15px] font-semibold">Rondas servidas · {tableRounds.filter(r => r.status === "SERVED").length}</summary><ul className="mx-3 space-y-2 rounded-2xl bg-[var(--p-bg)] p-2 sm:mx-4 sm:p-3">{tableRounds.filter(r => r.status === "SERVED").map(r => <li key={r.id} className="rounded-2xl bg-[var(--p-surface)] px-3 text-sm shadow-[0_1px_2px_rgba(0,0,0,0.05)] ring-1 ring-black/[0.04]"><details className="group">
+                <summary className="flex min-h-14 w-full cursor-pointer list-none items-center gap-3 py-2 text-left">
+                  <span aria-hidden className="text-[var(--p-muted)] transition-transform group-open:rotate-90">›</span>
+                  <span className="min-w-0 flex-1"><span className="block truncate"><span className="font-bold">{r.orderNumber != null ? "#" + r.orderNumber : ""}</span> <span className="font-medium">Mesa {r.tableName}</span></span><span className="block truncate text-xs text-[var(--p-muted)]">Ronda {r.round} · {new Date(r.servedAt ?? r.createdAt).toLocaleTimeString("es-ES",{hour:"2-digit",minute:"2-digit"})}</span></span>
                   <span className="flex shrink-0 flex-col items-end gap-1"><span className="font-semibold tabular-nums">{toEuros(r.totalCents)}</span><span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700">Servido</span></span>
                 </summary>
                 <div className="mb-2 rounded-2xl bg-[var(--p-bg)] p-4">
                   <ul className="space-y-2">{r.items.map(l=><li key={l.id} className="flex gap-2"><span className="w-7 shrink-0 font-semibold">{l.quantity}×</span><span className="min-w-0 flex-1">{l.productName}{modifierLabels(l.modifiers).length>0 && <span className="block text-xs text-[var(--p-muted)]">{modifierLabels(l.modifiers).join(" · ")}</span>}{l.note && <span className="block text-xs text-[var(--p-muted)]">{l.note}</span>}</span><span className="shrink-0 tabular-nums">{toEuros(l.totalCents)}</span></li>)}</ul>
                   <div className="mt-3 space-y-1 border-t border-black/10 pt-3"><p>Pedido: Sala · Mesa {r.tableName}</p><p>Servido: {new Date(r.servedAt ?? r.createdAt).toLocaleString("es-ES")}</p><p>Pago: {r.paymentStatus === "PAID" ? "Pagado" : "Cuenta abierta · consultar en Mesas"}</p><p className="pt-2 font-semibold">Subtotal de ronda {toEuros(r.totalCents)}</p></div>
                 </div>
-              </details>)}</details>}
+              </details></li>)}</ul></details>}
           <details className="mt-8 rounded-2xl bg-[var(--p-surface)] shadow-[0_1px_2px_rgba(0,0,0,0.04)] [&[open]]:pb-3 sm:[&[open]]:pb-4">
             <summary className="cursor-pointer px-5 py-4 text-[15px] font-semibold">
               Últimas 24 h · {delivered} entregados · {cancelled} cancelados
