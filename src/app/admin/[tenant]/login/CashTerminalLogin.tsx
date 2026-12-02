@@ -1,4 +1,5 @@
 "use client";
+import NoraSelect from "@/app/components/NoraSelect";
 
 import PinFields from "../PinFields";
 import { useEffect, useState } from "react";
@@ -52,10 +53,10 @@ export default function CashTerminalLogin({ tenant, tenantName }: { tenant: stri
         {employees?.length ? (
           <>
             <label className="block text-sm font-semibold">Empleado
-              <select className="mt-1 block min-h-12 w-full rounded-xl border border-[var(--p-line)] px-3" required value={employeeId} onChange={(event) => { setEmployeeId(event.target.value); setPin(""); }}>
+              <NoraSelect className="mt-1 block min-h-12 w-full rounded-xl border border-[var(--p-line)] px-3" required value={employeeId} onChange={(event) => { setEmployeeId(event.target.value); setPin(""); }}>
                 <option value="">Elige tu nombre</option>
                 {employees.map((employee) => <option key={employee.id} value={employee.id}>{employee.name}</option>)}
-              </select>
+              </NoraSelect>
             </label>
             {legacyPin ? (
               <label className="block text-sm font-semibold">PIN anterior de seis cifras
