@@ -1,4 +1,5 @@
 "use client";
+import NoraSelect from "@/app/components/NoraSelect";
 
 import { ask } from "@/app/lib/dialog";
 import { useState } from "react";
@@ -103,22 +104,22 @@ export default function Ingredientes({ data, api, onSaved }: { data: Overview; a
             </div>
             <div>
               <span className={label}>Unidad de medida</span>
-              <select className={input} value={form.baseUnit} onChange={(e) => setForm({ ...form, baseUnit: e.target.value as BaseUnit })}>
+              <NoraSelect className={input} value={form.baseUnit} onChange={(e) => setForm({ ...form, baseUnit: e.target.value as BaseUnit })}>
                 <option value="G">Gramos (g)</option>
                 <option value="KG">Kilos (kg)</option>
                 <option value="ML">Mililitros (ml)</option>
                 <option value="L">Litros (l)</option>
                 <option value="UNIT">Unidades (ud)</option>
-              </select>
+              </NoraSelect>
             </div>
             <div>
               <span className={label}>Proveedor</span>
-              <select className={input} value={form.supplierId} onChange={(e) => setForm({ ...form, supplierId: e.target.value })}>
+              <NoraSelect className={input} value={form.supplierId} onChange={(e) => setForm({ ...form, supplierId: e.target.value })}>
                 <option value="">— Sin proveedor —</option>
                 {data.suppliers.map((s) => (
                   <option key={s.id} value={s.id}>{s.name}</option>
                 ))}
-              </select>
+              </NoraSelect>
             </div>
             <div>
               <span className={label}>Formato de compra ({unit})</span>
