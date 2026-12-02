@@ -1,4 +1,5 @@
 "use client";
+import NoraSelect from "@/app/components/NoraSelect";
 
 import { ask } from "@/app/lib/dialog";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -230,11 +231,11 @@ function PurchaseEditor({
       </p>
       <label className="mb-3 block text-[13px] font-medium text-[var(--p-muted)]">
         Proveedor
-        <select value={supplierId} onChange={(e) => setSupplierId(e.target.value)} className="mt-1 block w-full rounded-lg border border-[var(--p-line)] px-3 py-2 text-sm font-normal normal-case tracking-normal text-[var(--p-ink)]">
+        <NoraSelect value={supplierId} onChange={(e) => setSupplierId(e.target.value)} className="mt-1 block w-full rounded-lg border border-[var(--p-line)] px-3 py-2 text-sm font-normal normal-case tracking-normal text-[var(--p-ink)]">
           {data.suppliers.map((s) => (
             <option key={s.id} value={s.id}>{s.name}</option>
           ))}
-        </select>
+        </NoraSelect>
       </label>
       {summary && (
         <p className="-mt-1 mb-3 text-xs text-[var(--p-muted)]">
@@ -247,7 +248,7 @@ function PurchaseEditor({
           const ing = ingredients.get(l.ingredientId);
           return (
             <li key={idx} className="grid grid-cols-[1fr_100px_auto] items-center gap-2">
-              <select
+              <NoraSelect
                 value={l.ingredientId}
                 onChange={(e) => setLines(lines.map((x, i) => (i === idx ? { ...x, ingredientId: e.target.value } : x)))}
                 className="min-w-0 rounded-lg border border-[var(--p-line)] px-2 py-2 text-sm"
@@ -256,7 +257,7 @@ function PurchaseEditor({
                 {options.map((i) => (
                   <option key={i.id} value={i.id}>{i.name}</option>
                 ))}
-              </select>
+              </NoraSelect>
               <div className="flex items-center gap-1">
                 <input
                   inputMode="decimal"
