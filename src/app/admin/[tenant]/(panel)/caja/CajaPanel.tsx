@@ -834,22 +834,22 @@ function ClosingCard({ c, activityUrl, open, onToggle, onPrint, onPrintHere, onP
   const shifts = c.shifts ?? [];
   return (
     <li id={`cierre-${c.id}`} className="rounded-2xl bg-[var(--p-surface)] px-3 text-sm shadow-[0_1px_2px_rgba(0,0,0,0.05)] ring-1 ring-black/[0.04]">
-      <button type="button" onClick={onToggle} aria-expanded={open} className="no-print flex min-h-14 w-full items-center gap-3 py-2 text-left">
+      <button type="button" onClick={onToggle} aria-expanded={open} className="no-print flex min-h-14 w-full items-center gap-3 py-3 text-left">
         <span aria-hidden className={`text-[var(--p-muted)] transition-transform ${open ? "rotate-90" : ""}`}>›</span>
         <span className="min-w-0 flex-1">
           <span className="block truncate font-semibold first-letter:uppercase">{dayLabel(c.closedAt)}</span>
-          <span className="block truncate text-xs text-[var(--p-muted)]">
+          <span className="mt-0.5 block break-words text-xs leading-relaxed text-[var(--p-muted)]">
             {hhmm(c.openedAt)} – {hhmm(c.closedAt)}
             {shifts.length > 1 && ` · ${shifts.length} turnos`}
             {c.closedByName && ` · cerró ${c.closedByName}`}
           </span>
+          <span className="mt-1.5 block break-words text-xs leading-relaxed text-[var(--p-muted)]">{c.storeName} · {c.registerName}{c.reopenedFromId && " · Reapertura"}</span>
         </span>
         <span className="flex shrink-0 flex-col items-end gap-1">
           {sm && <span className="font-semibold tabular-nums">{euros(sm.totalCents)}</span>}
           <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${diffTone(diff)}`}>{diff === 0 ? "Cuadre perfecto" : diffLabel(diff)}</span>
         </span>
       </button>
-      <p className="mt-1 text-xs text-[var(--p-muted)]">{c.storeName} · {c.registerName}{c.reopenedFromId && " · Reapertura"}</p>
       {open && (
         <div className="mb-3 rounded-2xl bg-[var(--p-bg)] p-4">
           <JourneyActivity url={activityUrl} />
