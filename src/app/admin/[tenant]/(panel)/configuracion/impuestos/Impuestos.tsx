@@ -1,4 +1,5 @@
 "use client";
+import NoraSelect from "@/app/components/NoraSelect";
 
 import { useState } from "react";
 import { includedTax, readTax, TAX_RATES, type TaxSettings } from "@/app/lib/storePolicies";
@@ -36,13 +37,13 @@ function ImpuestosForm({ f, dirty, setForm, save }: { f: TaxSettings; dirty: boo
       >
         <label className="block max-w-xs text-xs text-[var(--p-muted)]">
           Tipo de IVA
-          <select value={f.rate} onChange={(e) => setForm({ ...f, rate: Number(e.target.value) })} className={input}>
+          <NoraSelect value={f.rate} onChange={(e) => setForm({ ...f, rate: Number(e.target.value) })} className={input}>
             {TAX_RATES.map((r) => (
               <option key={r} value={r}>
                 {r} %{r === 10 ? " (comida preparada)" : ""}
               </option>
             ))}
-          </select>
+          </NoraSelect>
         </label>
         <div className="mt-3 divide-y divide-[var(--p-line)]">
           <Toggle checked={f.showOnReceipt} onChange={(v) => setForm({ ...f, showOnReceipt: v })} label="Mostrar «IVA incluido» en la confirmación del pedido" hint={`Ejemplo: en un pedido de 20,00 € → IVA incluido (${f.rate} %): ${euros(includedTax(2000, f.rate))}`} />
