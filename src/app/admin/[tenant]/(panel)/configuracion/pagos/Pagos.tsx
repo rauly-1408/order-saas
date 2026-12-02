@@ -1,4 +1,5 @@
 "use client";
+import NoraSelect from "@/app/components/NoraSelect";
 
 import { useCallback, useEffect, useState } from "react";
 import { toast, useSaveBar } from "../ui";
@@ -117,10 +118,10 @@ export default function Pagos({ tenant }: { tenant: string }) {
               </label>
               <label className="text-xs text-[var(--p-muted)]">
                 Entorno
-                <select value={r.env} onChange={(e) => setR({ env: e.target.value === "live" ? "live" : "test" })} className={`${input} bg-transparent`}>
+                <NoraSelect value={r.env} onChange={(e) => setR({ env: e.target.value === "live" ? "live" : "test" })} className={`${input} bg-transparent`}>
                   <option value="test">Pruebas</option>
                   <option value="live">Real</option>
-                </select>
+                </NoraSelect>
               </label>
             </div>
             <label className="block text-xs text-[var(--p-muted)]">
