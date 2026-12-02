@@ -1,7 +1,7 @@
 "use client";
 
 import { ask } from "@/app/lib/dialog";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { daysSince, SEGMENT_LABEL, type Segment } from "@/app/lib/retention";
 import { card, euros, SEGMENT_STYLE, type CustomerRow, type Overview } from "./types";
 import ClienteFicha from "./ClienteFicha";
@@ -34,6 +34,9 @@ export default function Clientes({
 }) {
   const [filter, setFilter] = useState<Segment | null>(null);
   const [query, setQuery] = useState("");
+  const [pageSize, setPageSize] = useState<20 | 50>(20);
+  const [requestedPage, setRequestedPage] = useState(1);
+  const listStart = useRef<HTMLDivElement>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [ficha, setFicha] = useState<string | null>(null);
@@ -50,6 +53,17 @@ export default function Clientes({
         (!q || (c.name ?? "").toLowerCase().includes(q) || (qDigits.length >= 3 && c.phone.includes(qDigits)))
     );
   }, [data.customers, filter, query]);
+
+  const pageCount = Math.max(1, Math.ceil(rows.length / pageSize));
+  const page = Math.min(requestedPage, pageCount);
+  const start = (page - 1) * pageSize;
+  const pageRows = rows.slice(start, start + pageSize);
+
+  function changePage(next: number) {
+    setRequestedPage(next);
+    listStart.current?.focus({ preventScroll: true });
+    listStart.current?.scrollIntoView({ block: "start" });
+  }
 
   async function optOut(c: CustomerRow) {
     if (!(await ask(`¿Dar de baja a ${c.name ?? c.phone}? Dejará de recibir campañas.`))) return;
@@ -104,7 +118,10 @@ export default function Clientes({
           return (
             <button
               key={s.segment}
-              onClick={() => setFilter(active ? null : s.segment)}
+              onClick={() => {
+                setFilter(active ? null : s.segment);
+                setRequestedPage(1);
+              }}
               className={`p-lift p-press rounded-2xl p-4 text-left shadow-[0_1px_2px_rgba(0,0,0,0.04)] sm:p-5 ${
                 active ? "bg-[var(--p-brand)] text-white" : "bg-[var(--p-surface)]"
               }`}
@@ -120,7 +137,10 @@ export default function Clientes({
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <input
           value={query}
-          onChange={(e) => setQuery(e.target.value)}
+          onChange={(e) => {
+            setQuery(e.target.value);
+            setRequestedPage(1);
+          }}
           placeholder="Buscar por nombre o teléfono"
           className="w-full rounded-xl px-4 py-2.5 text-sm outline-none sm:max-w-xs"
         />
@@ -131,11 +151,31 @@ export default function Clientes({
 
       {error && <div className="rounded-2xl bg-[var(--p-accent-soft)] px-4 py-3 text-sm text-[var(--p-accent)]">{error}</div>}
 
+      <div ref={listStart} tabIndex={-1} aria-label="Resultados de clientes" className="flex scroll-mt-24 flex-wrap items-center justify-between gap-3 outline-none">
+        <p role="status" className="text-sm tabular-nums text-[var(--p-muted)]">
+          {rows.length ? `${start + 1}–${start + pageRows.length} de ${rows.length} clientes` : "0 clientes"}
+        </p>
+        <label className="flex items-center gap-2 text-sm text-[var(--p-muted)]">
+          Clientes por página
+          <select
+            value={pageSize}
+            onChange={(e) => {
+              setPageSize(e.target.value === "50" ? 50 : 20);
+              setRequestedPage(1);
+            }}
+            className="min-h-11 rounded-xl border border-[var(--p-line)] bg-[var(--p-surface)] px-3 text-[var(--p-ink)]"
+          >
+            <option value={20}>20</option>
+            <option value={50}>50</option>
+          </select>
+        </label>
+      </div>
+
       {rows.length === 0 ? (
         <p className={`${card} p-10 text-center text-sm text-[var(--p-muted)]`}>Ningún cliente coincide con la búsqueda.</p>
       ) : (
         <ul className={`${card} divide-y divide-[var(--p-line)] overflow-hidden`}>
-          {rows.map((c) => (
+          {pageRows.map((c) => (
             <li key={c.id} className="flex flex-col gap-2 px-4 py-4 sm:flex-row sm:items-center sm:gap-4 sm:px-5">
               <button type="button" onClick={() => setFicha(c.id)} className="flex min-w-0 flex-1 items-center gap-3 rounded-xl text-left" aria-label={`Ver la ficha de ${c.name ?? c.phone}`}>
                 <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-black/[0.04] text-sm font-semibold">
@@ -170,6 +210,19 @@ export default function Clientes({
             </li>
           ))}
         </ul>
+      )}
+      {pageCount > 1 && (
+        <nav aria-label="Paginación de clientes" className="flex flex-wrap items-center justify-center gap-2 sm:justify-end">
+          <button type="button" disabled={page === 1} onClick={() => changePage(page - 1)}
+            className="p-press min-h-11 rounded-xl border border-[var(--p-line)] bg-[var(--p-surface)] px-3 text-sm font-medium disabled:opacity-40">
+            Anterior
+          </button>
+          <span className="px-1 text-center text-sm tabular-nums text-[var(--p-muted)]">Página {page} de {pageCount}</span>
+          <button type="button" disabled={page === pageCount} onClick={() => changePage(page + 1)}
+            className="p-press min-h-11 rounded-xl border border-[var(--p-line)] bg-[var(--p-surface)] px-3 text-sm font-medium disabled:opacity-40">
+            Siguiente
+          </button>
+        </nav>
       )}
       {ficha && <ClienteFicha api={api} customerId={ficha} onClose={() => setFicha(null)} />}
     </div>
