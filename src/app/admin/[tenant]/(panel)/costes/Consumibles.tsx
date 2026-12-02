@@ -1,4 +1,5 @@
 "use client";
+import NoraSelect from "@/app/components/NoraSelect";
 
 import { ask } from "@/app/lib/dialog";
 import { useState } from "react";
@@ -195,11 +196,11 @@ export default function Consumibles({ data, api, onSaved }: { data: Overview; ap
               <span className={label}>Se compra en paquetes de</span>
               <div className="flex gap-2">
                 <input inputMode="decimal" value={form.packSize} onChange={(e) => set({ packSize: e.target.value })} className={`${input} w-24`} />
-                <select value={form.baseUnit} onChange={(e) => set({ baseUnit: e.target.value as BaseUnit })} className="rounded-lg border border-[var(--p-line)] px-2 py-2 text-sm">
+                <NoraSelect value={form.baseUnit} onChange={(e) => set({ baseUnit: e.target.value as BaseUnit })} className="rounded-lg border border-[var(--p-line)] px-2 py-2 text-sm">
                   {UNITS.map((u) => (
                     <option key={u.key} value={u.key}>{u.label}</option>
                   ))}
-                </select>
+                </NoraSelect>
               </div>
             </div>
             <label className="block">
@@ -211,12 +212,12 @@ export default function Consumibles({ data, api, onSaved }: { data: Overview; ap
             </label>
             <label className="block">
               <span className={label}>Proveedor</span>
-              <select value={form.supplierId} onChange={(e) => set({ supplierId: e.target.value })} className={input}>
+              <NoraSelect value={form.supplierId} onChange={(e) => set({ supplierId: e.target.value })} className={input}>
                 <option value="">Sin proveedor</option>
                 {data.suppliers.map((s) => (
                   <option key={s.id} value={s.id}>{s.name}</option>
                 ))}
-              </select>
+              </NoraSelect>
             </label>
             <label className="block">
               <span className={label}>Avisar cuando queden menos de ({unitWord(form.baseUnit)})</span>
