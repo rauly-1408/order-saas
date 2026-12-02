@@ -37,8 +37,8 @@ export function usePrintPreview(tenant: string) {
   }, []);
 
   const open = useCallback(
-    (t: Target) => {
-      if (skip.current) return void quickPrint(t);
+    (t: Target, forcePreview = false) => {
+      if (!forcePreview && skip.current) return void quickPrint(t);
       setTarget(t);
     },
     [quickPrint]
@@ -48,7 +48,7 @@ export function usePrintPreview(tenant: string) {
   const print = useCallback(
     (orderId: string, kind: Kind, label?: string) => {
       const api = `/api/admin/${tenant}/print/${orderId}`;
-      open({ key: `${orderId}-${kind}`, title: TITLE[kind], label, previewUrl: `${api}?kind=${kind}`, postUrl: api, body: { kind }, jobsUrl: (ids) => `${api}?jobs=${ids.join(",")}`, sent: `${TITLE[kind]} enviada a la impresora` });
+      open({ key: `${orderId}-${kind}`, title: TITLE[kind], label, previewUrl: `${api}?kind=${kind}`, postUrl: api, body: { kind }, jobsUrl: (ids) => `${api}?jobs=${ids.join(",")}`, sent: `${TITLE[kind]} enviada a la impresora` }, tenant === "demo" && kind === "RECEIPT");
     },
     [tenant, open]
   );
@@ -176,7 +176,8 @@ function PrintPreviewDialog({ target, onClose, onSkip, onLoaded }: { target: Tar
     return () => clearTimeout(t);
   }, [phase.step, onClose]);
 
-  const printers = items.map((i) => i.printer + (i.copies > 1 ? ` (${i.copies} copias)` : ""));
+  const printers = items.flatMap((i) => i.printer ? [i.printer + (i.copies > 1 ? ` (${i.copies} copias)` : "")] : []);
+  const previewOnly = items.length > 0 && !printers.length;
   const busy = phase.step === "sending" || phase.step === "waiting";
 
   return (
@@ -190,7 +191,7 @@ function PrintPreviewDialog({ target, onClose, onSkip, onLoaded }: { target: Tar
               {title}
               {label ? <span className="font-normal text-[var(--p-muted)]"> · {label}</span> : null}
             </h2>
-            <p className="text-xs text-[var(--p-muted)]">{printers.length ? `Se imprimirá en: ${printers.join(", ")}` : phase.step === "loading" ? "Preparando la vista previa…" : ""}</p>
+            <p className="text-xs text-[var(--p-muted)]">{printers.length ? `Se imprimirá en: ${printers.join(", ")}` : phase.step === "loading" ? "Preparando la vista previa…" : previewOnly ? "Vista previa · Sin impresora configurada" : ""}</p>
           </div>
           <button type="button" onClick={onClose} aria-label="Cerrar" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-black/[0.05] text-[var(--p-muted)] hover:bg-black/[0.08]">
             <svg viewBox="0 0 12 12" className="h-3 w-3" aria-hidden>
@@ -238,7 +239,7 @@ function PrintPreviewDialog({ target, onClose, onSkip, onLoaded }: { target: Tar
             <button type="button" onClick={onClose} className="p-press min-h-12 flex-1 rounded-full bg-black/[0.05] px-4 text-[15px] font-semibold hover:bg-black/[0.08]">
               Cerrar
             </button>
-            {!loadError && (
+            {!loadError && !previewOnly && (
               <button
                 ref={printBtn}
                 type="button"

@@ -209,7 +209,9 @@ export function renderKitchen(o: OrderForPrint, p: Printer, opts: KitchenOpts = 
 }
 
 // Ticket para el cliente: con precios, IVA incluido y datos del negocio.
-export function renderReceipt(o: OrderForPrint, p: Printer, opts: { drawer?: boolean; logo?: Raster | null } = {}): Uint8Array {
+type ReceiptFormat = Pick<Printer, "width" | "codepage" | "drawer">;
+
+export function renderReceipt(o: OrderForPrint, p: ReceiptFormat, opts: { drawer?: boolean; logo?: Raster | null } = {}): Uint8Array {
   const tz = tenantTimeZone(o.tenant.settings);
   const biz = readBusiness(o.tenant.settings);
   const tax = readTax(o.tenant.settings);
@@ -408,7 +410,7 @@ async function receiptModel(o: OrderForPrint): Promise<ReceiptModel> {
 
 // Ticket del cliente: dibujado como imagen (letra Inter, como Last.app). Si algo
 // falla al dibujarlo, sale el de texto de siempre: el ticket no se queda sin imprimir.
-export async function receiptBytes(o: OrderForPrint, p: Printer, opts: { drawer?: boolean } = {}): Promise<Uint8Array> {
+export async function receiptBytes(o: OrderForPrint, p: ReceiptFormat, opts: { drawer?: boolean } = {}): Promise<Uint8Array> {
   try {
     const r = await receiptImage(await receiptModel(o), p.width);
     const t = new Escpos({ width: p.width, codepage: p.codepage }).align("center");
@@ -500,12 +502,18 @@ export async function enqueueOrderPrints(orderId: string, kinds: ("KITCHEN" | "R
 
 // Vista previa de lo que saldría al reimprimir: una por impresora.
 // El QR (factura VeriFactu) va ya dibujado en SVG para no cargar la librería en el navegador.
-export type PrintPreviewItem = { printer: string; width: number; copies: number; preview: Preview };
+export type PrintPreviewItem = { printer: string | null; width: number; copies: number; preview: Preview };
 export async function previewOrderPrint(orderId: string, kind: "KITCHEN" | "RECEIPT"): Promise<{ skipPreview: boolean; items: PrintPreviewItem[] } | null> {
   const r = await orderPrints(orderId, [kind], { reprint: true });
   if (!r) return null;
+  const demoReceipt = r.order.tenant.slug === "demo" && kind === "RECEIPT";
+  const previews: (Omit<PrintPreviewItem, "preview"> & { data: Uint8Array })[] = r.prints.map(({ printer, copies, data }) => ({ printer: printer.name, width: printer.width, copies, data }));
+  if (demoReceipt && !previews.length) {
+    const format = { width: 48, codepage: "cp858", drawer: false } satisfies ReceiptFormat;
+    previews.push({ printer: null, width: format.width, copies: 1, data: await receiptBytes(r.order, format, { drawer: false }) });
+  }
   const items = await Promise.all(
-    r.prints.map(async (x) => {
+    previews.map(async (x) => {
       const pv = previewEscpos(x.data);
       const lines = await Promise.all(
         pv.lines.map(async (l) => {
@@ -514,10 +522,10 @@ export async function previewOrderPrint(orderId: string, kind: "KITCHEN" | "RECE
           return l;
         })
       );
-      return { printer: x.printer.name, width: x.printer.width, copies: x.copies, preview: { ...pv, lines } };
+      return { printer: x.printer, width: x.width, copies: x.copies, preview: { ...pv, lines } };
     })
   );
-  return { skipPreview: readPrinting(r.order.tenant.settings).skipPreview, items };
+  return { skipPreview: !demoReceipt && readPrinting(r.order.tenant.settings).skipPreview, items };
 }
 
 // Al entrar un pedido (ya pagado si era online): comanda; y ticket si se cobró en la Caja.
