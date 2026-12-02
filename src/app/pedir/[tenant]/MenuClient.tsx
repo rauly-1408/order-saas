@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 "use client";
+import NoraSelect from "@/app/components/NoraSelect";
 
 import { mixBg } from "@/app/lib/cssCompat";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -546,7 +547,7 @@ export default function MenuClient({ tenant, tenantName, categories: initialCate
           <label className="mx-auto flex max-w-7xl items-center gap-2 sm:px-4">
             <span aria-hidden>📍</span>
             <span className="shrink-0 font-semibold">{T.yourStore}:</span>
-            <select
+            <NoraSelect
               value={storeId ?? ""}
               onChange={(e) => setStore(e.target.value)}
               className="min-w-0 flex-1 truncate rounded-full bg-transparent px-2 py-1 font-semibold sm:flex-none"
@@ -558,7 +559,7 @@ export default function MenuClient({ tenant, tenantName, categories: initialCate
                   {st.address ? ` · ${st.address}` : ""}
                 </option>
               ))}
-            </select>
+            </NoraSelect>
           </label>
         </div>
       )}
