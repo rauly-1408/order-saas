@@ -1,4 +1,5 @@
 "use client";
+import NoraSelect from "@/app/components/NoraSelect";
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 
@@ -138,12 +139,12 @@ export default function RepartidorPortal({ tenant }: { tenant: string }) {
                 <ul className="mt-3 border-t border-slate-100 pt-3 text-sm text-slate-600">{order.items.map((item) => <li key={item.id}>{item.quantity}× {item.productName}</li>)}</ul>
                 {order.status === "DELIVERING" && order.paymentStatus !== "PAID" && order.paymentStatus !== "REFUNDED" && (
                   <label className="mt-4 block text-sm font-medium text-slate-700">¿Cómo has cobrado?
-                    <select value={paymentChoices[order.id] ?? ""} onChange={(e) => setPaymentChoices((current) => ({ ...current, [order.id]: e.target.value as "CASH" | "CARD_TERMINAL" | "BIZUM" }))} className="mt-2 w-full rounded-xl border border-slate-300 bg-white px-3 py-3">
+                    <NoraSelect value={paymentChoices[order.id] ?? ""} onChange={(e) => setPaymentChoices((current) => ({ ...current, [order.id]: e.target.value as "CASH" | "CARD_TERMINAL" | "BIZUM" }))} className="mt-2 w-full rounded-xl border border-slate-300 bg-white px-3 py-3">
                       <option value="">Selecciona la forma de pago</option>
                       <option value="CASH">Efectivo</option>
                       <option value="CARD_TERMINAL">Tarjeta (TPV)</option>
                       <option value="BIZUM">Bizum</option>
-                    </select>
+                    </NoraSelect>
                   </label>
                 )}
                 <button disabled={busy === order.id || (order.status === "DELIVERING" && order.paymentStatus !== "PAID" && order.paymentStatus !== "REFUNDED" && !paymentChoices[order.id])} onClick={() => void updateOrder(order, order.status === "READY" ? "DELIVERING" : "DELIVERED", paymentChoices[order.id])} className="mt-4 w-full rounded-xl bg-slate-900 px-4 py-3 font-semibold text-white disabled:opacity-50">{busy === order.id ? "Actualizando…" : order.status === "READY" ? "Recoger pedido" : "Marcar como entregado"}</button>
