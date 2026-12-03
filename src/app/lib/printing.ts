@@ -466,9 +466,14 @@ async function loadOrder(orderId: string): Promise<OrderForPrint | null> {
 // Lo que sale de cada impresora para la comanda y/o el ticket de un pedido.
 // Lo usan la cola (enqueueOrderPrints) y la vista previa, así que coinciden siempre.
 type OrderPrint = { kind: "KITCHEN" | "RECEIPT"; printer: Printer; data: Uint8Array; copies: number };
-async function orderPrints(orderId: string, kinds: ("KITCHEN" | "RECEIPT")[], opts: { reprint?: boolean; drawer?: boolean } = {}): Promise<{ order: OrderForPrint; prints: OrderPrint[] } | null> {
+async function orderPrints(orderId: string, kinds: ("KITCHEN" | "RECEIPT")[], opts: { reprint?: boolean; drawer?: boolean; issuedTicketId?: string | null } = {}): Promise<{ order: OrderForPrint; prints: OrderPrint[] } | null> {
   const o = await loadOrder(orderId);
   if (!o) return null;
+  if (opts.issuedTicketId) {
+    const issued = o.invoices.find((invoice) => invoice.id === opts.issuedTicketId && invoice.invoiceType === "F2");
+    if (!issued) return null;
+    o.invoices = [issued];
+  }
   const cfg = readPrinting(o.tenant.settings);
   if (!cfg.agentToken || !cfg.printers.length) return { order: o, prints: [] };
   const prints: OrderPrint[] = [];
@@ -505,12 +510,13 @@ export async function enqueueOrderPrints(orderId: string, kinds: ("KITCHEN" | "R
 // Vista previa de lo que saldría al reimprimir: una por impresora.
 // El QR (factura VeriFactu) va ya dibujado en SVG para no cargar la librería en el navegador.
 export type PrintPreviewItem = { printer: string | null; width: number; copies: number; preview: Preview };
-export async function previewOrderPrint(orderId: string, kind: "KITCHEN" | "RECEIPT"): Promise<{ skipPreview: boolean; items: PrintPreviewItem[] } | null> {
-  const r = await orderPrints(orderId, [kind], { reprint: true });
+export async function previewOrderPrint(orderId: string, kind: "KITCHEN" | "RECEIPT", options: { issuedTicketId?: string | null } = {}): Promise<{ skipPreview: boolean; items: PrintPreviewItem[] } | null> {
+  const r = await orderPrints(orderId, [kind], { reprint: true, issuedTicketId: options.issuedTicketId });
   if (!r) return null;
   const demo = r.order.tenant.slug === "demo";
+  const issuedTicket = kind === "RECEIPT" && Boolean(options.issuedTicketId);
   const previews: (Omit<PrintPreviewItem, "preview"> & { data: Uint8Array })[] = r.prints.map(({ printer, copies, data }) => ({ printer: printer.name, width: printer.width, copies, data }));
-  if (demo && !previews.length) {
+  if ((demo || issuedTicket) && !previews.length) {
     const data = kind === "KITCHEN"
       ? renderKitchen(r.order, DEMO_PAPER)
       : await receiptBytes(r.order, DEMO_PAPER, { drawer: false });
@@ -529,7 +535,7 @@ export async function previewOrderPrint(orderId: string, kind: "KITCHEN" | "RECE
       return { printer: x.printer, width: x.width, copies: x.copies, preview: { ...pv, lines } };
     })
   );
-  return { skipPreview: !demo && readPrinting(r.order.tenant.settings).skipPreview, items };
+  return { skipPreview: !demo && !issuedTicket && readPrinting(r.order.tenant.settings).skipPreview, items };
 }
 
 // Al entrar un pedido (ya pagado si era online): comanda; y ticket si se cobró en la Caja.

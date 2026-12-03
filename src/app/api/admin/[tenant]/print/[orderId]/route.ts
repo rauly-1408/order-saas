@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/app/lib/prisma";
-import { getSessionFromRequest } from "@/app/lib/auth";
+import { denyUnlessArea, getSessionFromRequest } from "@/app/lib/auth";
 import { enqueueOrderPrintJobs, previewOrderPrint } from "@/app/lib/printing";
 
 export const runtime = "nodejs";
@@ -23,7 +23,7 @@ async function ctx(req: NextRequest) {
   const order = await prisma.order.findFirst({ where: { id: orderId, tenantId: tenant.id }, select: { id: true, storeId: true } });
   if (!order) return { error: NextResponse.json({ error: "Pedido no encontrado" }, { status: 404 }) };
   if (session.storeId && session.storeId !== order.storeId) return { error: NextResponse.json({ error: "Este pedido es de otro local" }, { status: 403 }) };
-  return { tenantId: tenant.id, order };
+  return { tenantId: tenant.id, order, session };
 }
 const kindOf = (v: unknown) => (v === "RECEIPT" ? "RECEIPT" : "KITCHEN");
 const noPrinter = (kind: "KITCHEN" | "RECEIPT") => (kind === "KITCHEN" ? "No hay ninguna impresora de comandas configurada" : "No hay ninguna impresora de tickets configurada");
@@ -39,7 +39,17 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ jobs });
     }
     const kind = kindOf(q.get("kind"));
-    const r = await previewOrderPrint(c.order.id, kind);
+    const ticketId = q.get("ticket");
+    if (ticketId) {
+      const denied = denyUnlessArea(c.session, "facturas");
+      if (denied) return denied;
+      const issued = await prisma.invoice.findFirst({
+        where: { id: ticketId, orderId: c.order.id, tenantId: c.tenantId, invoiceType: "F2", ...(c.session.storeId ? { storeId: c.session.storeId } : {}) },
+        select: { id: true },
+      });
+      if (!issued || kind !== "RECEIPT") return NextResponse.json({ error: "Ticket no encontrado" }, { status: 404 });
+    }
+    const r = await previewOrderPrint(c.order.id, kind, { issuedTicketId: ticketId });
     if (!r?.items.length) return NextResponse.json({ error: noPrinter(kind) }, { status: 400 });
     return NextResponse.json(r);
   } catch (err) {

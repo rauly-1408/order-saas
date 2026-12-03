@@ -95,7 +95,7 @@ export async function GET(req: NextRequest) {
       orderBy: { chainIndex: "desc" },
       skip: (page - 1) * 100,
       take: 101,
-      select: { id: true, invoiceType: true, aeatStatus: true, numSerie: true, issueDate: true, totalCents: true, recipientName: true, recipientNif: true, order: { select: { orderNumber: true } } },
+      select: { id: true, orderId: true, invoiceType: true, aeatStatus: true, numSerie: true, issueDate: true, totalCents: true, recipientName: true, recipientNif: true, order: { select: { orderNumber: true } } },
     });
     await employeeOperation(c.session, c.tenant.id, c.storeId, "INVOICE_LIST");
     return NextResponse.json({ ...base, recent: recent.slice(0, 100), hasMore: recent.length > 100 });
