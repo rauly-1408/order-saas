@@ -27,7 +27,7 @@ const documentLabel = (type: string) => ({ F2: "Ticket", F1: "Factura", F3: "Fac
 const FIELD = "mt-1 min-h-11 min-w-0 max-w-full w-full rounded-xl border border-[var(--p-line)] bg-[var(--p-surface)] px-3 text-[15px]";
 const CARD = "rounded-2xl bg-[var(--p-surface)] p-4 shadow-[0_1px_2px_rgba(0,0,0,0.04)] sm:p-5";
 
-export default function FacturasClient({ tenant, initialOrder, initialTicket }: { tenant: string; initialOrder: string | null; initialTicket: string | null }) {
+export default function FacturasClient({ tenant, initialOrder, initialTicket, initialHistoryType }: { tenant: string; initialOrder: string | null; initialTicket: string | null; initialHistoryType: "all" | "F2" | "F1" | "R" }) {
   const api = `/api/admin/${tenant}/facturas`;
   const router = useRouter();
   const [info, setInfo] = useState<Lookup | null>(null);
@@ -54,7 +54,7 @@ export default function FacturasClient({ tenant, initialOrder, initialTicket }: 
     finally { if (historyRequest.current === controller) { historyRequest.current = null; setLoadingMore(false); } }
   }
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
-  const [historyType, setHistoryType] = useState("all");
+  const [historyType, setHistoryType] = useState<string>(initialHistoryType);
   const [historyQuery, setHistoryQuery] = useState("");
   const [historyDate, setHistoryDate] = useState("");
   const history = info?.recent ?? [];
