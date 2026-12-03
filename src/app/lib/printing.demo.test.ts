@@ -16,7 +16,7 @@ import { prisma } from "@/app/lib/prisma";
 import { enqueueCashReport, enqueueOrderPrintJobs, previewCashReport, previewOrderPrint } from "@/app/lib/printing";
 
 const load = vi.mocked(prisma.order.findUnique);
-function order(slug: string, printing = { skipPreview: true }) {
+function order(slug: string, printing = { skipPreview: true }, invoices: unknown[] = []) {
   load.mockResolvedValue({
     id: "order-id",
     tenantId: "tenant-id",
@@ -24,7 +24,7 @@ function order(slug: string, printing = { skipPreview: true }) {
     tenant: { name: "Restaurante de prueba", slug, settings: { printing } },
     store: { address: null, phone: null },
     table: null,
-    invoices: [],
+    invoices,
     createdAt: new Date("2026-12-02T18:00:00Z"),
     orderNumber: 6,
     source: "ONLINE",
@@ -58,6 +58,27 @@ describe("Vista previa del ticket de la demo", () => {
     order("otro-restaurante");
     expect((await previewOrderPrint("order-id", "RECEIPT"))?.items).toEqual([]);
   });
+});
+
+it("consulta el ticket emitido indicado sin impresora ni impresión automática", async () => {
+  order("estafeten", { skipPreview: true }, [{
+    id: "ticket-id",
+    invoiceType: "F2",
+    numSerie: "T2026-000006",
+    issueDate: "02-12-2026",
+    taxRate: 10,
+    taxCents: 118,
+    baseCents: 1182,
+    totalCents: 1300,
+    environment: "PRUEBAS",
+  }]);
+
+  const result = await previewOrderPrint("order-id", "RECEIPT", { issuedTicketId: "ticket-id" });
+  expect(result?.skipPreview).toBe(false);
+  expect(result?.items[0]).toMatchObject({ printer: null, width: 48 });
+  expect(result?.items[0].preview.lines.length).toBeGreaterThan(0);
+  expect(await previewOrderPrint("order-id", "RECEIPT", { issuedTicketId: "otro-ticket" })).toBeNull();
+  expect(prisma.printJob.createManyAndReturn).not.toHaveBeenCalled();
 });
 
 describe("Vista previa de cierres de la demo", () => {

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { usePrintPreview } from "../PrintPreview";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 
@@ -19,7 +20,7 @@ type OrderInfo = {
   items: { quantity: number; productName: string }[];
   invoices: { id: string; invoiceType: string; numSerie: string; recipientName: string | null }[];
 };
-type Recent = { id: string; invoiceType: string; aeatStatus: string | null; numSerie: string; issueDate: string; totalCents: number; recipientName: string | null; recipientNif: string | null; order: { orderNumber: number | null } };
+type Recent = { id: string; orderId: string; invoiceType: string; aeatStatus: string | null; numSerie: string; issueDate: string; totalCents: number; recipientName: string | null; recipientNif: string | null; order: { orderNumber: number | null } };
 type Lookup = { enabled: boolean; email: boolean; order?: OrderInfo | null; recent?: Recent[]; hasMore?: boolean; error?: string };
 
 const euros = (c: number) => new Intl.NumberFormat("es-ES", { style: "currency", currency: "EUR" }).format(c / 100);
@@ -30,6 +31,7 @@ const CARD = "rounded-2xl bg-[var(--p-surface)] p-4 shadow-[0_1px_2px_rgba(0,0,0
 export default function FacturasClient({ tenant, initialOrder, initialTicket, initialHistoryType }: { tenant: string; initialOrder: string | null; initialTicket: string | null; initialHistoryType: "all" | "F2" | "F1" | "R" }) {
   const api = `/api/admin/${tenant}/facturas`;
   const router = useRouter();
+  const printer = usePrintPreview(tenant);
   const [info, setInfo] = useState<Lookup | null>(null);
   const [creating, setCreating] = useState(Boolean(initialOrder || initialTicket));
   const [showFilters, setShowFilters] = useState(false);
@@ -288,26 +290,31 @@ export default function FacturasClient({ tenant, initialOrder, initialTicket, in
           <div className="flex flex-col items-center px-6 pb-12 pt-8 text-center"><div className="mb-4 grid h-14 w-14 place-items-center rounded-2xl bg-[var(--p-bg)] text-[var(--p-muted)]"><svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6"/></svg></div><p className="font-semibold">{historyQuery || historyDate || historyType !== "all" ? "Sin resultados" : "Todavía no hay documentos"}</p><p className="mt-1 max-w-xs text-sm text-[var(--p-muted)]">{historyQuery || historyDate || historyType !== "all" ? "Prueba con otros filtros o términos de búsqueda." : "Los tickets y facturas emitidos aparecerán aquí automáticamente."}</p></div>
         ) : (
           <ul className="mt-2 divide-y divide-[var(--p-line)] border-t border-[var(--p-line)]">
-            {history.map((r) => (
-              <li key={r.id} className={selecting ? "flex items-center pl-4" : "flex items-center"}>
-                {selecting && <input type="checkbox" className="h-5 w-5 shrink-0" aria-label={`Seleccionar ${r.numSerie}`} checked={selectedIds.includes(r.id)} onChange={e => setSelectedIds(old => e.target.checked ? [...old, r.id] : old.filter(id => id !== r.id))} />}
-                <Link href={`/admin/${tenant}/factura/${r.id}`} className="flex min-w-0 flex-1 min-h-14 items-center gap-3 px-4 py-2.5 hover:bg-black/[0.02] sm:px-5">
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate font-semibold">{r.recipientName || documentLabel(r.invoiceType)}</span>
-                    <span className="block truncate text-xs text-[var(--p-muted)]">
-                      {r.numSerie} · {documentLabel(r.invoiceType)} · {String(r.issueDate).slice(0, 10)}{r.recipientNif ? ` · NIF ${r.recipientNif}` : ""}{r.aeatStatus ? ` · ${r.aeatStatus}` : ""}
-                    </span>
+            {history.map((r) => {
+              const rowClass = "flex min-w-0 flex-1 min-h-14 items-center gap-3 px-4 py-2.5 text-left hover:bg-black/[0.02] sm:px-5";
+              const content = <>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate font-semibold">{r.invoiceType === "F2" ? "Ticket" : r.recipientName || documentLabel(r.invoiceType)}</span>
+                  <span className="block truncate text-xs text-[var(--p-muted)]">
+                    {r.numSerie} · {documentLabel(r.invoiceType)} · {String(r.issueDate).slice(0, 10)}{r.recipientNif ? ` · NIF ${r.recipientNif}` : ""}{r.aeatStatus ? ` · ${r.aeatStatus}` : ""}
                   </span>
-                  <span className="shrink-0 font-semibold tabular-nums">{euros(r.totalCents)}</span>
-                </Link>
-              </li>
-            ))}
+                </span>
+                <span className="shrink-0 font-semibold tabular-nums">{euros(r.totalCents)}</span>
+              </>;
+              return <li key={r.id} className={selecting ? "flex items-center pl-4" : "flex items-center"}>
+                {selecting && <input type="checkbox" className="h-5 w-5 shrink-0" aria-label={`Seleccionar ${r.numSerie}`} checked={selectedIds.includes(r.id)} onChange={e => setSelectedIds(old => e.target.checked ? [...old, r.id] : old.filter(id => id !== r.id))} />}
+                {r.invoiceType === "F2" && r.orderId ? (
+                  <button type="button" className={rowClass} onClick={() => printer.showIssuedTicket(r.orderId, r.id, r.numSerie)}>{content}</button>
+                ) : <Link href={`/admin/${tenant}/factura/${r.id}`} className={rowClass}>{content}</Link>}
+              </li>;
+            })}
           </ul>
         )}
         {historyError && <p role="alert" className="px-4 py-2 text-sm">{historyError}</p>}
         {info?.hasMore && <div className="p-4"><button type="button" disabled={loadingMore} onClick={loadMore} className="min-h-11 rounded-full border px-5 text-sm">{loadingMore ? "Cargando…" : "Cargar más documentos"}</button></div>}
       </section>
       </>}
+      {printer.node}
     </div>
   );
 }

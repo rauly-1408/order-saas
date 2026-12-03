@@ -19,7 +19,7 @@ const TITLE: Record<Kind, string> = { KITCHEN: "Comanda", RECEIPT: "Ticket" };
 // Un informe de caja ya cerrado: el del día (Z) o el de un turno (X).
 export type CashReportRef = { sessionId: string; detailed?: boolean } | { shiftId: string };
 // Qué se imprime: de dónde sale la vista previa, cómo se manda y cómo se sigue.
-type Target = { key: string; title: string; label?: string; previewUrl: string; postUrl: string; body: Record<string, unknown>; jobsUrl: (ids: string[]) => string; sent: string };
+type Target = { readOnly?: boolean; key: string; title: string; label?: string; previewUrl: string; postUrl: string; body: Record<string, unknown>; jobsUrl: (ids: string[]) => string; sent: string };
 const POLL_MS = 1500;
 const SLOW_MS = 15_000; // sin noticias del agente: probablemente el PC del local está apagado
 const GIVE_UP_MS = 60_000;
@@ -52,6 +52,12 @@ export function usePrintPreview(tenant: string) {
     },
     [tenant, open]
   );
+
+  const showIssuedTicket = useCallback((orderId: string, ticketId: string, label: string) => {
+    const api = `/api/admin/${tenant}/print/${orderId}`;
+    const params = new URLSearchParams({ kind: "RECEIPT", ticket: ticketId });
+    setTarget({ readOnly: true, key: ticketId, title: TITLE.RECEIPT, label, previewUrl: `${api}?${params}`, postUrl: api, body: { kind: "RECEIPT" }, jobsUrl: (ids) => `${api}?jobs=${ids.join(",")}`, sent: "Ticket enviado a la impresora" });
+  }, [tenant]);
 
   // Cierre de caja: el del día (resumen o detallado) o un turno.
   const printReport = useCallback(
@@ -98,7 +104,7 @@ export function usePrintPreview(tenant: string) {
     // En la raíz del panel (lleva los colores del restaurante), fuera de la página animada.
     document.querySelector(".panel") ?? document.body
   );
-  return { print, printReport, node };
+  return { print, showIssuedTicket, printReport, node };
 }
 
 function PrintPreviewDialog({ target, onClose, onSkip, onLoaded }: { target: Target; onClose: () => void; onSkip: () => void; onLoaded: () => void }) {
@@ -120,7 +126,7 @@ function PrintPreviewDialog({ target, onClose, onSkip, onLoaded }: { target: Tar
         setPhase({ step: "ready" });
         return;
       }
-      if (data.skipPreview) return onSkip();
+      if (!target.readOnly && data.skipPreview) return onSkip();
       onLoaded();
       setItems(data.items);
       setPhase({ step: "ready" });
@@ -133,8 +139,8 @@ function PrintPreviewDialog({ target, onClose, onSkip, onLoaded }: { target: Tar
 
   // «Imprimir» listo para tocar o pulsar Intro; Escape cierra.
   useEffect(() => {
-    if (phase.step === "ready" && items.length) printBtn.current?.focus();
-  }, [phase.step, items.length]);
+    if (phase.step === "ready" && items.length && !target.readOnly) printBtn.current?.focus();
+  }, [phase.step, items.length, target.readOnly]);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     window.addEventListener("keydown", onKey);
@@ -191,7 +197,7 @@ function PrintPreviewDialog({ target, onClose, onSkip, onLoaded }: { target: Tar
               {title}
               {label ? <span className="font-normal text-[var(--p-muted)]"> · {label}</span> : null}
             </h2>
-            <p className="text-xs text-[var(--p-muted)]">{printers.length ? `Se imprimirá en: ${printers.join(", ")}` : phase.step === "loading" ? "Preparando la vista previa…" : previewOnly ? "Vista previa · Sin impresora configurada" : ""}</p>
+            <p className="text-xs text-[var(--p-muted)]">{printers.length && !target.readOnly ? `Se imprimirá en: ${printers.join(", ")}` : phase.step === "loading" ? "Preparando la vista previa…" : target.readOnly ? "Ticket emitido" : previewOnly ? "Vista previa · Sin impresora configurada" : ""}</p>
           </div>
           <button type="button" onClick={onClose} aria-label="Cerrar" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-black/[0.05] text-[var(--p-muted)] hover:bg-black/[0.08]">
             <svg viewBox="0 0 12 12" className="h-3 w-3" aria-hidden>
@@ -239,7 +245,7 @@ function PrintPreviewDialog({ target, onClose, onSkip, onLoaded }: { target: Tar
             <button type="button" onClick={onClose} className="p-press min-h-12 flex-1 rounded-full bg-black/[0.05] px-4 text-[15px] font-semibold hover:bg-black/[0.08]">
               Cerrar
             </button>
-            {!loadError && !previewOnly && (
+            {!loadError && !previewOnly && !target.readOnly && (
               <button
                 ref={printBtn}
                 type="button"
