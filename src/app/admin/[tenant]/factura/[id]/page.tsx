@@ -13,7 +13,7 @@ import InvoiceActions from "./InvoiceActions";
 // Ver docs/VERIFACTU.md
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Factura", robots: { index: false, follow: false } };
+export const metadata: Metadata = { title: "Facturas y tickets", robots: { index: false, follow: false } };
 
 export default async function FacturaPage({ params }: { params: Promise<{ tenant: string; id: string }> }) {
   const { tenant, id } = await params;
@@ -22,21 +22,39 @@ export default async function FacturaPage({ params }: { params: Promise<{ tenant
   const t = await prisma.tenant.findUnique({ where: { slug: tenant }, select: { id: true } });
   if (!t || (session.role !== "SUPERADMIN" && session.tenantId !== t.id)) redirect(`/admin/${tenant}/login`);
   if (!accessOf(session).facturas) redirect(`/admin/${tenant}/${accessOf(session).home}`);
-  const record = await prisma.invoice.findFirst({ where: { id, tenantId: t.id, ...(session.storeId ? { storeId: session.storeId } : {}) }, select: { id: true, invoiceType: true, numSerie: true, issueDate: true, issuerName: true, issuerNif: true, recipientName: true, recipientNif: true, baseCents: true, taxCents: true, totalCents: true, taxRate: true, qrUrl: true, environment: true, mode: true, rectifiedInvoiceId: true } });
+  const record = await prisma.invoice.findFirst({ where: { id, tenantId: t.id, ...(session.storeId ? { storeId: session.storeId } : {}) }, select: { id: true, invoiceType: true, numSerie: true, issueDate: true, issuerName: true, issuerNif: true, recipientName: true, recipientNif: true, baseCents: true, taxCents: true, totalCents: true, taxRate: true, qrUrl: true, environment: true, mode: true, rectifiedInvoiceId: true, orderId: true } });
   if (!record) notFound();
   if (["F2", "R1", "R5"].includes(record.invoiceType)) {
+    const ticket = record.invoiceType === "F2";
+    const order = ticket ? await prisma.order.findFirst({
+      where: { id: record.orderId, tenantId: t.id, ...(session.storeId ? { storeId: session.storeId } : {}) },
+      select: { orderNumber: true, items: { orderBy: { createdAt: "asc" }, select: { id: true, productName: true, quantity: true, totalCents: true } } },
+    }) : null;
     const original = record.rectifiedInvoiceId ? await prisma.invoice.findFirst({ where: { id: record.rectifiedInvoiceId, tenantId: t.id }, select: { numSerie: true } }) : null;
     const qr = tenant === "estafeten" && record.environment === "PRUEBAS" ? null : await QRCode.toString(record.qrUrl, { type: "svg", errorCorrectionLevel: "M", margin: 0, width: 110 });
     return <main className="min-h-screen bg-neutral-100 px-4 py-6 text-neutral-900 print:bg-white print:p-0">
-      <InvoiceActions tenant={tenant} id={record.id} canEmail={false} />
-      <article className="mx-auto max-w-[210mm] rounded-2xl bg-white p-6 shadow-sm print:shadow-none">
-        <h1 className="text-2xl font-bold">{record.invoiceType === "F2" ? "Factura simplificada" : "Factura rectificativa"}</h1>
+      <InvoiceActions tenant={tenant} id={record.id} canEmail={false} historyType={ticket ? "F2" : "R"} />
+      <article className={`mx-auto rounded-2xl bg-white p-6 shadow-sm print:shadow-none ${ticket ? "max-w-sm" : "max-w-[210mm]"}`}>
+        <h1 className="text-2xl font-bold">{ticket ? "Ticket" : record.invoiceType === "R5" ? "Ticket rectificativo" : "Factura rectificativa"}</h1>
         <p className="text-sm">{record.numSerie} · {record.issueDate}</p>
         <p className="mt-4 font-semibold">{record.issuerName}</p><p>NIF {record.issuerNif}</p>
         {record.recipientName && <p className="mt-4">{record.recipientName} · {record.recipientNif}</p>}
         {original && <p className="mt-4">Rectifica: {original.numSerie}</p>}
-        <p className="mt-4 text-sm font-medium">Consulta de registro fiscal · No sustituye al documento original</p>
+        {ticket && order && (
+          <section aria-label="Detalle del pedido" className="mt-4 border-t border-dashed pt-3 text-sm">
+            <h2 className="font-semibold">{order.orderNumber == null ? "Detalle del pedido" : `Pedido nº ${order.orderNumber}`}</h2>
+            <ul className="mt-2 space-y-2">
+              {order.items.map((item) => (
+                <li key={item.id} className="flex justify-between gap-3">
+                  <span className="min-w-0 break-words">{item.quantity} × {item.productName}</span>
+                  <span className="shrink-0 tabular-nums">{euros(item.totalCents)}</span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
         <dl className="mt-4 space-y-2"><div className="flex justify-between"><dt>Base imponible</dt><dd>{euros(record.baseCents)}</dd></div><div className="flex justify-between"><dt>IVA {record.taxRate} %</dt><dd>{euros(record.taxCents)}</dd></div><div className="flex justify-between border-t pt-2 font-bold"><dt>Total</dt><dd>{euros(record.totalCents)}</dd></div></dl>
+        <p className="mt-4 text-xs text-neutral-600">Consulta de registro fiscal · No sustituye al documento original</p>
         {qr ? <div className="mt-6 flex items-center gap-3"><div aria-hidden dangerouslySetInnerHTML={{ __html: qr }} /><p className="text-xs">{record.mode === "VERIFACTU" ? "VERI*FACTU · QR de cotejo de la AEAT" : "QR de cotejo de la AEAT"}</p></div> : <p className="mt-4 text-xs text-neutral-600">Registro de pruebas · No válido como factura fiscal</p>}
       </article>
     </main>;
@@ -49,7 +67,7 @@ export default async function FacturaPage({ params }: { params: Promise<{ tenant
 
   return (
     <main className="min-h-screen bg-neutral-100 px-4 py-6 text-neutral-900 print:bg-white print:p-0">
-      <InvoiceActions tenant={tenant} id={doc.id} canEmail={emailConfigured()} />
+      <InvoiceActions tenant={tenant} id={doc.id} canEmail={emailConfigured()} historyType="F1" />
       <article className="mx-auto max-w-[210mm] rounded-2xl bg-white p-6 shadow-sm sm:p-10 print:max-w-none print:rounded-none print:p-0 print:shadow-none">
         <header className="flex flex-wrap items-start justify-between gap-6">
           <div>
