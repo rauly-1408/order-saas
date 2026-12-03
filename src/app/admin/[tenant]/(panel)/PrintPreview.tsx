@@ -53,10 +53,10 @@ export function usePrintPreview(tenant: string) {
     [tenant, open]
   );
 
-  const showIssuedTicket = useCallback((orderId: string, ticketId: string, label: string) => {
+  const showIssuedTicket = useCallback((orderId: string, ticketId: string | null, label: string) => {
     const api = `/api/admin/${tenant}/print/${orderId}`;
-    const params = new URLSearchParams({ kind: "RECEIPT", ticket: ticketId });
-    setTarget({ readOnly: true, key: ticketId, title: TITLE.RECEIPT, label, previewUrl: `${api}?${params}`, postUrl: api, body: { kind: "RECEIPT" }, jobsUrl: (ids) => `${api}?jobs=${ids.join(",")}`, sent: "Ticket enviado a la impresora" });
+    const params = new URLSearchParams(ticketId ? { kind: "RECEIPT", ticket: ticketId } : { kind: "RECEIPT", sale: "1" });
+    setTarget({ readOnly: true, key: ticketId ?? orderId, title: TITLE.RECEIPT, label, previewUrl: `${api}?${params}`, postUrl: api, body: { kind: "RECEIPT" }, jobsUrl: (ids) => `${api}?jobs=${ids.join(",")}`, sent: "Ticket enviado a la impresora" });
   }, [tenant]);
 
   // Cierre de caja: el del día (resumen o detallado) o un turno.

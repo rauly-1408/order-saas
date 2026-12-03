@@ -20,7 +20,7 @@ type OrderInfo = {
   items: { quantity: number; productName: string }[];
   invoices: { id: string; invoiceType: string; numSerie: string; recipientName: string | null }[];
 };
-type Recent = { id: string; orderId: string; invoiceType: string; aeatStatus: string | null; numSerie: string; issueDate: string; totalCents: number; recipientName: string | null; recipientNif: string | null; order: { orderNumber: number | null } };
+type Recent = { id: string; orderId: string; saleTicket?: boolean; invoiceType: string; aeatStatus: string | null; numSerie: string; issueDate: string; totalCents: number; recipientName: string | null; recipientNif: string | null; order: { orderNumber: number | null } };
 type Lookup = { enabled: boolean; email: boolean; order?: OrderInfo | null; recent?: Recent[]; hasMore?: boolean; error?: string };
 
 const euros = (c: number) => new Intl.NumberFormat("es-ES", { style: "currency", currency: "EUR" }).format(c / 100);
@@ -304,7 +304,7 @@ export default function FacturasClient({ tenant, initialOrder, initialTicket, in
               return <li key={r.id} className={selecting ? "flex items-center pl-4" : "flex items-center"}>
                 {selecting && <input type="checkbox" className="h-5 w-5 shrink-0" aria-label={`Seleccionar ${r.numSerie}`} checked={selectedIds.includes(r.id)} onChange={e => setSelectedIds(old => e.target.checked ? [...old, r.id] : old.filter(id => id !== r.id))} />}
                 {r.invoiceType === "F2" && r.orderId ? (
-                  <button type="button" className={rowClass} onClick={() => printer.showIssuedTicket(r.orderId, r.id, r.numSerie)}>{content}</button>
+                  <button type="button" className={rowClass} onClick={() => printer.showIssuedTicket(r.orderId, r.saleTicket ? null : r.id, r.numSerie)}>{content}</button>
                 ) : <Link href={`/admin/${tenant}/factura/${r.id}`} className={rowClass}>{content}</Link>}
               </li>;
             })}
