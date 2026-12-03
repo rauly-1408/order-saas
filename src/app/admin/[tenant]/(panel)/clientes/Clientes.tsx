@@ -6,6 +6,8 @@ import { daysSince, SEGMENT_LABEL, type Segment } from "@/app/lib/retention";
 import { card, euros, SEGMENT_STYLE, type CustomerRow, type Overview } from "./types";
 import ClienteFicha from "./ClienteFicha";
 
+const PAGE_SIZES = [10, 20, 30, 40, 50] as const;
+
 const SEGMENT_HINT: Record<Segment, string> = {
   NEW: "Han pedido una vez",
   REGULAR: "Repiten",
@@ -34,7 +36,7 @@ export default function Clientes({
 }) {
   const [filter, setFilter] = useState<Segment | null>(null);
   const [query, setQuery] = useState("");
-  const [pageSize, setPageSize] = useState<20 | 50>(20);
+  const [pageSize, setPageSize] = useState<(typeof PAGE_SIZES)[number]>(20);
   const [requestedPage, setRequestedPage] = useState(1);
   const listStart = useRef<HTMLDivElement>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -155,20 +157,30 @@ export default function Clientes({
         <p role="status" className="text-sm tabular-nums text-[var(--p-muted)]">
           {rows.length ? `${start + 1}–${start + pageRows.length} de ${rows.length} clientes` : "0 clientes"}
         </p>
-        <label className="flex items-center gap-2 text-sm text-[var(--p-muted)]">
-          Clientes por página
-          <select
-            value={pageSize}
-            onChange={(e) => {
-              setPageSize(e.target.value === "50" ? 50 : 20);
-              setRequestedPage(1);
-            }}
-            className="min-h-11 rounded-xl border border-[var(--p-line)] bg-[var(--p-surface)] px-3 text-[var(--p-ink)]"
-          >
-            <option value={20}>20</option>
-            <option value={50}>50</option>
-          </select>
-        </label>
+        <fieldset className="flex min-w-0 flex-wrap items-center gap-2 text-sm text-[var(--p-muted)]">
+          <legend className="sr-only">Clientes por página</legend>
+          <span aria-hidden="true">Clientes por página</span>
+          <div className="inline-flex max-w-full gap-0.5 rounded-full bg-[var(--p-bg)] p-1">
+            {PAGE_SIZES.map((size) => (
+              <label key={size} className="relative cursor-pointer">
+                <input
+                  type="radio"
+                  name="customer-page-size"
+                  value={size}
+                  checked={pageSize === size}
+                  onChange={() => {
+                    setPageSize(size);
+                    setRequestedPage(1);
+                  }}
+                  className="peer sr-only"
+                />
+                <span className="flex h-11 min-w-11 items-center justify-center rounded-full px-2 font-semibold tabular-nums text-[var(--p-ink)] transition-colors hover:bg-black/[0.05] peer-checked:bg-[var(--p-brand)] peer-checked:text-white peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[var(--p-brand)]">
+                  {size}
+                </span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
       </div>
 
       {rows.length === 0 ? (
