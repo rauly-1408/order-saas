@@ -81,6 +81,15 @@ it("consulta el ticket emitido indicado sin impresora ni impresión automática"
   expect(prisma.printJob.createManyAndReturn).not.toHaveBeenCalled();
 });
 
+it("permite consultar el ticket comercial de una venta cobrada sin registro F2", async () => {
+  order("otro-restaurante");
+  const result = await previewOrderPrint("order-id", "RECEIPT", { saleTicket: true });
+  expect(result?.skipPreview).toBe(false);
+  expect(result?.items[0]).toMatchObject({ printer: null, width: 48 });
+  expect(result?.items[0].preview.lines.length).toBeGreaterThan(0);
+  expect(prisma.printJob.createManyAndReturn).not.toHaveBeenCalled();
+});
+
 describe("Vista previa de cierres de la demo", () => {
   const startedAt = new Date("2026-12-02T18:00:00Z");
   const endedAt = new Date("2026-12-02T20:00:00Z");

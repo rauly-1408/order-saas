@@ -20,7 +20,7 @@ async function ctx(req: NextRequest) {
   const session = await getSessionFromRequest(req);
   if (!session) return { error: NextResponse.json({ error: "No autorizado" }, { status: 401 }) };
   if (session.role !== "SUPERADMIN" && session.tenantId !== tenant.id) return { error: NextResponse.json({ error: "Prohibido" }, { status: 403 }) };
-  const order = await prisma.order.findFirst({ where: { id: orderId, tenantId: tenant.id }, select: { id: true, storeId: true } });
+  const order = await prisma.order.findFirst({ where: { id: orderId, tenantId: tenant.id }, select: { id: true, storeId: true, paidAt: true, paymentStatus: true } });
   if (!order) return { error: NextResponse.json({ error: "Pedido no encontrado" }, { status: 404 }) };
   if (session.storeId && session.storeId !== order.storeId) return { error: NextResponse.json({ error: "Este pedido es de otro local" }, { status: 403 }) };
   return { tenantId: tenant.id, order, session };
@@ -40,16 +40,22 @@ export async function GET(req: NextRequest) {
     }
     const kind = kindOf(q.get("kind"));
     const ticketId = q.get("ticket");
-    if (ticketId) {
+    const saleTicket = q.get("sale") === "1";
+    if (ticketId || saleTicket) {
       const denied = denyUnlessArea(c.session, "facturas");
       if (denied) return denied;
+    }
+    if (saleTicket && (kind !== "RECEIPT" || (!c.order.paidAt && c.order.paymentStatus !== "PAID"))) {
+      return NextResponse.json({ error: "Ticket de venta no encontrado" }, { status: 404 });
+    }
+    if (ticketId) {
       const issued = await prisma.invoice.findFirst({
         where: { id: ticketId, orderId: c.order.id, tenantId: c.tenantId, invoiceType: "F2", ...(c.session.storeId ? { storeId: c.session.storeId } : {}) },
         select: { id: true },
       });
       if (!issued || kind !== "RECEIPT") return NextResponse.json({ error: "Ticket no encontrado" }, { status: 404 });
     }
-    const r = await previewOrderPrint(c.order.id, kind, { issuedTicketId: ticketId });
+    const r = await previewOrderPrint(c.order.id, kind, { issuedTicketId: ticketId, saleTicket });
     if (!r?.items.length) return NextResponse.json({ error: noPrinter(kind) }, { status: 400 });
     return NextResponse.json(r);
   } catch (err) {
