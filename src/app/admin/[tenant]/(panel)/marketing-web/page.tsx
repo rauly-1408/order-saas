@@ -18,9 +18,10 @@ export default async function MarketingWebPage({ params }: { params: Promise<{ t
     prisma.store.findMany({ where: { tenantId: data.id, active: true }, orderBy: [{ sortOrder: "asc" }, { id: "asc" }], select: { id: true, name: true, drinkSuggestion: true } }),
     prisma.category.findMany({ where: { tenantId: data.id, isActive: true }, orderBy: { sortOrder: "asc" }, select: { id: true, name: true, products: { where: { tenantId: data.id, isActive: true, isCombo: false }, orderBy: { sortOrder: "asc" }, select: { id: true, name: true } } } }),
   ]);
-  return (<>
+  return (
     <MarketingWeb tenant={tenant} initial={initial} initialPoster={resolvePromoPoster(initial, theme.welcomePromoImageUrl, "Lo quiero ya")}
-      theme={themeToCssVars(theme)} name={data.name} fallbackImage={theme.heroImageUrl} />
-    <DrinkSuggestionSettings tenant={tenant} stores={stores.map(({ id, name, drinkSuggestion }) => ({ id, name, rule: readDrinkRule(drinkSuggestion) }))} categories={categories} />
-  </>);
+      theme={themeToCssVars(theme)} name={data.name} fallbackImage={theme.heroImageUrl}
+      drinkSettings={<DrinkSuggestionSettings tenant={tenant} stores={stores.map(({ id, name, drinkSuggestion }) => ({ id, name, rule: readDrinkRule(drinkSuggestion) }))} categories={categories} />}
+    />
+  );
 }
