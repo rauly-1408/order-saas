@@ -41,7 +41,7 @@ export default async function InformesPage({ params }: { params: Promise<{ tenan
   return <>
     <InformesClient tenant={tenant} today={today} />
     <section className="mt-6 rounded-2xl bg-[var(--p-surface)] p-5">
-      <h2 className="text-xl font-semibold">Sugerencias de bebida</h2>
+      <h2 className="text-xl font-semibold">Sugerencias en el carrito</h2>
       <p className="mt-1 text-sm text-[var(--p-muted)]">Acumulado por local y canal. Las ventas atribuidas corresponden a una unidad por sugerencia en pedidos pagados y descuentan su parte de las promociones y cupones.</p>
       {!metrics.length ? <p className="mt-3 text-sm">Todavía no hay sugerencias registradas.</p> : (
         <ul className="mt-3 divide-y divide-[var(--p-line)]">
