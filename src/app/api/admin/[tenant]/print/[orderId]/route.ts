@@ -25,7 +25,7 @@ async function ctx(req: NextRequest) {
   if (session.storeId && session.storeId !== order.storeId) return { error: NextResponse.json({ error: "Este pedido es de otro local" }, { status: 403 }) };
   return { tenantId: tenant.id, order, session };
 }
-const kindOf = (v: unknown) => (v === "RECEIPT" ? "RECEIPT" : "KITCHEN");
+const kindOf = (v: unknown): "RECEIPT" | "KITCHEN" => (v === "RECEIPT" ? "RECEIPT" : "KITCHEN");
 const noPrinter = (kind: "KITCHEN" | "RECEIPT") => (kind === "KITCHEN" ? "No hay ninguna impresora de comandas configurada" : "No hay ninguna impresora de tickets configurada");
 
 export async function GET(req: NextRequest) {
@@ -68,8 +68,21 @@ export async function POST(req: NextRequest) {
   try {
     const c = await ctx(req);
     if ("error" in c) return c.error;
-    const b = (await req.json().catch(() => ({}))) as { kind?: unknown };
+    const b = (await req.json().catch(() => ({}))) as { kind?: unknown; retryJobs?: unknown };
     const kind = kindOf(b.kind);
+    if (b.retryJobs !== undefined) {
+      if (!Array.isArray(b.retryJobs) || !b.retryJobs.length || b.retryJobs.length > 20 || b.retryJobs.some(id => typeof id !== "string")) {
+        return NextResponse.json({ error: "Trabajos de impresión no válidos" }, { status: 400 });
+      }
+      const where = { id: { in: b.retryJobs as string[] }, tenantId: c.tenantId, orderId: c.order.id, kind };
+      await prisma.printJob.updateMany({
+        where: { ...where, status: "FAILED" },
+        data: { status: "PENDING", attempts: 0, error: null, createdAt: new Date() },
+      });
+      const jobs = await prisma.printJob.findMany({ where, select: { id: true } });
+      if (!jobs.length) return NextResponse.json({ error: "Trabajos de impresión no encontrados" }, { status: 404 });
+      return NextResponse.json({ ok: true, jobs: jobs.map(({ id }) => id) });
+    }
     const jobs = await enqueueOrderPrintJobs(c.order.id, [kind], { reprint: true });
     if (!jobs.length) return NextResponse.json({ error: noPrinter(kind) }, { status: 400 });
     return NextResponse.json({ ok: true, jobs });

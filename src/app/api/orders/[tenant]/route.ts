@@ -46,6 +46,7 @@ type OrderBody = {
   tipPercent?: number; // propina (Configuración → Pantalla de pago)
   giftCardCode?: string; // tarjeta regalo
   collaboratorCode?: string; // código de un colaborador (RRPP, hotel…): se lleva su %
+  drinkSuggestionId?: string;
   items: OrderLineInput[];
 };
 
@@ -156,7 +157,7 @@ export async function POST(req: NextRequest) {
       : null;
     // Precio de cada línea (base + opciones + menús) con datos de la base de datos.
     const priced = await priceOrderItems(tenant.id, items, {
-      online: true,
+      online: !deliveryList,
       ...(deliveryList ? { priceOverrides: readPrices(deliveryList.prices), hiddenProductIds: deliveryList.hidden } : {}),
     });
     if ("error" in priced) return NextResponse.json({ error: priced.error }, { status: 400 });
@@ -306,6 +307,8 @@ export async function POST(req: NextRequest) {
           collaborator: collab && { id: collab.id, commissionCents: commissionCents(subtotalCents - discountCents, collab.commissionPct) },
           retention: tenant.addons.includes("RETENTION"),
           lines: linesCreate,
+          drinkSuggestionId: typeof body.drinkSuggestionId === "string" && /^[a-f0-9]{64}$/.test(body.drinkSuggestionId)
+            ? body.drinkSuggestionId : undefined,
           // Inventario (módulo Costes): solo si el restaurante lo tiene contratado
           consumption: tenant.addons.includes("COSTS") ? consumption : [],
             costs: tenant.addons.includes("COSTS"),

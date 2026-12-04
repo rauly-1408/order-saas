@@ -13,13 +13,13 @@ import type { PrintPreviewItem } from "@/app/lib/printing";
 
 type Kind = "KITCHEN" | "RECEIPT";
 type Job = { id: string; status: "PENDING" | "PRINTED" | "FAILED"; error: string | null };
-type Phase = { step: "loading" } | { step: "ready" } | { step: "sending" } | { step: "waiting"; jobs: string[]; since: number; slow: boolean } | { step: "done" } | { step: "failed"; text: string };
+type Phase = { step: "loading" } | { step: "ready" } | { step: "sending" } | { step: "waiting"; jobs: string[]; since: number; slow: boolean } | { step: "done" } | { step: "failed"; text: string; jobs?: string[] };
 
 const TITLE: Record<Kind, string> = { KITCHEN: "Comanda", RECEIPT: "Ticket" };
 // Un informe de caja ya cerrado: el del día (Z) o el de un turno (X).
 export type CashReportRef = { sessionId: string; detailed?: boolean } | { shiftId: string };
 // Qué se imprime: de dónde sale la vista previa, cómo se manda y cómo se sigue.
-type Target = { readOnly?: boolean; key: string; title: string; label?: string; previewUrl: string; postUrl: string; body: Record<string, unknown>; jobsUrl: (ids: string[]) => string; sent: string };
+type Target = { retryJobs?: boolean; readOnly?: boolean; key: string; title: string; label?: string; previewUrl: string; postUrl: string; body: Record<string, unknown>; jobsUrl: (ids: string[]) => string; sent: string };
 const POLL_MS = 1500;
 const SLOW_MS = 15_000; // sin noticias del agente: probablemente el PC del local está apagado
 const GIVE_UP_MS = 60_000;
@@ -48,7 +48,7 @@ export function usePrintPreview(tenant: string) {
   const print = useCallback(
     (orderId: string, kind: Kind, label?: string) => {
       const api = `/api/admin/${tenant}/print/${orderId}`;
-      open({ key: `${orderId}-${kind}`, title: TITLE[kind], label, previewUrl: `${api}?kind=${kind}`, postUrl: api, body: { kind }, jobsUrl: (ids) => `${api}?jobs=${ids.join(",")}`, sent: `${TITLE[kind]} enviada a la impresora` });
+      open({ retryJobs: true, key: `${orderId}-${kind}`, title: TITLE[kind], label, previewUrl: `${api}?kind=${kind}`, postUrl: api, body: { kind }, jobsUrl: (ids) => `${api}?jobs=${ids.join(",")}`, sent: `${TITLE[kind]} enviada a la impresora` });
     },
     [tenant, open]
   );
@@ -148,10 +148,11 @@ function PrintPreviewDialog({ target, onClose, onSkip, onLoaded }: { target: Tar
   }, [onClose]);
 
   async function send() {
+    const retryJobs = target.retryJobs && phase.step === "failed" ? phase.jobs : undefined;
     setPhase({ step: "sending" });
-    const res = await fetch(target.postUrl, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(target.body) }).catch(() => null);
+    const res = await fetch(target.postUrl, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...target.body, retryJobs }) }).catch(() => null);
     const data = (await res?.json().catch(() => ({}))) as { error?: string; jobs?: string[] } | undefined;
-    if (!res?.ok || !data?.jobs?.length) return setPhase({ step: "failed", text: data?.error ?? "Sin conexión. No se pudo enviar a la impresora." });
+    if (!res?.ok || !data?.jobs?.length) return setPhase({ step: "failed", jobs: retryJobs, text: data?.error ?? "Sin conexión. No se pudo enviar a la impresora." });
     setPhase({ step: "waiting", jobs: data.jobs, since: Date.now(), slow: false });
   }
 
@@ -160,18 +161,20 @@ function PrintPreviewDialog({ target, onClose, onSkip, onLoaded }: { target: Tar
   const since = phase.step === "waiting" ? phase.since : 0;
   useEffect(() => {
     if (!waitingJobs) return;
+    const controller = new AbortController();
     const t = setInterval(async () => {
-      const res = await fetch(target.jobsUrl(waitingJobs), { cache: "no-store" }).catch(() => null);
+      const res = await fetch(target.jobsUrl(waitingJobs), { cache: "no-store", signal: controller.signal }).catch(() => null);
       const data = (await res?.json().catch(() => ({}))) as { jobs?: Job[] } | undefined;
+      if (controller.signal.aborted) return;
       const jobs = data?.jobs ?? [];
       const failed = jobs.find((j) => j.status === "FAILED");
       const elapsed = Date.now() - since;
-      if (failed) setPhase({ step: "failed", text: `La impresora no responde${failed.error ? ` (${failed.error})` : ""}. Revisa que esté encendida y con papel.` });
+      if (failed) setPhase({ step: "failed", jobs: waitingJobs, text: `La impresora no responde${failed.error ? ` (${failed.error})` : ""}. Revisa que esté encendida y con papel.` });
       else if (jobs.length && jobs.every((j) => j.status === "PRINTED")) setPhase({ step: "done" });
-      else if (elapsed > GIVE_UP_MS) setPhase({ step: "failed", text: "La impresora no lo ha recogido. ¿Está encendido el ordenador del local con el programa de impresión?" });
+      else if (elapsed > GIVE_UP_MS) setPhase({ step: "failed", jobs: waitingJobs, text: "La impresora no lo ha recogido. ¿Está encendido el ordenador del local con el programa de impresión?" });
       else if (elapsed > SLOW_MS) setPhase((p) => (p.step === "waiting" && !p.slow ? { ...p, slow: true } : p));
     }, POLL_MS);
-    return () => clearInterval(t);
+    return () => { controller.abort(); clearInterval(t); };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- target no cambia mientras está abierta
   }, [waitingJobs, since]);
 

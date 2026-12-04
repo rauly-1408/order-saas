@@ -4,6 +4,7 @@ import { loadMenu } from "@/app/lib/menu";
 import { prisma } from "@/app/lib/prisma";
 import { shopStoreId, storeLang } from "@/app/lib/storeLang";
 import { paymentOptions } from "@/app/lib/gateways";
+import { readDrinkRule } from "@/app/lib/drinkSuggestion";
 import { readCheckout } from "@/app/lib/storePolicies";
 
 export const dynamic = "force-dynamic";
@@ -26,9 +27,11 @@ export default async function CheckoutPage({
   const couponsEnabled = t?.addons.includes("RETENTION") ?? false;
   // Categoría y precio base de cada producto: para calcular el premio de la tarjeta.
   const productInfo = Object.fromEntries(menu.categories.flatMap((c) => c.products.map((p) => [p.id, { categoryId: c.id, basePriceCents: p.basePriceCents }])));
+  const crossSellStore = menu.storeId ? await prisma.store.findUnique({ where: { id: menu.storeId }, select: { drinkSuggestion: true } }) : null;
   return (
     <CheckoutClient
       tenant={tenant}
+      drinkSuggestionEnabled={readDrinkRule(crossSellStore?.drinkSuggestion)?.enabled ?? false}
       theme={menu.theme}
       settings={menu.settings}
       store={menu.store}
