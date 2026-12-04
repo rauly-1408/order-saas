@@ -42,7 +42,7 @@ export default function DrinkSuggestionSettings({ tenant, stores, categories }: 
   const ready = Boolean(rule.eligibleCategoryId && rule.drinkCategoryId && rule.productId && rule.channels.length && rule.eligibleCategoryId !== rule.drinkCategoryId);
   const localName = stores.find(store => store.id === storeId)?.name;
 
-  return <section className="min-w-0 max-w-3xl rounded-2xl border border-[var(--p-line)] bg-[var(--p-surface)]">
+  return <section className="min-w-0 rounded-2xl border border-[var(--p-line)] bg-[var(--p-surface)]">
     <header className="border-b border-[var(--p-line)] p-4 sm:px-5">
       <h2 className="text-lg font-semibold">Sugerir una bebida</h2>
       <p className="mt-1 text-sm text-[var(--p-muted)]">Recomienda una bebida en el resumen si el cliente ya eligió un producto de la categoría indicada y todavía no lleva bebida.</p>

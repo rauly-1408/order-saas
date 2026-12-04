@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { ArrowDown, ArrowUp, Coffee, Eye, Image, Layers, PanelTop, Pencil, Plus } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowUp, Coffee, Eye, Image, Layers, PanelTop, Plus } from "lucide-react";
 import {
   DEFAULT_BANNER_SECONDS, MAX_HERO_BANNERS, MAX_MARKETING_SECONDS, emptyMarketingContent,
   type Announcement, type HeroBanner, type MarketingContent, type MarketingPublication, type PromoPoster, type StorefrontMarketing,
@@ -168,19 +168,19 @@ export default function MarketingWeb({ tenant, initial, initialPoster, theme, na
       <div hidden={section !== "drink"}>{drinkSettings}</div>
 
       {section !== "drink" && "publish" in current && <>
-        <div className="grid grid-cols-2 gap-1 rounded-xl bg-[var(--p-bg)] p-1 xl:hidden" role="group" aria-label="Modo de edición">
-          <button type="button" onClick={() => setMobileView("editor")} aria-pressed={!previewOnly} className={`flex min-h-11 items-center justify-center gap-2 rounded-lg text-sm font-semibold ${!previewOnly ? "bg-[var(--p-surface)] shadow-sm" : "text-[var(--p-muted)]"}`}>
-            <Pencil aria-hidden size={16} /> Editar
-          </button>
-          <button type="button" onClick={() => setMobileView("preview")} aria-pressed={previewOnly} className={`flex min-h-11 items-center justify-center gap-2 rounded-lg text-sm font-semibold ${previewOnly ? "bg-[var(--p-surface)] shadow-sm" : "text-[var(--p-muted)]"}`}>
-            <Eye aria-hidden size={17} /> Vista previa
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 xl:hidden">
+          <span className="text-sm font-semibold">{current.name}</span>
+          <button type="button" className={ghostBtn} aria-expanded={previewOnly} aria-controls="marketing-preview"
+            onClick={() => setMobileView(previewOnly ? "editor" : "preview")}>
+            {previewOnly ? <ArrowLeft aria-hidden size={16} className="mr-2 inline align-middle" /> : <Eye aria-hidden size={17} className="mr-2 inline align-middle" />}
+            {previewOnly ? "Volver a editar" : "Ver vista previa"}
           </button>
         </div>
         <div className="grid min-w-0 items-start gap-5 xl:grid-cols-2">
           <form className={`min-w-0 rounded-2xl border border-[var(--p-line)] bg-[var(--p-surface)] ${previewOnly ? "hidden xl:block" : ""}`} onSubmit={event => { event.preventDefault(); void publish(); }}>
             <div className="border-b border-[var(--p-line)] px-4 py-4 sm:px-5">
-              <h2 className="text-lg font-semibold">{current.name}</h2>
-              <p className="mt-1 text-sm text-[var(--p-muted)]">{section === "banners" ? "Puedes añadir hasta cinco imágenes. Con dos o más, se alternan solas." : section === "poster" ? "Se abre después de elegir cómo pedir o reservar. Puedes usar una imagen, texto o ambos." : "El aviso aparece encima de la cabecera de la web."}</p>
+              <h2 className="sr-only text-lg font-semibold xl:not-sr-only">{current.name}</h2>
+              <p className="text-sm text-[var(--p-muted)] xl:mt-1">{section === "banners" ? "Puedes añadir hasta cinco imágenes. Con dos o más, se alternan solas." : section === "poster" ? "Se abre después de elegir cómo pedir o reservar. Puedes usar una imagen, texto o ambos." : "El aviso aparece encima de la cabecera de la web."}</p>
             </div>
             <fieldset disabled={busy !== null} className="min-w-0 space-y-5 p-4 sm:p-5">
               {section === "banners" && <>
@@ -241,7 +241,7 @@ export default function MarketingWeb({ tenant, initial, initialPoster, theme, na
               </button>
             </footer>
           </form>
-          <div className={`min-w-0 xl:sticky xl:top-6 ${previewOnly ? "" : "hidden xl:block"}`}>
+          <div id="marketing-preview" className={`min-w-0 xl:sticky xl:top-6 ${previewOnly ? "" : "hidden xl:block"}`}>
             <MarketingPreview preview={preview} theme={theme} name={name} />
           </div>
         </div>
