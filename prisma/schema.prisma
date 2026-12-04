@@ -306,6 +306,9 @@ model Store {
   pausedUntil      DateTime?
   prepExtraMinutes Int       @default(0)
 
+  drinkSuggestion Json?
+  drinkSuggestions DrinkSuggestion[]
+
   orders        Order[]
   closures      StoreClosure[]
   deliveryZones DeliveryZone[]
@@ -493,6 +496,8 @@ model DeliveryZone {
 }
 
 model Order {
+  drinkSuggestion DrinkSuggestion?
+
   cashSessionId String?
   cashRequestId String?
   @@unique([tenantId, cashRequestId])
@@ -1823,4 +1828,20 @@ model ReservationEmailJob {
   @@unique([tenantId, storeId, reservationId, event, version], map: "ReservationEmailJob_scope_event_version_key")
   @@index([status, nextAttemptAt])
   @@index([reservationId, event])
+}
+
+
+model DrinkSuggestion {
+  id        String   @id
+  storeId   String
+  store     Store    @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  channel   Channel
+  productId String
+  shownAt   DateTime @default(now())
+  addedAt   DateTime?
+  attributedCents Int?
+  orderId   String?  @unique
+  order     Order?   @relation(fields: [orderId], references: [id], onDelete: SetNull)
+
+  @@index([storeId, shownAt])
 }

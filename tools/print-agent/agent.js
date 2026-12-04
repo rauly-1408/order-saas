@@ -83,8 +83,21 @@ async function api(path, init) {
 }
 
 let lastError = "";
+let running = false;
+const confirmations = new Map();
+
+async function confirm(jobId, result) {
+  await api("/api/print/jobs", { method: "POST", body: JSON.stringify({ id: jobId, ...result }) });
+  confirmations.delete(jobId);
+}
+
 async function tick() {
+  if (running) return;
+  running = true;
   try {
+    // Si cayó la conexión tras enviar la comanda, reintenta confirmar el
+    // mismo trabajo antes de pedir más. Volver a enviarla duplicaría el papel.
+    for (const [id, result] of confirmations) await confirm(id, result);
     const { jobs } = await api("/api/print/jobs" + (STORE ? `?store=${encodeURIComponent(STORE)}` : ""));
     if (lastError) {
       log("Conectado de nuevo a la app.");
@@ -92,18 +105,23 @@ async function tick() {
     }
     for (const job of jobs) {
       const data = Buffer.from(job.data, "base64");
+      let result;
       try {
         await sendToPrinter(job.host, job.port, data);
-        await api("/api/print/jobs", { method: "POST", body: JSON.stringify({ id: job.id, ok: true }) });
-        log(`Impreso ${job.kind} en ${job.host}`);
+        result = { ok: true, attempt: job.attempts };
+        log(`Enviado ${job.kind} a ${job.host}`);
       } catch (e) {
-        await api("/api/print/jobs", { method: "POST", body: JSON.stringify({ id: job.id, ok: false, error: e.message }) });
+        result = { ok: false, error: e.message, attempt: job.attempts };
         log(`Error en ${job.host}: ${e.message} (intento ${job.attempts + 1} de 5)`);
       }
+      confirmations.set(job.id, result);
+      await confirm(job.id, result);
     }
   } catch (e) {
     if (e.message !== lastError) log("Sin conexión con la app:", e.message);
     lastError = e.message;
+  } finally {
+    running = false;
   }
 }
 

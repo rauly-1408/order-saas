@@ -18,6 +18,7 @@ import { type PartnerLink } from "../DeliveryPartners";
 import DeliveryChooser from "../DeliveryChooser";
 import AddressInput from "./AddressInput";
 import TimePicker from "./TimePicker";
+import DrinkSuggestion from "./DrinkSuggestion";
 import { DEFAULT_CHECKOUT, type CheckoutSettings } from "@/app/lib/storePolicies";
 import { slotDay, storeMessage, ui, whenText, type Lang } from "@/app/lib/i18n";
 import StampCard from "../StampCard";
@@ -41,6 +42,7 @@ function isValidSpanishPhone(raw: string): boolean {
 
 type CheckoutClientProps = {
   tenant: string;
+  drinkSuggestionEnabled?: boolean;
   theme?: TenantTheme;
   settings?: StoreSettings;
   couponsEnabled?: boolean;
@@ -75,7 +77,7 @@ function submitPaymentForm(action: string, fields: Record<string, string>) {
   form.submit();
 }
 
-export default function CheckoutClient({ tenant, theme, settings, store, couponsEnabled = false, perks, productInfo = {}, deliveryPartners = [], lang = "es", payment = { card: false, bizum: false, inStore: true, test: false }, storeId = null, storeName = null, tenantName = null, checkout = DEFAULT_CHECKOUT, giftCardsEnabled = false }: CheckoutClientProps) {
+export default function CheckoutClient({ tenant, drinkSuggestionEnabled, theme, settings, store, couponsEnabled = false, perks, productInfo = {}, deliveryPartners = [], lang = "es", payment = { card: false, bizum: false, inStore: true, test: false }, storeId = null, storeName = null, tenantName = null, checkout = DEFAULT_CHECKOUT, giftCardsEnabled = false }: CheckoutClientProps) {
   const T = ui(lang);
   const router = useRouter();
   const { items, subtotalCents, clear, inc, dec, reprice } = useCart();
@@ -396,6 +398,7 @@ export default function CheckoutClient({ tenant, theme, settings, store, coupons
           tipPercent: tipPct || undefined,
           giftCardCode: gift && !giftBelowMin ? gift.code : undefined,
           collaboratorCode: collab?.code,
+          drinkSuggestionId: items.find(item => item.drinkSuggestionId)?.drinkSuggestionId,
           // Solo qué se pide: el servidor pone nombres y precios desde la carta.
           items: items.map((item) => ({
             productId: item.productId,
@@ -498,6 +501,10 @@ export default function CheckoutClient({ tenant, theme, settings, store, coupons
                 {T.clearOrder}
               </button>
             </div>
+
+            {drinkSuggestionEnabled && storeId && channel === priceMode && (
+              <DrinkSuggestion tenant={tenant} storeId={storeId} channel={channel} lang={lang} />
+            )}
 
             {/* TOTALES */}
             <div style={{ borderTop: `1px solid ${cssVars["--border"]}`, marginTop: "16px", paddingTop: "16px", display: "flex", flexDirection: "column", gap: "8px" }}>

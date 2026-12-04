@@ -70,15 +70,18 @@ export async function POST(req: NextRequest) {
   try {
     const tenant = await tenantByToken(req);
     if (!tenant) return NextResponse.json({ error: "Token no válido" }, { status: 401 });
-    const b = (await req.json().catch(() => ({}))) as { id?: unknown; ok?: unknown; error?: unknown };
+    const b = (await req.json().catch(() => ({}))) as { id?: unknown; ok?: unknown; error?: unknown; attempt?: unknown };
     if (typeof b.id !== "string") return NextResponse.json({ error: "Falta id" }, { status: 400 });
     const job = await prisma.printJob.findFirst({ where: { id: b.id, tenantId: tenant.id } });
     if (!job) return NextResponse.json({ error: "Trabajo no encontrado" }, { status: 404 });
+    if (job.status !== "PENDING" || (typeof b.attempt === "number" && b.attempt !== job.attempts)) {
+      return NextResponse.json({ ok: true });
+    }
     const ok = b.ok === true;
     const error = typeof b.error === "string" ? b.error.slice(0, 200) : null;
     const attempts = job.attempts + 1;
-    await prisma.printJob.update({
-      where: { id: job.id },
+    await prisma.printJob.updateMany({
+      where: { id: job.id, tenantId: tenant.id, status: "PENDING", attempts: job.attempts },
       data: ok ? { status: "PRINTED", printedAt: new Date(), attempts, error: null } : { status: attempts >= 5 ? "FAILED" : "PENDING", attempts, error },
     });
     return NextResponse.json({ ok: true });

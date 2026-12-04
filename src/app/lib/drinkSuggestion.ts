@@ -1,0 +1,31 @@
+export type DrinkChannel = "TAKEAWAY" | "DELIVERY";
+
+export type DrinkRule = {
+  enabled: boolean;
+  eligibleCategoryId: string;
+  drinkCategoryId: string;
+  productId: string;
+  channels: DrinkChannel[];
+};
+
+export function readDrinkRule(value: unknown): DrinkRule | null {
+  if (!value || typeof value !== "object") return null;
+  const { enabled, eligibleCategoryId, drinkCategoryId, productId, channels } = value as Partial<DrinkRule>;
+  if (typeof enabled !== "boolean" || typeof eligibleCategoryId !== "string" || !eligibleCategoryId
+    || typeof drinkCategoryId !== "string" || !drinkCategoryId || drinkCategoryId === eligibleCategoryId
+    || typeof productId !== "string" || !productId || !Array.isArray(channels) || !channels.length
+    || channels.some(channel => channel !== "TAKEAWAY" && channel !== "DELIVERY")) return null;
+  return { enabled, eligibleCategoryId, drinkCategoryId, productId, channels: [...new Set(channels)] };
+}
+
+export function wantsDrink(rule: DrinkRule, cartCategories: string[], eligibleAvailable: boolean) {
+  return rule.enabled && eligibleAvailable && !cartCategories.includes(rule.drinkCategoryId);
+}
+
+
+// Valor de una unidad con su parte proporcional del descuento del pedido.
+// Los pagos con tarjeta regalo son un medio de pago y no reducen esta cifra.
+export function attributedDrinkCents(lineCents: number, quantity: number, discountCents: number, discountBaseCents: number) {
+  const netFactor = discountBaseCents > 0 ? Math.max(0, 1 - discountCents / discountBaseCents) : 1;
+  return Math.round((lineCents / quantity) * netFactor);
+}

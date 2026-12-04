@@ -1,4 +1,5 @@
 import { Prisma } from "@prisma/client";
+import { attributedDrinkCents } from "@/app/lib/drinkSuggestion";
 import { prisma } from "@/app/lib/prisma";
 import { applyStockDeltas, orderConsumption, type ConsumptionItem, orderKindOf, perOrderConsumables } from "@/app/lib/inventory";
 import { computeSegment, normalizePhone, withinAttribution, ATTRIBUTION_DAYS } from "@/app/lib/retention";
@@ -49,6 +50,7 @@ export type CreateOrderInput = {
   giftCard: { id: string; cents: number } | null;
   retention: boolean;
   lines: Prisma.OrderLineCreateWithoutOrderInput[];
+  drinkSuggestionId?: string;
   consumption: ConsumptionItem[];
   costs?: boolean; // módulo Costes: también se gastan los consumibles por pedido
 };
@@ -194,6 +196,25 @@ export async function createOrderWithNumber(input: CreateOrderInput) {
       },
       include: { items: true },
     });
+
+    if (input.drinkSuggestionId) {
+      const match = await tx.drinkSuggestion.findFirst({
+        where: {
+          id: input.drinkSuggestionId, storeId: input.storeId, channel: input.channel,
+          addedAt: { not: null },
+          OR: [{ orderId: null }, { order: { status: "CANCELLED", paymentStatus: "FAILED", cancelledBy: "SYSTEM" } }],
+        },
+        select: { productId: true, orderId: true },
+      });
+      const line = match && order.items.find(item => item.productId === match.productId);
+      if (match && line) await tx.drinkSuggestion.updateMany({
+        where: { id: input.drinkSuggestionId, orderId: match.orderId },
+        data: {
+          orderId: order.id,
+          attributedCents: attributedDrinkCents(line.totalCents, line.quantity, input.discountCents, input.subtotalCents + input.feesCents),
+        },
+      });
+    }
 
     if (input.createdByUserId && input.auditActions?.length) {
       const employeeId = input.createdByUserId;

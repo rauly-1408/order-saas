@@ -11,6 +11,7 @@ export type CartItem = {
   quantity: number;
   optionIds: string[]; // lo que se envía a la API
   modifiers: OrderLineModifier[]; // solo para mostrar (pan, guarnición, extras)
+  drinkSuggestionId?: string;
   comboChoices?: ComboChoice[]; // combos: lo elegido en cada paso (se envía a la API)
 };
 
@@ -18,6 +19,8 @@ type AddItemInput = Omit<CartItem, "id" | "quantity">;
 
 type CartState = {
   items: CartItem[];
+  cartId: string | null;
+  ensureCartId: () => void;
   addItem: (item: AddItemInput) => void;
   inc: (id: string) => void; // ✅ ahora por línea
   dec: (id: string) => void; // ✅ ahora por línea
@@ -35,6 +38,8 @@ export const useCart = create<CartState>()(
   persist(
     (set, get) => ({
       items: [],
+      cartId: null,
+      ensureCartId: () => set((state) => state.cartId ? state : { cartId: crypto.randomUUID() }),
 
       addItem: (item) =>
         set((state) => {
@@ -61,6 +66,7 @@ export const useCart = create<CartState>()(
                 unitPriceCents: item.unitPriceCents,
                 optionIds: item.optionIds,
                 modifiers: item.modifiers,
+                ...(item.drinkSuggestionId && { drinkSuggestionId: item.drinkSuggestionId }),
                 ...(item.comboChoices && { comboChoices: item.comboChoices }),
                 quantity: 1,
               },
@@ -76,18 +82,19 @@ export const useCart = create<CartState>()(
         })),
 
       dec: (id) =>
-        set((state) => ({
-          items: state.items
+        set((state) => {
+          const items = state.items
             .map((i) => (i.id === id ? { ...i, quantity: i.quantity - 1 } : i))
-            .filter((i) => i.quantity > 0),
-        })),
+            .filter((i) => i.quantity > 0);
+          return { items, cartId: items.length ? state.cartId : null };
+        }),
 
       remove: (id) =>
         set((state) => ({
           items: state.items.filter((i) => i.id !== id),
         })),
 
-      clear: () => set({ items: [] }),
+      clear: () => set({ items: [], cartId: null }),
 
       // Cambia solo el precio base; conserva los suplementos de opciones y combos.
       // Devuelve cuántas líneas se quitaron porque no se ofrecen en el nuevo canal.
@@ -95,12 +102,13 @@ export const useCart = create<CartState>()(
         const hidden = new Set(hiddenProductIds);
         const current = get().items;
         const removed = current.filter((item) => hidden.has(item.productId)).length;
-        set({ items: current.filter((item) => !hidden.has(item.productId)).map((item) => {
+        const items = current.filter((item) => !hidden.has(item.productId)).map((item) => {
           const before = currentPrices[item.productId];
           const after = nextPrices[item.productId];
           if (!Number.isInteger(before) || !Number.isInteger(after)) return item;
           return { ...item, unitPriceCents: Math.max(0, item.unitPriceCents + after - before) };
-        }) });
+        });
+        set((state) => ({ items, cartId: items.length ? state.cartId : null }));
         return removed;
       },
 
