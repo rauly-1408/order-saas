@@ -27,12 +27,12 @@ export default function MarketingPreview({ preview, theme, name }: { preview: Pr
 
   const previewStyle = { ...theme, width: viewport, zoom: scale, fontFamily: "var(--font-body)" } as CSSProperties;
   return (
-    <aside className="-order-1 self-start lg:order-none rounded-3xl border border-[var(--p-line)] bg-[var(--p-surface)] p-3 sm:p-4 lg:sticky lg:top-6">
+    <aside className="min-w-0 rounded-2xl border border-[var(--p-line)] bg-[var(--p-surface)] p-4 sm:p-5">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-sm font-semibold">Vista previa</h2>
+        <div><h2 className="text-base font-semibold">Vista previa</h2><p className="mt-0.5 text-xs text-[var(--p-muted)]">Incluye tus cambios sin publicar.</p></div>
         <div className="flex gap-1 rounded-full bg-[var(--p-bg)] p-1" role="group" aria-label="Dispositivo">
           {(["mobile", "desktop"] as const).map(item => (
-            <button type="button" key={item} aria-pressed={device === item} onClick={() => setDevice(item)} className={`min-h-9 rounded-full px-3 text-xs font-semibold ${device === item ? "bg-[var(--p-surface)] shadow-sm" : "text-[var(--p-muted)]"}`}>
+            <button type="button" key={item} aria-pressed={device === item} onClick={() => setDevice(item)} className={`min-h-11 rounded-full px-3 text-xs font-semibold ${device === item ? "bg-[var(--p-surface)] shadow-sm" : "text-[var(--p-muted)]"}`}>
               {item === "mobile" ? "Móvil" : "Escritorio"}
             </button>
           ))}

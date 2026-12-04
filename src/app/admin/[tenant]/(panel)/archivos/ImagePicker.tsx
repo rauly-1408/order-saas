@@ -7,7 +7,7 @@ import { compressImage } from "./compressImage";
 
 // Foto de un producto: «Subir imagen» o «Elegir de mis archivos» (biblioteca),
 // en vez de pegar una dirección. Lo subido queda guardado en Archivos.
-export default function ImagePicker({ tenant, value, onChange }: { tenant: string; value: string; onChange: (url: string) => void }) {
+export default function ImagePicker({ tenant, value, onChange, hideDragHint }: { tenant: string; value: string; onChange: (url: string) => void; hideDragHint?: boolean }) {
   const [open, setOpen] = useState(false);
   const [dragging, setDragging] = useState(false);
   const [uploading, setUploading] = useState(false);
@@ -77,7 +77,7 @@ export default function ImagePicker({ tenant, value, onChange }: { tenant: strin
             </button>
           )}
         </div>
-        <p className="w-full text-xs text-[var(--p-muted)] sm:w-auto sm:flex-1">{dragging ? "Suelta la imagen aquí" : "O arrastra una foto desde tu ordenador hasta aquí."}</p>
+        {(!hideDragHint || dragging) && <p className="w-full text-xs text-[var(--p-muted)] sm:w-auto sm:flex-1">{dragging ? "Suelta la imagen aquí" : "O arrastra una foto desde tu ordenador hasta aquí."}</p>}
       </div>
       {error && <p className="mt-2 text-sm text-[var(--p-accent)]">{error}</p>}
 

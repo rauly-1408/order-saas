@@ -1,7 +1,7 @@
 "use client";
 
-import { useState } from "react";
-import { Image, Layers, PanelTop, Plus } from "lucide-react";
+import { useState, type ReactNode } from "react";
+import { ArrowDown, ArrowUp, Coffee, Eye, Image, Layers, PanelTop, Pencil, Plus } from "lucide-react";
 import {
   DEFAULT_BANNER_SECONDS, MAX_HERO_BANNERS, MAX_MARKETING_SECONDS, emptyMarketingContent,
   type Announcement, type HeroBanner, type MarketingContent, type MarketingPublication, type PromoPoster, type StorefrontMarketing,
@@ -11,11 +11,13 @@ import { ghostBtn, input, primaryBtn } from "../configuracion/ui";
 import MarketingPreview from "./MarketingPreview";
 
 const sections = [
-  { id: "banners", name: "Cabecera", title: "Banners de cabecera", icon: Image, publish: "Publicar cabecera" },
-  { id: "poster", name: "Cartel promocional", title: "Cartel promocional", icon: Layers, publish: "Publicar cartel" },
-  { id: "announcement", name: "Banner superior", title: "Banner superior", icon: PanelTop, publish: "Publicar banner superior" },
+  { id: "banners", name: "Cabecera", description: "Imágenes principales de la carta", icon: Image, publish: "Publicar cabecera" },
+  { id: "poster", name: "Cartel promocional", description: "Ventana al elegir cómo pedir", icon: Layers, publish: "Publicar cartel" },
+  { id: "announcement", name: "Banner superior", description: "Franja encima de la web", icon: PanelTop, publish: "Publicar banner superior" },
+  { id: "drink", name: "Sugerir bebida", description: "Recomendación en el resumen", icon: Coffee },
 ] as const;
 type Section = MarketingPublication["section"];
+type Tool = Section | "drink";
 
 function CopyFields({ content, onChange, tenant, poster = false }: { content: MarketingContent; onChange: (content: MarketingContent) => void; tenant: string; poster?: boolean }) {
   return (
@@ -28,7 +30,7 @@ function CopyFields({ content, onChange, tenant, poster = false }: { content: Ma
       </label>
       <div className="space-y-3 border-t border-[var(--p-line)] pt-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="text-sm font-semibold">Botones de acción</h3>
+          <h3 className="text-sm font-semibold">Botones</h3>
           {content.actions.length < 2 && <button type="button" className={ghostBtn} onClick={() => onChange({ ...content, actions: [...content.actions, { label: "", href: "" }] })}>+ Añadir botón</button>}
         </div>
         {content.actions.map((action, index) => (
@@ -50,15 +52,17 @@ function CopyFields({ content, onChange, tenant, poster = false }: { content: Ma
   );
 }
 
-export default function MarketingWeb({ tenant, initial, initialPoster, theme, name, fallbackImage }: {
+export default function MarketingWeb({ tenant, initial, initialPoster, theme, name, fallbackImage, drinkSettings }: {
   tenant: string;
   initial: StorefrontMarketing;
   initialPoster: PromoPoster;
   theme: Record<string, string>;
   name: string;
   fallbackImage: string | null;
+  drinkSettings: ReactNode;
 }) {
-  const [section, setSection] = useState<Section>("banners");
+  const [section, setSection] = useState<Tool>("banners");
+  const [mobileView, setMobileView] = useState<"editor" | "preview">("editor");
   const [banners, setBanners] = useState(() => initial.banners.map((banner, index) => ({ ...banner, editorId: String(index) })));
   const [active, setActive] = useState(0);
   const [poster, setPoster] = useState(initialPoster);
@@ -66,6 +70,17 @@ export default function MarketingWeb({ tenant, initial, initialPoster, theme, na
   const [busy, setBusy] = useState<Section | null>(null);
   const [feedback, setFeedback] = useState<Partial<Record<Section, { message: string; error: boolean }>>>({});
   const current = sections.find(item => item.id === section)!;
+  const [published, setPublished] = useState(() => ({
+    banners: JSON.stringify(initial.banners),
+    poster: JSON.stringify(initialPoster),
+    announcement: JSON.stringify(initial.announcement ?? { enabled: false, content: emptyMarketingContent }),
+  }));
+  const bannerValues = banners.map(({ url, seconds, content }) => ({ url, seconds, content }));
+  const dirty = {
+    banners: JSON.stringify(bannerValues) !== published.banners,
+    poster: JSON.stringify(poster) !== published.poster,
+    announcement: JSON.stringify(announcement) !== published.announcement,
+  };
   const banner = banners[active];
   const fallbackContent = {
     title: tenant === "estafeten" ? "¿Qué te apetece hoy?" : name,
@@ -99,7 +114,8 @@ export default function MarketingWeb({ tenant, initial, initialPoster, theme, na
   }
 
   async function publish() {
-    const payload: MarketingPublication = section === "banners" ? { section, banners: banners.map(({ url, seconds, content }) => ({ url, seconds, content })) }
+    if (section === "drink" || busy) return;
+    const payload: MarketingPublication = section === "banners" ? { section, banners: bannerValues }
       : section === "poster" ? { section, poster } : { section, announcement };
     setBusy(section);
     setFeedback(value => ({ ...value, [section]: undefined }));
@@ -110,6 +126,8 @@ export default function MarketingWeb({ tenant, initial, initialPoster, theme, na
         body: JSON.stringify(payload),
       });
       if (!response.ok) throw new Error((await response.json().catch(() => null))?.error ?? "No se pudo publicar.");
+      const snapshot = payload.section === "banners" ? payload.banners : payload.section === "poster" ? payload.poster : payload.announcement;
+      setPublished(value => ({ ...value, [section]: JSON.stringify(snapshot) }));
       setFeedback(value => ({ ...value, [section]: { message: "Publicado en tu web.", error: false } }));
     } catch (error) {
       setFeedback(value => ({ ...value, [section]: { message: error instanceof Error ? error.message : "No se pudo publicar.", error: true } }));
@@ -120,76 +138,114 @@ export default function MarketingWeb({ tenant, initial, initialPoster, theme, na
 
   const preview = section === "banners" ? { kind: "banners" as const, banner, fallbackImage, fallbackContent }
     : section === "poster" ? { kind: "poster" as const, poster } : { kind: "announcement" as const, announcement };
-  const message = feedback[section];
+  const message = section === "drink" ? undefined : feedback[section];
+  const previewOnly = mobileView === "preview";
+  const missingImage = section === "banners" && banners.some(item => !item.url);
 
   return (
-    <div className="mx-auto max-w-[1320px] space-y-5">
-      <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Promoción web</h1>
-      <div className="grid gap-2 rounded-2xl border border-[var(--p-line)] bg-[var(--p-surface)] p-2 sm:grid-cols-3" role="group" aria-label="Editar sección de la web">
-        {sections.map(({ id, name, icon: Icon }) => (
-          <button key={id} type="button" onClick={() => setSection(id)} aria-pressed={section === id} className={`flex min-h-11 items-center gap-2 rounded-xl px-3 text-left text-sm font-semibold transition-colors ${section === id ? "bg-[var(--p-brand)] text-[var(--p-on-brand)]" : "text-[var(--p-muted)] hover:bg-[var(--p-bg)]"}`}>
-            <Icon aria-hidden size={18} /> {name}
+    <div className="mx-auto min-w-0 max-w-6xl space-y-5 sm:space-y-7">
+      <header>
+        <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Promoción web</h1>
+        <p className="mt-1 text-sm text-[var(--p-muted)]">Elige qué quieres mostrar en la web de pedidos.</p>
+      </header>
+
+      <nav className="grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4" aria-label="Herramientas de promoción web">
+        {sections.map(({ id, name, description, icon: Icon }) => (
+          <button key={id} type="button" onClick={() => { setSection(id); setMobileView("editor"); }} aria-pressed={section === id} aria-label={name} aria-describedby={`marketing-help-${id}${id !== "drink" && dirty[id] ? ` marketing-draft-${id}` : ""}`}
+            className={`flex min-w-0 flex-col items-start gap-2 rounded-2xl border px-3 py-3 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--p-brand)] sm:px-4 ${section === id ? "border-[var(--p-brand)] bg-[var(--p-brand-soft)]" : "border-[var(--p-line)] bg-[var(--p-surface)] hover:bg-[var(--p-bg)]"}`}>
+            <span className="flex w-full items-center justify-between gap-2">
+              <Icon aria-hidden size={19} className="shrink-0 text-[var(--p-brand)]" />
+              {id !== "drink" && dirty[id] && <span id={`marketing-draft-${id}`} className="text-[11px] font-medium text-[var(--p-muted)]">Sin publicar</span>}
+            </span>
+            <span>
+              <span className="block text-sm font-semibold leading-tight">{name}</span>
+              <span id={`marketing-help-${id}`} className="mt-1 block text-xs leading-snug text-[var(--p-muted)]">{description}</span>
+            </span>
           </button>
         ))}
-      </div>
-      <div className="grid min-w-0 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)]">
-        <form className="min-w-0 rounded-3xl border border-[var(--p-line)] bg-[var(--p-surface)]" onSubmit={event => { event.preventDefault(); void publish(); }}>
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--p-line)] px-4 py-4 sm:px-5">
-            <h2 className="text-lg font-semibold">{current.title}</h2>
-            <button type="submit" className={primaryBtn} disabled={busy !== null || (section === "banners" && banners.some(item => !item.url))}>{busy === section ? "Publicando…" : current.publish}</button>
-          </div>
-          <fieldset disabled={busy !== null} className="min-w-0 space-y-4 p-4 sm:p-5">
-            {section === "banners" && <>
-              <div className="flex flex-wrap items-center gap-2">
-                {banners.map((item, index) => (
-                  <button type="button" key={item.editorId} aria-pressed={index === active} className={`min-h-11 rounded-full border border-[var(--p-line)] px-3 text-sm font-semibold ${index === active ? "bg-[var(--p-bg)]" : ""}`} onClick={() => setActive(index)}>Banner {index + 1}</button>
-                ))}
-                {banners.length < MAX_HERO_BANNERS && <button type="button" className={ghostBtn} onClick={() => {
-                  setActive(banners.length);
-                  setBanners([...banners, { url: "", seconds: DEFAULT_BANNER_SECONDS, content: emptyMarketingContent, editorId: crypto.randomUUID() }]);
-                  setFeedback(value => ({ ...value, banners: undefined }));
-                }}><Plus aria-hidden size={16} className="mr-1 inline" />Añadir banner</button>}
-              </div>
-              {banner ? (
-                <div className="space-y-4" key={banner.editorId}>
-                  <ImagePicker tenant={tenant} value={banner.url} onChange={url => updateBanner({ url })} />
-                  <div className="flex flex-wrap items-end justify-between gap-2">
-                    <label className="block text-sm font-medium">Duración en segundos
-                      <input className={`${input} block max-w-24`} type="number" min={1} max={MAX_MARKETING_SECONDS} required value={Number.isNaN(banner.seconds) ? "" : banner.seconds} onChange={event => updateBanner({ seconds: event.currentTarget.valueAsNumber })} />
-                    </label>
-                    <div className="flex flex-wrap gap-1">
-                      <button type="button" className={ghostBtn} disabled={active === 0} onClick={() => moveBanner(-1)} aria-label="Mover banner antes">←</button>
-                      <button type="button" className={ghostBtn} disabled={active === banners.length - 1} onClick={() => moveBanner(1)} aria-label="Mover banner después">→</button>
-                      <button type="button" className={ghostBtn} onClick={() => {
-                        setBanners(banners.filter((_, index) => index !== active));
-                        setActive(Math.max(0, active - 1));
-                        setFeedback(value => ({ ...value, banners: undefined }));
-                      }}>Eliminar</button>
-                    </div>
-                  </div>
-                  <CopyFields tenant={tenant} content={banner.content ?? fallbackContent} onChange={content => updateBanner({ content })} />
+      </nav>
+
+      <div hidden={section !== "drink"}>{drinkSettings}</div>
+
+      {section !== "drink" && "publish" in current && <>
+        <div className="grid grid-cols-2 gap-1 rounded-xl bg-[var(--p-bg)] p-1 xl:hidden" role="group" aria-label="Modo de edición">
+          <button type="button" onClick={() => setMobileView("editor")} aria-pressed={!previewOnly} className={`flex min-h-11 items-center justify-center gap-2 rounded-lg text-sm font-semibold ${!previewOnly ? "bg-[var(--p-surface)] shadow-sm" : "text-[var(--p-muted)]"}`}>
+            <Pencil aria-hidden size={16} /> Editar
+          </button>
+          <button type="button" onClick={() => setMobileView("preview")} aria-pressed={previewOnly} className={`flex min-h-11 items-center justify-center gap-2 rounded-lg text-sm font-semibold ${previewOnly ? "bg-[var(--p-surface)] shadow-sm" : "text-[var(--p-muted)]"}`}>
+            <Eye aria-hidden size={17} /> Vista previa
+          </button>
+        </div>
+        <div className="grid min-w-0 items-start gap-5 xl:grid-cols-2">
+          <form className={`min-w-0 rounded-2xl border border-[var(--p-line)] bg-[var(--p-surface)] ${previewOnly ? "hidden xl:block" : ""}`} onSubmit={event => { event.preventDefault(); void publish(); }}>
+            <div className="border-b border-[var(--p-line)] px-4 py-4 sm:px-5">
+              <h2 className="text-lg font-semibold">{current.name}</h2>
+              <p className="mt-1 text-sm text-[var(--p-muted)]">{section === "banners" ? "Puedes añadir hasta cinco imágenes. Con dos o más, se alternan solas." : section === "poster" ? "Se abre después de elegir cómo pedir o reservar. Puedes usar una imagen, texto o ambos." : "El aviso aparece encima de la cabecera de la web."}</p>
+            </div>
+            <fieldset disabled={busy !== null} className="min-w-0 space-y-5 p-4 sm:p-5">
+              {section === "banners" && <>
+                <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Imágenes de cabecera">
+                  {banners.map((item, index) => (
+                    <button type="button" key={item.editorId} aria-pressed={index === active} className={`min-h-11 rounded-full border border-[var(--p-line)] px-3 text-sm font-semibold ${index === active ? "bg-[var(--p-bg)]" : ""}`} onClick={() => setActive(index)}>Banner {index + 1}</button>
+                  ))}
+                  {banners.length < MAX_HERO_BANNERS && <button type="button" className={ghostBtn} onClick={() => {
+                    setActive(banners.length);
+                    setBanners([...banners, { url: "", seconds: DEFAULT_BANNER_SECONDS, content: emptyMarketingContent, editorId: crypto.randomUUID() }]);
+                    setFeedback(value => ({ ...value, banners: undefined }));
+                  }}><Plus aria-hidden size={16} className="mr-1 inline" />Nuevo banner</button>}
                 </div>
-              ) : <p className="text-sm text-[var(--p-muted)]">Añade hasta cinco imágenes. Con dos o más, la cabecera se reproduce en bucle. Con la lista vacía se muestra la imagen de Marca.</p>}
-            </>}
-            {section === "poster" && <>
-              <ImagePicker tenant={tenant} value={poster.image ?? ""} onChange={image => updatePoster({ ...poster, image: image || null })} />
-              <label className="block text-sm font-medium">Mostrar después de (segundos)
-                <input className={`${input} block max-w-24`} type="number" min={0} max={MAX_MARKETING_SECONDS} required value={Number.isNaN(poster.delay) ? "" : poster.delay} onChange={event => updatePoster({ ...poster, delay: event.currentTarget.valueAsNumber })} />
-              </label>
-              <CopyFields tenant={tenant} content={poster.content} onChange={content => updatePoster({ ...poster, content })} poster />
-            </>}
-            {section === "announcement" && <>
-              <label className="flex min-h-11 items-center gap-2 rounded-xl bg-[var(--p-bg)] px-3 text-sm font-medium">
-                <input type="checkbox" checked={announcement.enabled} onChange={event => updateAnnouncement({ ...announcement, enabled: event.target.checked })} />
-                Mostrar encima de la cabecera
-              </label>
-              <CopyFields tenant={tenant} content={announcement.content} onChange={content => updateAnnouncement({ ...announcement, content })} />
-            </>}
-            {message && <p role={message.error ? "alert" : "status"} className={`text-sm font-medium ${message.error ? "text-[var(--p-accent)]" : "text-[var(--p-brand)]"}`}>{message.message}</p>}
-          </fieldset>
-        </form>
-        <MarketingPreview preview={preview} theme={theme} name={name} />
-      </div>
+                {banner ? (
+                  <div className="space-y-4" key={banner.editorId}>
+                    <ImagePicker tenant={tenant} hideDragHint value={banner.url} onChange={url => updateBanner({ url })} />
+                    <div className="flex flex-wrap items-end justify-between gap-2">
+                      <label className="block text-sm font-medium">Duración en segundos
+                        <input className={`${input} block max-w-24`} type="number" min={1} max={MAX_MARKETING_SECONDS} required value={Number.isNaN(banner.seconds) ? "" : banner.seconds} onChange={event => updateBanner({ seconds: event.currentTarget.valueAsNumber })} />
+                      </label>
+                      <div className="flex flex-wrap gap-1">
+                        <button type="button" className={ghostBtn} disabled={active === 0} onClick={() => moveBanner(-1)} aria-label="Subir imagen en el orden"><ArrowUp aria-hidden size={16} /></button>
+                        <button type="button" className={ghostBtn} disabled={active === banners.length - 1} onClick={() => moveBanner(1)} aria-label="Bajar imagen en el orden"><ArrowDown aria-hidden size={16} /></button>
+                        <button type="button" className={ghostBtn} onClick={() => {
+                          setBanners(banners.filter((_, index) => index !== active));
+                          setActive(Math.max(0, active - 1));
+                          setFeedback(value => ({ ...value, banners: undefined }));
+                        }}>Eliminar</button>
+                      </div>
+                    </div>
+                    <CopyFields tenant={tenant} content={banner.content ?? fallbackContent} onChange={content => updateBanner({ content })} />
+                  </div>
+                ) : <p className="text-sm text-[var(--p-muted)]">Ahora se muestra la imagen de Marca. Añade una imagen para personalizar la cabecera.</p>}
+              </>}
+              {section === "poster" && <>
+                <ImagePicker tenant={tenant} hideDragHint value={poster.image ?? ""} onChange={image => updatePoster({ ...poster, image: image || null })} />
+                <label className="block text-sm font-medium">Retraso al mostrar (segundos)
+                  <input className={`${input} block max-w-24`} type="number" min={0} max={MAX_MARKETING_SECONDS} required value={Number.isNaN(poster.delay) ? "" : poster.delay} onChange={event => updatePoster({ ...poster, delay: event.currentTarget.valueAsNumber })} />
+                </label>
+                <CopyFields tenant={tenant} content={poster.content} onChange={content => updatePoster({ ...poster, content })} poster />
+              </>}
+              {section === "announcement" && <>
+                <label className="flex min-h-11 items-center gap-2 rounded-xl bg-[var(--p-bg)] px-3 text-sm font-medium">
+                  <input type="checkbox" checked={announcement.enabled} onChange={event => updateAnnouncement({ ...announcement, enabled: event.target.checked })} />
+                  Mostrar encima de la cabecera
+                </label>
+                <CopyFields tenant={tenant} content={announcement.content} onChange={content => updateAnnouncement({ ...announcement, content })} />
+              </>}
+            </fieldset>
+            <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--p-line)] p-4 sm:px-5">
+              <div className="min-w-0 grow text-sm text-[var(--p-muted)]">
+                {message ? <p role={message.error ? "alert" : "status"} className={message.error ? "font-semibold text-[var(--p-accent)]" : "font-semibold text-[var(--p-brand)]"}>{message.message}</p>
+                  : missingImage ? "Añade una imagen a cada banner para publicar."
+                    : dirty[section] ? "Cambios sin publicar" : "Sin cambios pendientes"}
+              </div>
+              <button type="submit" className={`${primaryBtn} w-full sm:w-auto`} disabled={busy !== null || missingImage || !dirty[section]}>
+                {busy === section ? "Publicando…" : current.publish}
+              </button>
+            </footer>
+          </form>
+          <div className={`min-w-0 xl:sticky xl:top-6 ${previewOnly ? "" : "hidden xl:block"}`}>
+            <MarketingPreview preview={preview} theme={theme} name={name} />
+          </div>
+        </div>
+      </>}
     </div>
   );
 }
