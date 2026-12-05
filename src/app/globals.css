@@ -191,6 +191,7 @@ summary {
 @media (min-width: 640px) { .s-row { scroll-padding-inline: 2rem; } }
 .s-row::-webkit-scrollbar { display: none; }
 .s-row > * { scroll-snap-align: start; }
+.s-row.favorites-row { scroll-snap-type: x proximity; overscroll-behavior-x: contain; }
 
 @media (prefers-reduced-motion: reduce) {
   .s-js [data-reveal] { opacity: 1; transform: none; transition: none; }

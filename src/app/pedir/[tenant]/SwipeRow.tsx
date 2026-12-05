@@ -15,12 +15,23 @@ export default function SwipeRow({ className, children }: { className: string; c
     if (!el) return;
     const max = el.scrollWidth - el.clientWidth;
     const pad = parseFloat(getComputedStyle(el).paddingLeft) || 0;
-    const kids = [...el.children] as HTMLElement[];
-    // Al final de la fila, el último; si no, la tarjeta más cerca del margen izquierdo.
+    const kids = Array.from(el.children);
+    const start = el.getBoundingClientRect().left + pad;
     let active = 0;
+    let distance = Infinity;
     if (max > 2 && el.scrollLeft >= max - 2) active = kids.length - 1;
-    else kids.forEach((k, i) => { if (Math.abs(k.offsetLeft - pad - el.scrollLeft) < Math.abs(kids[active].offsetLeft - pad - el.scrollLeft)) active = i; });
-    setState({ active, canScroll: max > 2, n: kids.length }); // contar en el DOM: los huecos condicionales no cuentan
+    else if (el.scrollLeft > 2) {
+      kids.forEach((card, index) => {
+        const next = Math.abs(card.getBoundingClientRect().left - start);
+        if (next < distance) {
+          distance = next;
+          active = index;
+        }
+      });
+    }
+    const canScroll = max > 2;
+    setState(previous => previous.active === active && previous.canScroll === canScroll && previous.n === kids.length
+      ? previous : { active, canScroll, n: kids.length });
   }, []);
 
   useEffect(() => {
