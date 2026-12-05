@@ -1,3 +1,4 @@
+import { lastCustomerSummary, combinedCustomerTotals } from "@/app/lib/legacyCustomerTotals";
 import { Prisma } from "@prisma/client";
 import { attributedDrinkCents } from "@/app/lib/drinkSuggestion";
 import { prisma } from "@/app/lib/prisma";
@@ -84,12 +85,17 @@ export async function createOrderWithNumber(input: CreateOrderInput) {
         totalSpentCents: true,
         firstOrderAt: true,
         marketingConsent: true,
+        legacyOrderSummary: true,
       },
     }) : null;
 
     const newOrdersCount = (existing?.ordersCount ?? 0) + 1;
     const newTotalSpent = (existing?.totalSpentCents ?? 0) + input.totalCents;
-    const segment = computeSegment(newOrdersCount, newTotalSpent, now, now);
+    const totals = combinedCustomerTotals(
+      { ordersCount: newOrdersCount, totalSpentCents: newTotalSpent, lastOrderAt: now },
+      lastCustomerSummary(existing?.legacyOrderSummary),
+    );
+    const segment = computeSegment(totals.ordersCount, totals.totalSpentCents, totals.lastOrderAt, now);
 
     // Consentimiento: solo se CONCEDE desde el checkout (opt-in explícito).
     // Desmarcar la casilla en un pedido posterior no lo revoca — la baja va por

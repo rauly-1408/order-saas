@@ -122,8 +122,8 @@ export default function ClienteFicha({ api, customerId, onClose }: { api: string
               ))}
             </div>
             <div className="mt-2 rounded-2xl bg-[var(--p-surface)] px-4 py-3 text-sm shadow-[0_1px_2px_rgba(0,0,0,0.04)]">
-              <p><span className="text-[var(--p-muted)]">Cómo paga:</span> {s.payments.length ? s.payments.map((p) => `${p.label} (${p.count})`).join(" · ") : "—"}</p>
-              <p><span className="text-[var(--p-muted)]">Dónde pide:</span> {s.online} online · {s.inStore} en el local</p>
+              <p><span className="text-[var(--p-muted)]">Cómo paga en Norapp:</span> {s.payments.length ? s.payments.map((p) => `${p.label} (${p.count})`).join(" · ") : "—"}</p>
+              <p><span className="text-[var(--p-muted)]">Dónde pide en Norapp:</span> {s.online} online · {s.inStore} en el local</p>
               {s.usual && <p><span className="text-[var(--p-muted)]">Suele pedir:</span> {s.usual}</p>}
               {data.top.length > 0 && <p><span className="text-[var(--p-muted)]">Lo que más pide:</span> {data.top.map((t) => `${t.name} (${t.qty})`).join(" · ")}</p>}
             </div>

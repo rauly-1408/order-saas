@@ -1,8 +1,9 @@
+import { lastCustomerSummary, combinedCustomerTotals } from "@/app/lib/legacyCustomerTotals";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/app/lib/prisma";
 import { retentionTenant } from "@/app/lib/retentionApi";
 import { getSessionFromRequest } from "@/app/lib/auth";
-import { daysSince, type Segment } from "@/app/lib/retention";
+import { computeSegment, daysSince } from "@/app/lib/retention";
 import { modifierLabels } from "@/app/lib/menuOptions";
 import { tenantTimeZone } from "@/app/lib/time";
 import { recommendOffer } from "@/app/lib/customerOffer";
@@ -29,7 +30,6 @@ export async function GET(req: NextRequest) {
     select: { id: true, orderNumber: true, createdAt: true, status: true, totalCents: true, paymentMethod: true, paymentStatus: true, cashPartCents: true, channel: true, dineIn: true, source: true, notes: true, customerAddress: true, items: { select: { productName: true, quantity: true, totalCents: true, modifiers: true, note: true } } },
   });
   const valid = orders.filter((o) => o.status !== "CANCELLED");
-  const spent = valid.reduce((a, o) => a + o.totalCents, 0);
   const products = new Map<string, number>();
   const pays = new Map<string, number>();
   const dayHour = new Map<string, number>();
@@ -48,37 +48,36 @@ export async function GET(req: NextRequest) {
   const usual = valid.length >= 2 ? [...dayHour.entries()].sort((a, b) => b[1] - a[1])[0] : null;
   const usualDay = usual && usual[1] >= 2 ? DAYS[Number(usual[0].split("-")[0])] : null;
   const usualHour = usual && usual[1] >= 2 ? Number(usual[0].split("-")[1]) : null;
-  const last = valid[0]?.createdAt ?? c.lastOrderAt ?? null;
+  const legacy = lastCustomerSummary(c.legacyOrderSummary);
+  const totals = combinedCustomerTotals(c, legacy);
+  const legacySummary = legacy && {
+    ...legacy,
+    spentCents: sees ? legacy.spentCents : null,
+    avgTicketCents: sees ? legacy.avgTicketCents : null,
+  };
+  const spent = legacy?.orders && legacy.spentCents === null ? null : totals.totalSpentCents;
+  const average = spent !== null && totals.ordersCount ? Math.round(spent / totals.ordersCount) : null;
+  const last = totals.lastOrderAt;
+  const segment = computeSegment(totals.ordersCount, totals.totalSpentCents, last);
   const offer = recommendOffer({
     name: c.name,
-    segment: c.segment as Segment,
-    orders: valid.length,
-    avgTicketCents: valid.length ? Math.round(spent / valid.length) : 0,
+    segment: segment,
+    orders: totals.ordersCount,
+    avgTicketCents: average ?? 0,
     daysSinceLast: daysSince(last),
     favourite: top[0]?.name ?? null,
     usualDay,
     usualHour,
   });
   offer.message = offer.message.replace("{restaurante}", ctx.tenant.name);
-  const legacy = c.legacyOrderSummary;
-  const legacySummary = legacy && typeof legacy === "object" && !Array.isArray(legacy)
-    && legacy.source === "Last.app" && typeof legacy.orders === "number"
-    ? {
-        orders: legacy.orders,
-        spentCents: sees && typeof legacy.spentCents === "number" ? legacy.spentCents : null,
-        avgTicketCents: sees && typeof legacy.avgTicketCents === "number" ? legacy.avgTicketCents : null,
-        lastOrderDate: typeof legacy.lastOrderDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(legacy.lastOrderDate)
-          ? legacy.lastOrderDate : null,
-      }
-    : null;
   return NextResponse.json({
-    customer: { id: c.id, name: c.name, phone: c.phone, email: c.email, segment: c.segment, marketingConsent: c.marketingConsent, firstOrderAt: c.firstOrderAt, notes: c.notes },
+    customer: { id: c.id, name: c.name, phone: c.phone, email: c.email, segment, marketingConsent: c.marketingConsent, firstOrderAt: c.firstOrderAt, notes: c.notes },
     legacySummary,
     summary: {
-      orders: valid.length,
+      orders: totals.ordersCount,
       cancelled: orders.length - valid.length,
       spentCents: sees ? spent : null,
-      avgTicketCents: sees && valid.length ? Math.round(spent / valid.length) : null,
+      avgTicketCents: sees ? average : null,
       daysSinceLast: daysSince(last),
       online,
       inStore: valid.length - online,
