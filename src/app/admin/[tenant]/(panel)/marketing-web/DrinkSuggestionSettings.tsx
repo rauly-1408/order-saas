@@ -17,7 +17,8 @@ export default function DrinkSuggestionSettings({ tenant, stores, categories }: 
   const [saving, setSaving] = useState(false);
   const [result, setResult] = useState<{ ok: boolean; message: string } | null>(null);
   const rule = drafts[storeId] ?? EMPTY;
-  const trigger = categories.find(c => c.id === rule.eligibleCategoryId);
+  const triggers = rule.eligibleCategoryIds ?? (rule.eligibleCategoryId ? [rule.eligibleCategoryId] : []);
+  const triggerNames = triggers.map(id => categories.find(c => c.id === id)?.name);
   const [candidate, setCandidate] = useState("");
   const productIds = rule.productIds ?? (rule.productId ? [rule.productId] : []);
   const availableProducts = categories.flatMap(category => category.products);
@@ -55,7 +56,7 @@ export default function DrinkSuggestionSettings({ tenant, stores, categories }: 
     }
   }
 
-  const ready = Boolean(trigger && productIds.length && selectedProducts.every(Boolean) && rule.channels.length);
+  const ready = Boolean(triggers.length && triggerNames.every(Boolean) && productIds.length && selectedProducts.every(Boolean) && rule.channels.length);
   const localName = stores.find(store => store.id === storeId)?.name;
 
   return <section className="min-w-0 overflow-hidden rounded-2xl border border-[var(--p-line)] bg-[var(--p-surface)]">
@@ -72,14 +73,18 @@ export default function DrinkSuggestionSettings({ tenant, stores, categories }: 
           <div className="min-w-0 space-y-5">
             <section aria-labelledby="suggestion-trigger" className="space-y-2">
               <h3 id="suggestion-trigger" className="font-semibold">Cuándo sugerir</h3>
-              <label className="block min-w-0 text-sm font-medium">Si el carrito incluye un producto de
-                <NoraSelect aria-label="Si el carrito incluye un producto de" className={`${field} mt-1`} disabled={saving} value={rule.eligibleCategoryId} onChange={e => {
-                  change({ eligibleCategoryId: e.target.value, productIds });
-                }}>
-                  <option value="">Elige una categoría del carrito</option>
-                  {categories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
-                </NoraSelect>
-              </label>
+              <fieldset className="min-w-0">
+                <legend className="mb-2 text-sm font-medium">Si el carrito incluye un producto de alguna de estas categorías</legend>
+                <div className="flex flex-wrap gap-2">
+                  {categories.map(category => <label key={category.id} className="flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-[var(--p-line)] px-3 text-sm">
+                    <input type="checkbox" checked={triggers.includes(category.id)} className="accent-[var(--p-brand)]" onChange={event => {
+                      const next = event.target.checked ? [...triggers, category.id] : triggers.filter(id => id !== category.id);
+                      change({ eligibleCategoryId: next[0] ?? "", eligibleCategoryIds: next, productIds });
+                    }} />
+                    {category.name}
+                  </label>)}
+                </div>
+              </fieldset>
             </section>
             <section aria-labelledby="suggestion-product" className="space-y-2 border-t border-[var(--p-line)] pt-4">
               <h3 id="suggestion-product" className="font-semibold">Qué sugerir</h3>
@@ -143,10 +148,10 @@ export default function DrinkSuggestionSettings({ tenant, stores, categories }: 
             </div>
             <div className="mt-3 space-y-3 break-words rounded-xl bg-[var(--p-surface)] p-3 text-sm">
               {ready ? <>
-                <p>Con un producto de <strong>{trigger?.name}</strong> en el carrito, se mostrarán estas sugerencias si están disponibles y el cliente aún no las lleva.</p>
+                <p>Con un producto de <strong>{triggerNames.join(", ")}</strong> en el carrito, se mostrarán estas sugerencias si están disponibles y el cliente aún no las lleva.</p>
                 <ul className="flex flex-wrap gap-2">{selectedProducts.map(item => <li key={item?.id} className="rounded-lg bg-[var(--p-bg)] px-2 py-1 font-medium">{item?.name}</li>)}</ul>
                 <p className="text-[var(--p-muted)]">{channels.filter(([channel]) => rule.channels.includes(channel)).map(([, label]) => label).join(" y ")}</p>
-              </> : <p className="text-[var(--p-muted)]">Elige la categoría del carrito, al menos un producto y un canal para ver la regla completa.</p>}
+              </> : <p className="text-[var(--p-muted)]">Elige categorías del carrito, al menos un producto y un canal para ver la regla completa.</p>}
             </div>
             <label className="mt-4 flex min-h-11 cursor-pointer items-center justify-between gap-3 text-sm font-medium">
               Activar al guardar

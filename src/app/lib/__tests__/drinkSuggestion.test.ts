@@ -17,6 +17,13 @@ describe("Sugerencia de bebida", () => {
     expect(readDrinkRule({ ...rule, eligibleCategoryId: rule.drinkCategoryId })).toBeNull();
   });
 
+  it("acepta varias categorías para el carrusel sin perder la principal", () => {
+    const carousel = { ...rule, productIds: ["refresco"], eligibleCategoryIds: ["molletes", "veganos", "veganos"] };
+    expect(readDrinkRule(carousel)?.eligibleCategoryIds).toEqual(["molletes", "veganos"]);
+    expect(readDrinkRule({ ...carousel, eligibleCategoryIds: ["veganos"] })).toBeNull();
+    expect(readDrinkRule({ ...rule, eligibleCategoryIds: ["molletes", "veganos"] })).toBeNull();
+  });
+
   it("atribuye una unidad con su parte del descuento y usa céntimos", () => {
     expect(attributedDrinkCents(660, 2, 100, 1030)).toBe(298);
     expect(attributedDrinkCents(280, 1, 0, 1080)).toBe(280);
