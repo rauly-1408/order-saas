@@ -1,5 +1,7 @@
 "use client";
 
+import { Store } from "lucide-react";
+
 import { fullAddress, LEGAL_DOCS, mapsUrl, telHref, whatsappHref, type BusinessInfo } from "@/app/lib/business";
 import { SOCIAL_FIELDS, type OnlinePresence } from "@/app/lib/brand";
 import { DAY_KEYS, DAY_LABEL, rangesLabel, type WeeklyHours } from "@/app/lib/storeStatus";
@@ -50,13 +52,14 @@ export default function StoreFooter({ tenant, tenantName, logoUrl, business: b, 
     <footer className="mt-16 border-t border-[var(--border)] bg-[var(--surface-0)]" aria-label={T.restaurantInfo}>
       {tenant === "estafeten" && (
         <aside className="mx-auto w-full max-w-7xl px-4 pt-8 sm:px-8" aria-labelledby="partner-cta-heading">
-          <div className="flex flex-col gap-3 rounded-2xl border border-[var(--border)] p-5 sm:flex-row sm:items-center sm:justify-between sm:px-6">
-            <h2 id="partner-cta-heading" className="text-lg font-semibold leading-snug text-[var(--text-primary)]">
+          <div className="flex flex-col gap-3 rounded-2xl bg-[var(--brand-accent)] p-5 text-white sm:flex-row sm:items-center sm:justify-between sm:px-6">
+            <h2 id="partner-cta-heading" className="flex items-center gap-3 text-lg font-semibold leading-snug">
+              <Store aria-hidden="true" className="size-6 shrink-0" />
               {lang === "en" ? "Want to open an Está Fetén in your city?" : "¿Quieres abrir un Está Fetén en tu ciudad?"}
             </h2>
             <a
               href="https://www.estafeten.es/"
-              className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-[var(--text-primary)] underline underline-offset-4 hover:text-[var(--brand-accent)] focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2"
+              className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-white no-underline focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
             >
               <span>{lang === "en" ? "Explore the model and become a partner" : "Conoce el modelo y hazte socio"}</span>
               <span aria-hidden="true" className="shrink-0">→</span>
