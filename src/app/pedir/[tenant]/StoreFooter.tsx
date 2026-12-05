@@ -52,7 +52,7 @@ export default function StoreFooter({ tenant, tenantName, logoUrl, business: b, 
     <footer className="mt-16 border-t border-[var(--border)] bg-[var(--surface-0)]" aria-label={T.restaurantInfo}>
       {tenant === "estafeten" && (
         <aside className="mx-auto w-full max-w-7xl px-4 pt-8 sm:px-8" aria-labelledby="partner-cta-heading">
-          <div className="flex flex-col gap-3 rounded-2xl bg-[var(--brand-accent)] p-5 text-white sm:flex-row sm:items-center sm:justify-between sm:px-6">
+          <div className="flex flex-col gap-3 rounded-2xl bg-[var(--brand-secondary)] p-5 text-white sm:flex-row sm:items-center sm:justify-between sm:px-6">
             <h2 id="partner-cta-heading" className="flex items-center gap-3 text-lg font-semibold leading-snug">
               <Store aria-hidden="true" className="size-6 shrink-0" />
               {lang === "en" ? "Want to open an Está Fetén in your city?" : "¿Quieres abrir un Está Fetén en tu ciudad?"}
