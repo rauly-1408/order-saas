@@ -41,7 +41,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ ten
   const hidden = new Set(deliveryList?.hidden);
   const offered = (p: typeof products[number]) => p.isActive && p.isAvailable && !p.stockOut && p.category.isActive && !hidden.has(p.id);
   const cart = products.filter(p => body.productIds.includes(p.id));
-  const eligible = cart.some(p => p.categoryId === rule.eligibleCategoryId && offered(p));
+  const eligibleCategories = new Set(rule.eligibleCategoryIds ?? [rule.eligibleCategoryId]);
+  const eligible = cart.some(p => eligibleCategories.has(p.categoryId) && offered(p));
   if (!eligible || (!rule.productIds && !wantsDrink(rule, cart.map(p => p.categoryId), eligible))) return none();
   const ids = body.action === "quote" ? selectedIds : selectedIds.filter(id => id === body.expectedProductId);
   const lang = body.lang === "en" && enabledLangs(store.tenant.settings).includes("en") ? "en" : "es";
