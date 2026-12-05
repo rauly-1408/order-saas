@@ -357,7 +357,7 @@ export default function CartaClient({ tenant }: { tenant: string; embedded?: boo
             const peek = g.products.slice(0, 3); // miniaturas de la cabecera plegada
             return (
             <section key={g.id} aria-label={g.name} className="group/cat rounded-2xl bg-[var(--p-surface)] shadow-[0_1px_2px_rgba(0,0,0,0.04)] transition-shadow hover:shadow-[0_6px_18px_-8px_rgba(0,0,0,0.18)]">
-              <div className={`flex min-h-14 flex-wrap items-center gap-2 px-3 py-2 sm:flex-nowrap sm:px-4 ${isCollapsed ? "" : "border-b border-[var(--p-line)]"}`}>
+              <div className={`flex min-h-14 items-center gap-2 px-3 py-2 sm:px-4 ${isCollapsed ? "" : "border-b border-[var(--p-line)]"}`}>
                 {renaming?.id === g.id ? (
                   <input
                     autoFocus
@@ -381,7 +381,7 @@ export default function CartaClient({ tenant }: { tenant: string; embedded?: boo
                     onClick={() => toggle(g.id)}
                     aria-expanded={!isCollapsed}
                     aria-controls={`cat-${g.id}`}
-                    className="flex min-w-0 basis-full items-center gap-3 rounded-xl py-1 text-left sm:flex-1 sm:pr-2"
+                    className="flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-xl py-1 text-left sm:min-h-0 sm:gap-3 sm:pr-2"
                   >
                     <span aria-hidden className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-black/[0.05] text-lg leading-none text-[var(--p-muted)] transition-transform duration-150 group-hover/cat:bg-black/[0.08] ${isCollapsed ? "" : "rotate-90"}`}>
                       ›
@@ -410,17 +410,48 @@ export default function CartaClient({ tenant }: { tenant: string; embedded?: boo
                   </button>
                 )}
                 {!q && renaming?.id !== g.id && (
-                  <div className="flex w-full items-center justify-end gap-2 sm:w-auto sm:shrink-0">
-                    <button type="button" onClick={() => setRenaming({ id: g.id, name: g.name })} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-sm text-[var(--p-muted)] transition-opacity hover:bg-black/[0.05] hover:text-[var(--p-ink)] focus:opacity-100 sm:h-8 sm:w-8 sm:opacity-0 sm:group-hover/cat:opacity-100" title="Cambiar el nombre de la categoría" aria-label={`Renombrar ${g.name}`}>
-                      ✎
-                    </button>
-                    <button type="button" onClick={() => { setCategoryToDelete(categories.find((c) => c.id === g.id)!); setDeleteConfirmation(""); }} disabled={busy === `category:${g.id}`} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[var(--p-accent)] transition-colors hover:bg-[var(--p-accent-soft)] disabled:opacity-40 focus:opacity-100 sm:h-8 sm:w-8 sm:opacity-0 sm:group-hover/cat:opacity-100" title="Eliminar categoría" aria-label={`Eliminar categoría ${g.name}`}>
-                      <svg aria-hidden="true" viewBox="0 0 24 24" className="h-[17px] w-[17px]" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M3 6h18M8 6V4h8v2m3 0-.8 14H5.8L5 6m4 4v6m6-6v6"/></svg>
-                    </button>
-                    <button type="button" onClick={() => openNew(g.id)} className="min-h-11 shrink-0 whitespace-nowrap rounded-full border border-[var(--p-line)] px-3 py-1.5 text-xs font-semibold text-[var(--p-brand)] sm:min-h-0 hover:border-transparent hover:bg-[var(--p-brand-soft)]" aria-label={`Añadir producto en ${g.name}`}>
-                      + Añadir
-                    </button>
-                  </div>
+                  <>
+                    <details name="carta-category-actions" className="relative shrink-0 sm:hidden"
+                      onKeyDown={event => {
+                        if (event.key === "Escape" && event.currentTarget.open) {
+                          event.currentTarget.open = false;
+                          event.currentTarget.querySelector("summary")?.focus();
+                        }
+                      }}
+                      onBlur={event => {
+                        if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false;
+                      }}>
+                      <summary className="grid size-11 cursor-pointer list-none place-items-center rounded-full text-xl leading-none text-[var(--p-ink)] hover:bg-black/[0.05] [&::-webkit-details-marker]:hidden" aria-label={`Acciones de ${g.name}`}>
+                        <span aria-hidden>⋯</span>
+                      </summary>
+                      <div className="absolute right-0 top-full z-30 mt-1 w-44 rounded-xl border border-[var(--p-line)] bg-[var(--p-surface)] p-1 shadow-lg">
+                        <button type="button" className="block min-h-11 w-full rounded-lg px-3 text-left text-sm font-medium hover:bg-black/[0.05]" onClick={event => {
+                          event.currentTarget.closest("details")?.removeAttribute("open");
+                          openNew(g.id);
+                        }}>Añadir producto</button>
+                        <button type="button" className="block min-h-11 w-full rounded-lg px-3 text-left text-sm font-medium hover:bg-black/[0.05]" onClick={event => {
+                          event.currentTarget.closest("details")?.removeAttribute("open");
+                          setRenaming({ id: g.id, name: g.name });
+                        }}>Renombrar</button>
+                        <button type="button" disabled={busy === `category:${g.id}`} className="block min-h-11 w-full rounded-lg px-3 text-left text-sm font-medium text-[var(--p-accent)] hover:bg-[var(--p-accent-soft)] disabled:opacity-40" onClick={event => {
+                          event.currentTarget.closest("details")?.removeAttribute("open");
+                          setCategoryToDelete(categories.find(c => c.id === g.id)!);
+                          setDeleteConfirmation("");
+                        }}>Eliminar categoría</button>
+                      </div>
+                    </details>
+                    <div className="hidden shrink-0 items-center gap-2 sm:flex">
+                      <button type="button" onClick={() => setRenaming({ id: g.id, name: g.name })} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-sm text-[var(--p-muted)] transition-opacity hover:bg-black/[0.05] hover:text-[var(--p-ink)] focus:opacity-100 sm:h-8 sm:w-8 sm:opacity-0 sm:group-hover/cat:opacity-100" title="Cambiar el nombre de la categoría" aria-label={`Renombrar ${g.name}`}>
+                        ✎
+                      </button>
+                      <button type="button" onClick={() => { setCategoryToDelete(categories.find((c) => c.id === g.id)!); setDeleteConfirmation(""); }} disabled={busy === `category:${g.id}`} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[var(--p-accent)] transition-colors hover:bg-[var(--p-accent-soft)] disabled:opacity-40 focus:opacity-100 sm:h-8 sm:w-8 sm:opacity-0 sm:group-hover/cat:opacity-100" title="Eliminar categoría" aria-label={`Eliminar categoría ${g.name}`}>
+                        <svg aria-hidden="true" viewBox="0 0 24 24" className="h-[17px] w-[17px]" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M3 6h18M8 6V4h8v2m3 0-.8 14H5.8L5 6m4 4v6m6-6v6"/></svg>
+                      </button>
+                      <button type="button" onClick={() => openNew(g.id)} className="min-h-11 shrink-0 whitespace-nowrap rounded-full border border-[var(--p-line)] px-3 py-1.5 text-xs font-semibold text-[var(--p-brand)] sm:min-h-0 hover:border-transparent hover:bg-[var(--p-brand-soft)]" aria-label={`Añadir producto en ${g.name}`}>
+                        + Añadir
+                      </button>
+                    </div>
+                  </>
                 )}
               </div>
               {/* Móvil y tablet: filas que se tocan. Ordenador: rejilla de tarjetas por categoría. */}
