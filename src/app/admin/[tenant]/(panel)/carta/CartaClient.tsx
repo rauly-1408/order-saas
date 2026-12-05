@@ -357,8 +357,7 @@ export default function CartaClient({ tenant }: { tenant: string; embedded?: boo
             const peek = g.products.slice(0, 3); // miniaturas de la cabecera plegada
             return (
             <section key={g.id} aria-label={g.name} className="group/cat rounded-2xl bg-[var(--p-surface)] shadow-[0_1px_2px_rgba(0,0,0,0.04)] transition-shadow hover:shadow-[0_6px_18px_-8px_rgba(0,0,0,0.18)]">
-              {/* Cabecera: 56 px, chevron en círculo, nombre, número y avisos; acciones a la derecha */}
-              <div className={`flex min-h-14 items-center gap-2 px-3 py-2 sm:px-4 ${isCollapsed ? "" : "border-b border-[var(--p-line)]"}`}>
+              <div className={`flex min-h-14 flex-wrap items-center gap-2 px-3 py-2 sm:flex-nowrap sm:px-4 ${isCollapsed ? "" : "border-b border-[var(--p-line)]"}`}>
                 {renaming?.id === g.id ? (
                   <input
                     autoFocus
@@ -373,7 +372,7 @@ export default function CartaClient({ tenant }: { tenant: string; embedded?: boo
                     className="min-w-0 flex-1 rounded-lg border border-[var(--p-brand)] px-3 py-1.5 text-[15px] font-semibold"
                   />
                 ) : q ? (
-                  <h2 className="min-w-0 flex-1 truncate text-[15px] font-semibold">
+                  <h2 className="min-w-0 flex-1 break-words text-[15px] font-semibold">
                     {g.name} <span className="ml-1.5 rounded-full bg-black/[0.06] px-2 py-0.5 text-xs font-semibold text-[var(--p-muted)]">{g.products.length}</span>
                   </h2>
                 ) : (
@@ -382,15 +381,15 @@ export default function CartaClient({ tenant }: { tenant: string; embedded?: boo
                     onClick={() => toggle(g.id)}
                     aria-expanded={!isCollapsed}
                     aria-controls={`cat-${g.id}`}
-                    className="flex min-w-0 flex-1 items-center gap-3 rounded-xl py-1 pr-2 text-left"
+                    className="flex min-w-0 basis-full items-center gap-3 rounded-xl py-1 text-left sm:flex-1 sm:pr-2"
                   >
                     <span aria-hidden className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-black/[0.05] text-lg leading-none text-[var(--p-muted)] transition-transform duration-150 group-hover/cat:bg-black/[0.08] ${isCollapsed ? "" : "rotate-90"}`}>
                       ›
                     </span>
-                    <h2 className="flex min-w-0 items-center gap-2 text-[15px] font-semibold">
-                      <span className="truncate">{g.name}</span>
+                    <h2 className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-[15px] font-semibold">
+                      <span className="min-w-0 [overflow-wrap:anywhere]">{g.name}</span>
                       <span className="shrink-0 rounded-full bg-black/[0.06] px-2 py-0.5 text-xs font-semibold text-[var(--p-muted)]">{g.products.length}</span>
-                      {stats.soldOut > 0 && <span className="shrink-0 whitespace-nowrap rounded-full bg-[var(--p-accent-soft)] px-2 py-0.5 text-xs font-semibold text-[var(--p-accent)]">{stats.soldOut} {stats.soldOut === 1 ? "agotado" : "agotados"}</span>}
+                      {stats.soldOut > 0 && <span className="shrink-0 whitespace-nowrap rounded-full bg-[var(--p-accent-soft)] px-2 py-0.5 text-xs font-semibold text-[var(--p-accent)]">{stats.soldOut}<span className="sr-only sm:not-sr-only"> {stats.soldOut === 1 ? "agotado" : "agotados"}</span></span>}
                       {stats.hidden > 0 && <span className="hidden shrink-0 whitespace-nowrap rounded-full bg-black/[0.06] px-2 py-0.5 text-xs font-semibold text-[var(--p-muted)] sm:inline">{stats.hidden} {stats.hidden === 1 ? "oculto" : "ocultos"}</span>}
                     </h2>
                     {/* Plegada: una pista de lo que hay dentro */}
@@ -411,17 +410,17 @@ export default function CartaClient({ tenant }: { tenant: string; embedded?: boo
                   </button>
                 )}
                 {!q && renaming?.id !== g.id && (
-                  <>
-                    <button type="button" onClick={() => setRenaming({ id: g.id, name: g.name })} className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sm text-[var(--p-muted)] transition-opacity hover:bg-black/[0.05] hover:text-[var(--p-ink)] focus:opacity-100 sm:opacity-0 sm:group-hover/cat:opacity-100" title="Cambiar el nombre de la categoría" aria-label={`Renombrar ${g.name}`}>
+                  <div className="flex w-full items-center justify-end gap-2 sm:w-auto sm:shrink-0">
+                    <button type="button" onClick={() => setRenaming({ id: g.id, name: g.name })} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-sm text-[var(--p-muted)] transition-opacity hover:bg-black/[0.05] hover:text-[var(--p-ink)] focus:opacity-100 sm:h-8 sm:w-8 sm:opacity-0 sm:group-hover/cat:opacity-100" title="Cambiar el nombre de la categoría" aria-label={`Renombrar ${g.name}`}>
                       ✎
                     </button>
-                    <button type="button" onClick={() => { setCategoryToDelete(categories.find((c) => c.id === g.id)!); setDeleteConfirmation(""); }} disabled={busy === `category:${g.id}`} className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[var(--p-accent)] transition-colors hover:bg-[var(--p-accent-soft)] disabled:opacity-40 focus:opacity-100 sm:opacity-0 sm:group-hover/cat:opacity-100" title="Eliminar categoría" aria-label={`Eliminar categoría ${g.name}`}>
+                    <button type="button" onClick={() => { setCategoryToDelete(categories.find((c) => c.id === g.id)!); setDeleteConfirmation(""); }} disabled={busy === `category:${g.id}`} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[var(--p-accent)] transition-colors hover:bg-[var(--p-accent-soft)] disabled:opacity-40 focus:opacity-100 sm:h-8 sm:w-8 sm:opacity-0 sm:group-hover/cat:opacity-100" title="Eliminar categoría" aria-label={`Eliminar categoría ${g.name}`}>
                       <svg aria-hidden="true" viewBox="0 0 24 24" className="h-[17px] w-[17px]" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M3 6h18M8 6V4h8v2m3 0-.8 14H5.8L5 6m4 4v6m6-6v6"/></svg>
                     </button>
-                    <button type="button" onClick={() => openNew(g.id)} className="shrink-0 whitespace-nowrap rounded-full border border-[var(--p-line)] px-3 py-1.5 text-xs font-semibold text-[var(--p-brand)] hover:border-transparent hover:bg-[var(--p-brand-soft)]" aria-label={`Añadir producto en ${g.name}`}>
+                    <button type="button" onClick={() => openNew(g.id)} className="min-h-11 shrink-0 whitespace-nowrap rounded-full border border-[var(--p-line)] px-3 py-1.5 text-xs font-semibold text-[var(--p-brand)] sm:min-h-0 hover:border-transparent hover:bg-[var(--p-brand-soft)]" aria-label={`Añadir producto en ${g.name}`}>
                       + Añadir
                     </button>
-                  </>
+                  </div>
                 )}
               </div>
               {/* Móvil y tablet: filas que se tocan. Ordenador: rejilla de tarjetas por categoría. */}
