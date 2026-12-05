@@ -101,13 +101,13 @@ export default function DrinkSuggestion({ tenant, storeId, channel, lang }: { te
   return <>
     {suggestion && <div ref={card} className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--border)] p-3 text-sm">
       <div className="min-w-0">
-        <p className="text-xs text-[var(--text-secondary)]">{lang === "en" ? "Add a drink?" : "¿Te apetece una bebida?"}</p>
+        <p className="text-xs text-[var(--text-secondary)]">{lang === "en" ? "Add something extra?" : "¿Algo más para tu pedido?"}</p>
         <p className="mt-0.5 font-semibold">{suggestion.name} · {new Intl.NumberFormat(lang === "en" ? "en-GB" : "es-ES", { style: "currency", currency: "EUR" }).format(suggestion.unitPriceCents / 100)}</p>
       </div>
-      <button type="button" disabled={busy} onClick={add} className="p-press min-h-11 rounded-full bg-[var(--brand-accent)] px-4 font-semibold text-[var(--on-accent)] disabled:opacity-60">
-        {lang === "en" ? "Add drink" : "Añadir bebida"}
+      <button type="button" disabled={busy} aria-label={lang === "en" ? `Add ${suggestion.name}` : `Añadir ${suggestion.name}`} onClick={add} className="p-press min-h-11 rounded-full bg-[var(--brand-accent)] px-4 font-semibold text-[var(--on-accent)] disabled:opacity-60">
+        {lang === "en" ? "Add" : "Añadir"}
       </button>
     </div>}
-    {changed && <p role="status" className="mt-2 text-sm">{lang === "en" ? "Could not add the drink. The suggestion has been refreshed." : "No se pudo añadir la bebida. Hemos actualizado la sugerencia."}</p>}
+    {changed && <p role="status" className="mt-2 text-sm">{lang === "en" ? "Could not add the product. The suggestion has been refreshed." : "No se pudo añadir el producto. Hemos actualizado la sugerencia."}</p>}
   </>;
 }
