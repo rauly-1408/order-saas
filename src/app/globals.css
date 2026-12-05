@@ -191,7 +191,14 @@ summary {
 @media (min-width: 640px) { .s-row { scroll-padding-inline: 2rem; } }
 .s-row::-webkit-scrollbar { display: none; }
 .s-row > * { scroll-snap-align: start; }
-.s-row.favorites-row { scroll-snap-type: x proximity; overscroll-behavior-x: contain; }
+.s-row.favorites-row {
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x proximity;
+}
+/* Favoritos solo encaja en el eje horizontal. La tarjeta queda dentro del área de recorte. */
+.s-row.favorites-row > * { scroll-snap-align: none start; }
+.favorites-row .p-lift { transform: none; }
 
 @media (prefers-reduced-motion: reduce) {
   .s-js [data-reveal] { opacity: 1; transform: none; transition: none; }
