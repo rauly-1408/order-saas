@@ -3,21 +3,34 @@ import type { Announcement, MarketingAction, MarketingContent, PromoPoster } fro
 const actionClass = "inline-flex min-h-11 max-w-full items-center justify-center rounded-full px-4 py-2 text-center text-sm font-bold break-words no-underline";
 const primaryAction = `${actionClass} bg-[var(--brand-accent)] text-[var(--on-accent)]`;
 
+type ActionVariant = "hero" | "poster" | "announcement";
+
+function promoActionClass(variant: ActionVariant, index: number, count: number) {
+  if (variant === "announcement") return "font-bold underline underline-offset-4 break-words";
+  if (variant === "hero" && index === 0) return `${actionClass} bg-[var(--brand-secondary)] text-[var(--on-secondary)]`;
+  if (index === 0) return `${primaryAction} ${variant === "poster" && count === 1 ? "w-full" : ""}`;
+  return `${actionClass} border border-current`;
+}
+
+export function PromoActionPreview({ label, variant, index, count }: {
+  label: string; variant: ActionVariant; index: number; count: number;
+}) {
+  return <span className={promoActionClass(variant, index, count)}>{label.trim() ? label : "Botón"}</span>;
+}
+
 function PromoActions({ actions, preview, onContinue, onNavigate, variant }: {
   actions: MarketingAction[];
   preview?: boolean;
   onContinue?: () => void;
   onNavigate?: () => void;
-  variant: "hero" | "poster" | "announcement";
+  variant: ActionVariant;
 }) {
   if (!actions.length) return null;
   return (
     <div className={`flex flex-wrap gap-2 ${variant === "poster" ? "justify-center" : ""}`}>
       {actions.map(({ label, href }, i) => {
-        const className = variant === "announcement" ? "font-bold underline underline-offset-4 break-words"
-          : variant === "hero" && i === 0 ? `${actionClass} bg-[var(--brand-secondary)] text-[var(--on-secondary)]`
-          : i === 0 ? `${primaryAction} ${variant === "poster" && actions.length === 1 ? "w-full" : ""}` : `${actionClass} border border-current`;
-        if (preview) return <span key={i} className={className}>{label}</span>;
+        if (preview) return <PromoActionPreview key={i} label={label} variant={variant} index={i} count={actions.length} />;
+        const className = promoActionClass(variant, i, actions.length);
         if (!href) return <button key={i} type="button" className={className} onClick={onContinue}>{label}</button>;
         return <a key={i} href={href} className={className} onClick={onNavigate}>{label}</a>;
       })}
