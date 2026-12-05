@@ -42,6 +42,21 @@ export default async function InformesPage({ params }: { params: Promise<{ tenan
     GROUP BY GROUPING SETS ((s."storeId", s.channel), (s."storeId", s.channel, s."productId"))
     ORDER BY s."storeId", s.channel, GROUPING(s."productId"), shown DESC, s."productId"
   `) : [];
+  const sauceStoreIds = stores.map(store => store.id);
+  const sauces = t && sauceStoreIds.length ? await prisma.$queryRaw<{ storeId: string; name: string; units: number }[]>(Prisma.sql`
+    SELECT o."storeId", trim(option->>'option') AS name, SUM(l.quantity)::int AS units
+    FROM "Order" o
+    JOIN "OrderLine" l ON l."orderId" = o.id
+    CROSS JOIN LATERAL jsonb_array_elements(
+      CASE WHEN jsonb_typeof(l.modifiers) = 'array' THEN l.modifiers ELSE '[]'::jsonb END
+    ) AS modifiers(option)
+    WHERE o."tenantId" = ${t.id} AND o."storeId" IN (${Prisma.join(sauceStoreIds)})
+      AND o."paymentStatus" = 'PAID' AND o.status <> 'CANCELLED'
+      AND COALESCE(o."paidAt", o."createdAt") >= CURRENT_TIMESTAMP - INTERVAL '90 days'
+      AND option->>'groupCode' = 'SAUCES' AND NULLIF(trim(option->>'option'), '') IS NOT NULL
+    GROUP BY o."storeId", trim(option->>'option')
+    ORDER BY o."storeId", units DESC, name ASC
+  `) : [];
   const percent = new Intl.NumberFormat("es-ES", { style: "percent", maximumFractionDigits: 1 });
   const euros = new Intl.NumberFormat("es-ES", { style: "currency", currency: "EUR" });
   return <>
@@ -73,6 +88,24 @@ export default async function InformesPage({ params }: { params: Promise<{ tenan
           </li>)}
         </ul>
       )}
+    </section>
+    <section className="mt-6 rounded-2xl bg-[var(--p-surface)] p-5">
+      <h2 className="text-xl font-semibold">Salsas más pedidas</h2>
+      <p className="mt-1 text-sm text-[var(--p-muted)]">Unidades añadidas como extra en pedidos pagados de los últimos 90 días.</p>
+      {!sauces.length && <p className="mt-3 text-sm">Todavía no hay salsas registradas en este periodo.</p>}
+      <div className="mt-3 divide-y divide-[var(--p-line)]">
+        {stores.map(store => {
+          const ranked = sauces.filter(sauce => sauce.storeId === store.id).slice(0, 5);
+          return ranked.length > 0 && <div key={store.id} className="py-3">
+            <h3 className="text-sm font-semibold">{store.name}</h3>
+            <ol className="mt-2 space-y-2 text-sm">
+              {ranked.map(sauce => <li key={sauce.name} className="flex items-start justify-between gap-3">
+                <span>{sauce.name}</span><span className="shrink-0 tabular-nums">{sauce.units} ud.</span>
+              </li>)}
+            </ol>
+          </div>;
+        })}
+      </div>
     </section>
   </>;
 }
