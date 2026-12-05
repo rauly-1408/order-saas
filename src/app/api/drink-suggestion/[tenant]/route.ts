@@ -23,51 +23,58 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ ten
     where: { id: body.storeId, active: true, tenant: { slug: tenant } },
     select: { id: true, tenantId: true, drinkSuggestion: true, deliveryEnabled: true, takeawayEnabled: true, tenant: { select: { settings: true } } },
   });
-  const none = () => NextResponse.json({ suggestion: null });
+  const none = () => NextResponse.json({ suggestion: null, suggestions: [] });
   const rule = readDrinkRule(store?.drinkSuggestion);
   if (!store || !rule?.enabled || !rule.channels.includes(body.channel) || !(body.channel === "DELIVERY" ? store.deliveryEnabled : store.takeawayEnabled)) return none();
 
+  const selectedIds = rule.productIds ?? [rule.productId];
   const [deliveryList, products] = await Promise.all([
     body.channel === "DELIVERY"
       ? prisma.priceList.findFirst({ where: { tenantId: store.tenantId, channels: { has: "web" } }, select: { prices: true, hidden: true } })
       : null,
     prisma.product.findMany({
-      where: { tenantId: store.tenantId, id: { in: [...body.productIds, rule.productId] } },
-      select: { id: true, categoryId: true, isActive: true, isAvailable: true, stockOut: true, isCombo: true, translations: true, category: { select: { isActive: true } } },
+      where: { tenantId: store.tenantId, id: { in: [...body.productIds, ...selectedIds] } },
+      select: { id: true, categoryId: true, isActive: true, isAvailable: true, stockOut: true, isCombo: true, imageUrl: true, translations: true, category: { select: { isActive: true } } },
     }),
   ]);
   if (body.channel === "DELIVERY" && !deliveryList) return none();
   const hidden = new Set(deliveryList?.hidden);
   const offered = (p: typeof products[number]) => p.isActive && p.isAvailable && !p.stockOut && p.category.isActive && !hidden.has(p.id);
-  const drink = products.find(p => p.id === rule.productId);
   const cart = products.filter(p => body.productIds.includes(p.id));
-  if (!drink || drink.isCombo || drink.categoryId !== rule.drinkCategoryId || !offered(drink)
-    || !wantsDrink(rule, cart.map(p => p.categoryId), cart.some(p => p.categoryId === rule.eligibleCategoryId && offered(p)))) return none();
-
-  const priced = await priceOrderItems(store.tenantId, [{ productId: drink.id, quantity: 1, optionIds: [] }], {
-    online: !deliveryList,
-    ...(deliveryList && { priceOverrides: readPrices(deliveryList.prices), hiddenProductIds: deliveryList.hidden }),
-  });
-  if ("error" in priced) return none();
-  const id = createHash("sha256").update(JSON.stringify([store.id, body.cartId, body.channel])).digest("hex");
-  if (body.action !== "quote" && (body.suggestionId !== id || body.expectedProductId !== drink.id || body.priceCents !== priced.subtotalCents)) {
-    return NextResponse.json({ error: "La sugerencia ha cambiado" }, { status: 409 });
-  }
+  const eligible = cart.some(p => p.categoryId === rule.eligibleCategoryId && offered(p));
+  if (!eligible || (!rule.productIds && !wantsDrink(rule, cart.map(p => p.categoryId), eligible))) return none();
+  const ids = body.action === "quote" ? selectedIds : selectedIds.filter(id => id === body.expectedProductId);
+  const lang = body.lang === "en" && enabledLangs(store.tenant.settings).includes("en") ? "en" : "es";
+  const suggestions = (await Promise.all(ids.map(async productId => {
+    const product = products.find(p => p.id === productId);
+    if (!product || product.isCombo || !offered(product) || body.productIds.includes(productId)
+      || (!rule.productIds && product.categoryId !== rule.drinkCategoryId)) return null;
+    const priced = await priceOrderItems(store.tenantId, [{ productId, quantity: 1, optionIds: [] }], {
+      online: !deliveryList,
+      ...(deliveryList && { priceOverrides: readPrices(deliveryList.prices), hiddenProductIds: deliveryList.hidden }),
+    });
+    if ("error" in priced) return null;
+    const parts = [store.id, body.cartId, body.channel];
+    if (rule.productIds) parts.push(productId);
+    const id = createHash("sha256").update(JSON.stringify(parts)).digest("hex");
+    const line = priced.linesCreate[0];
+    return { id, productId, imageUrl: product.imageUrl, name: tr(product.translations, lang, "name", line.productName),
+      unitPriceCents: priced.subtotalCents, optionIds: priced.consumption[0]?.optionIds ?? [], modifiers: line.modifiers ?? [] };
+  }))).filter(item => item !== null);
+  const suggestion = suggestions[0] ?? null;
   if (body.action !== "quote") {
+    if (!suggestion || body.suggestionId !== suggestion.id || body.priceCents !== suggestion.unitPriceCents) {
+      return NextResponse.json({ error: "La sugerencia ha cambiado" }, { status: 409 });
+    }
+    const { id, productId } = suggestion;
     const addedAt = body.action === "add" ? new Date() : null;
     await prisma.drinkSuggestion.createMany({
-      data: { id, storeId: store.id, channel: body.channel, productId: drink.id, addedAt },
+      data: { id, storeId: store.id, cartId: body.cartId, channel: body.channel, productId, addedAt },
       skipDuplicates: true,
     });
-    if (addedAt) await prisma.$transaction([
-      prisma.drinkSuggestion.updateMany({ where: { id, addedAt: null }, data: { addedAt } }),
-      prisma.drinkSuggestion.updateMany({ where: { id, orderId: null, productId: { not: drink.id } }, data: { productId: drink.id } }),
-    ]);
+    if (addedAt) await prisma.drinkSuggestion.updateMany({
+      where: { id, addedAt: null, productId }, data: { addedAt },
+    });
   }
-  const lang = body.lang === "en" && enabledLangs(store.tenant.settings).includes("en") ? "en" : "es";
-  const line = priced.linesCreate[0];
-  return NextResponse.json({ suggestion: {
-    id, productId: drink.id, name: tr(drink.translations, lang, "name", line.productName),
-    unitPriceCents: priced.subtotalCents, optionIds: priced.consumption[0]?.optionIds ?? [], modifiers: line.modifiers ?? [],
-  } });
+  return NextResponse.json({ suggestion, suggestions });
 }

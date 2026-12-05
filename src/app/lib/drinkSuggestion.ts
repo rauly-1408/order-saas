@@ -5,16 +5,23 @@ export type DrinkRule = {
   eligibleCategoryId: string;
   drinkCategoryId: string;
   productId: string;
+  productIds?: string[];
   channels: DrinkChannel[];
 };
 
 export function readDrinkRule(value: unknown): DrinkRule | null {
   if (!value || typeof value !== "object") return null;
-  const { enabled, eligibleCategoryId, drinkCategoryId, productId, channels } = value as Partial<DrinkRule>;
+  const { enabled, eligibleCategoryId, drinkCategoryId, productId, productIds, channels } = value as Partial<DrinkRule>;
   if (typeof enabled !== "boolean" || typeof eligibleCategoryId !== "string" || !eligibleCategoryId
-    || typeof drinkCategoryId !== "string" || !drinkCategoryId || drinkCategoryId === eligibleCategoryId
-    || typeof productId !== "string" || !productId || !Array.isArray(channels) || !channels.length
+    || !Array.isArray(channels) || !channels.length
     || channels.some(channel => channel !== "TAKEAWAY" && channel !== "DELIVERY")) return null;
+  if (productIds !== undefined) {
+    if (!Array.isArray(productIds) || !productIds.length || productIds.length > 8
+      || productIds.some(id => typeof id !== "string" || !id || id.length > 100)) return null;
+    return { enabled, eligibleCategoryId, drinkCategoryId: "", productId: "", productIds: [...new Set(productIds)], channels: [...new Set(channels)] };
+  }
+  if (typeof drinkCategoryId !== "string" || !drinkCategoryId || drinkCategoryId === eligibleCategoryId
+    || typeof productId !== "string" || !productId) return null;
   return { enabled, eligibleCategoryId, drinkCategoryId, productId, channels: [...new Set(channels)] };
 }
 

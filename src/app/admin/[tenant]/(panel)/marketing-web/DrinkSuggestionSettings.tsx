@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Check, ShoppingBag, Sparkles } from "lucide-react";
+import { ArrowDown, ArrowUp, Check, Plus, ShoppingBag, Sparkles, X } from "lucide-react";
 import NoraSelect from "@/app/components/NoraSelect";
 import type { DrinkChannel, DrinkRule } from "@/app/lib/drinkSuggestion";
 
@@ -18,9 +18,20 @@ export default function DrinkSuggestionSettings({ tenant, stores, categories }: 
   const [result, setResult] = useState<{ ok: boolean; message: string } | null>(null);
   const rule = drafts[storeId] ?? EMPTY;
   const trigger = categories.find(c => c.id === rule.eligibleCategoryId);
-  const suggestedCategory = categories.find(c => c.id === rule.drinkCategoryId);
-  const products = suggestedCategory?.products ?? [];
-  const product = products.find(p => p.id === rule.productId);
+  const [candidate, setCandidate] = useState("");
+  const productIds = rule.productIds ?? (rule.productId ? [rule.productId] : []);
+  const availableProducts = categories.flatMap(category => category.products);
+  const selectedProducts = productIds.map(id => availableProducts.find(product => product.id === id));
+  function setProducts(ids: string[]) {
+    setCandidate("");
+    change({ productIds: ids });
+  }
+  function moveProduct(index: number, offset: number) {
+    const next = [...productIds];
+    const target = index + offset;
+    [next[index], next[target]] = [next[target], next[index]];
+    setProducts(next);
+  }
   function change(patch: Partial<DrinkRule>) {
     setResult(null);
     setDrafts(old => ({ ...old, [storeId]: { ...rule, ...patch } }));
@@ -30,7 +41,7 @@ export default function DrinkSuggestionSettings({ tenant, stores, categories }: 
     setSaving(true);
     setResult(null);
     try {
-      const complete = rule.eligibleCategoryId && rule.drinkCategoryId && rule.productId && rule.channels.length;
+      const complete = ready;
       const response = await fetch(`/api/admin/${tenant}/marketing-web/drink-suggestion`, {
         method: "PUT", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ storeId, rule: complete ? rule : null }),
@@ -44,7 +55,7 @@ export default function DrinkSuggestionSettings({ tenant, stores, categories }: 
     }
   }
 
-  const ready = Boolean(trigger && suggestedCategory && product && rule.channels.length && trigger.id !== suggestedCategory.id);
+  const ready = Boolean(trigger && productIds.length && selectedProducts.every(Boolean) && rule.channels.length);
   const localName = stores.find(store => store.id === storeId)?.name;
 
   return <section className="min-w-0 overflow-hidden rounded-2xl border border-[var(--p-line)] bg-[var(--p-surface)]">
@@ -52,7 +63,7 @@ export default function DrinkSuggestionSettings({ tenant, stores, categories }: 
       <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-[var(--p-brand-soft)] text-[var(--p-brand)]"><ShoppingBag size={21} aria-hidden /></span>
       <div>
         <h2 className="text-xl font-semibold tracking-tight">Sugerencia en el carrito</h2>
-        <p className="mt-1 text-sm text-[var(--p-muted)]">Recomienda un producto antes de que el cliente pase al pago.</p>
+        <p className="mt-1 text-sm text-[var(--p-muted)]">Recomienda productos de tu carta antes del pago.</p>
       </div>
     </header>
     {!stores.length ? <p className="p-5 text-sm">Añade un local para configurar la regla.</p> : (
@@ -63,8 +74,7 @@ export default function DrinkSuggestionSettings({ tenant, stores, categories }: 
               <h3 id="suggestion-trigger" className="font-semibold">Cuándo sugerir</h3>
               <label className="block min-w-0 text-sm font-medium">Si el carrito incluye un producto de
                 <NoraSelect aria-label="Si el carrito incluye un producto de" className={`${field} mt-1`} disabled={saving} value={rule.eligibleCategoryId} onChange={e => {
-                  const value = e.target.value;
-                  change({ eligibleCategoryId: value, ...(value === rule.drinkCategoryId ? { drinkCategoryId: "", productId: "" } : {}) });
+                  change({ eligibleCategoryId: e.target.value, productIds });
                 }}>
                   <option value="">Elige una categoría del carrito</option>
                   {categories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
@@ -73,19 +83,31 @@ export default function DrinkSuggestionSettings({ tenant, stores, categories }: 
             </section>
             <section aria-labelledby="suggestion-product" className="space-y-2 border-t border-[var(--p-line)] pt-4">
               <h3 id="suggestion-product" className="font-semibold">Qué sugerir</h3>
-              <div className="grid gap-3 sm:grid-cols-2">
-                <label className="min-w-0 text-sm font-medium">Categoría sugerida
-                  <NoraSelect aria-label="Categoría sugerida" className={`${field} mt-1`} disabled={saving} value={rule.drinkCategoryId} onChange={e => change({ drinkCategoryId: e.target.value, productId: "" })}>
-                    <option value="">Elige una categoría</option>
-                    {categories.filter(c => c.id !== rule.eligibleCategoryId).map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
-                  </NoraSelect>
-                </label>
-                <label className="min-w-0 text-sm font-medium">Producto recomendado
-                  <NoraSelect aria-label="Producto recomendado" className={`${field} mt-1`} disabled={saving || !products.length} value={rule.productId} onChange={e => change({ productId: e.target.value })}>
-                    <option value="">{!suggestedCategory ? "Elige primero la categoría" : products.length ? "Elige un producto" : "No hay productos disponibles"}</option>
-                    {products.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
-                  </NoraSelect>
-                </label>
+              <div className="space-y-2">
+                {productIds.length > 0 && <ol className="space-y-2">
+                  {productIds.map((id, index) => {
+                    const name = selectedProducts[index]?.name ?? "Producto fuera de carta";
+                    return <li key={id} className="flex items-center justify-between gap-2 rounded-xl border border-[var(--p-line)] pl-3 text-sm">
+                      <span className="min-w-0 break-words font-medium">{name}</span>
+                      <div className="flex shrink-0">
+                        <button type="button" disabled={index === 0} onClick={() => moveProduct(index, -1)} className="grid size-10 place-items-center disabled:opacity-30" aria-label={`Subir ${name}`}><ArrowUp size={16} aria-hidden /></button>
+                        <button type="button" disabled={index === productIds.length - 1} onClick={() => moveProduct(index, 1)} className="grid size-10 place-items-center disabled:opacity-30" aria-label={`Bajar ${name}`}><ArrowDown size={16} aria-hidden /></button>
+                        <button type="button" onClick={() => setProducts(productIds.filter(value => value !== id))} className="grid size-10 place-items-center" aria-label={`Quitar ${name}`}><X size={16} aria-hidden /></button>
+                      </div>
+                    </li>;
+                  })}
+                </ol>}
+                {productIds.length < 8 && <div className="flex flex-wrap items-end gap-2">
+                  <label className="block min-w-0 grow text-sm font-medium">Producto de la carta
+                    <NoraSelect aria-label="Producto de la carta" className={`${field} mt-1`} disabled={saving} value={candidate} onChange={event => setCandidate(event.target.value)}>
+                      <option value="">Elige un producto</option>
+                      {categories.map(category => <optgroup key={category.id} label={category.name}>
+                        {category.products.filter(item => !productIds.includes(item.id)).map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
+                      </optgroup>)}
+                    </NoraSelect>
+                  </label>
+                  <button type="button" disabled={!candidate} onClick={() => setProducts([...productIds, candidate])} className="flex min-h-11 items-center gap-1 rounded-xl border border-[var(--p-line)] px-3 text-sm font-medium disabled:opacity-50"><Plus size={16} aria-hidden />Añadir producto</button>
+                </div>}
               </div>
             </section>
             <section aria-labelledby="suggestion-channels" className="space-y-3 border-t border-[var(--p-line)] pt-4">
@@ -94,7 +116,7 @@ export default function DrinkSuggestionSettings({ tenant, stores, categories }: 
                 {stores.length === 1 && <span className="break-words text-sm text-[var(--p-muted)]">{localName}</span>}
               </div>
               {stores.length > 1 && <label className="block min-w-0 text-sm font-medium">Local
-                <NoraSelect aria-label="Local" className={`${field} mt-1`} disabled={saving} value={storeId} onChange={e => { setStoreId(e.target.value); setResult(null); }}>
+                <NoraSelect aria-label="Local" className={`${field} mt-1`} disabled={saving} value={storeId} onChange={e => { setStoreId(e.target.value); setCandidate(""); setResult(null); }}>
                   {stores.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
                 </NoraSelect>
               </label>}
@@ -121,9 +143,10 @@ export default function DrinkSuggestionSettings({ tenant, stores, categories }: 
             </div>
             <div className="mt-3 space-y-3 break-words rounded-xl bg-[var(--p-surface)] p-3 text-sm">
               {ready ? <>
-                <p>Si hay un producto de <strong>{trigger?.name}</strong> y ninguno de <strong>{suggestedCategory?.name}</strong>, se sugerirá <strong>{product?.name}</strong>.</p>
+                <p>Con un producto de <strong>{trigger?.name}</strong> en el carrito, se mostrarán estas sugerencias si están disponibles y el cliente aún no las lleva.</p>
+                <ul className="flex flex-wrap gap-2">{selectedProducts.map(item => <li key={item?.id} className="rounded-lg bg-[var(--p-bg)] px-2 py-1 font-medium">{item?.name}</li>)}</ul>
                 <p className="text-[var(--p-muted)]">{channels.filter(([channel]) => rule.channels.includes(channel)).map(([, label]) => label).join(" y ")}</p>
-              </> : <p className="text-[var(--p-muted)]">Elige las categorías, el producto y al menos un canal para ver la regla completa.</p>}
+              </> : <p className="text-[var(--p-muted)]">Elige la categoría del carrito, al menos un producto y un canal para ver la regla completa.</p>}
             </div>
             <label className="mt-4 flex min-h-11 cursor-pointer items-center justify-between gap-3 text-sm font-medium">
               Activar al guardar

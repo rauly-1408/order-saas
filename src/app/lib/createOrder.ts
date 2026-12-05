@@ -50,7 +50,7 @@ export type CreateOrderInput = {
   giftCard: { id: string; cents: number } | null;
   retention: boolean;
   lines: Prisma.OrderLineCreateWithoutOrderInput[];
-  drinkSuggestionId?: string;
+  drinkSuggestionIds?: string[];
   consumption: ConsumptionItem[];
   costs?: boolean; // módulo Costes: también se gastan los consumibles por pedido
 };
@@ -197,23 +197,28 @@ export async function createOrderWithNumber(input: CreateOrderInput) {
       include: { items: true },
     });
 
-    if (input.drinkSuggestionId) {
-      const match = await tx.drinkSuggestion.findFirst({
+    if (input.drinkSuggestionIds?.length) {
+      const matches = await tx.drinkSuggestion.findMany({
         where: {
-          id: input.drinkSuggestionId, storeId: input.storeId, channel: input.channel,
+          id: { in: input.drinkSuggestionIds }, storeId: input.storeId, channel: input.channel,
           addedAt: { not: null },
           OR: [{ orderId: null }, { order: { status: "CANCELLED", paymentStatus: "FAILED", cancelledBy: "SYSTEM" } }],
         },
-        select: { productId: true, orderId: true },
+        select: { id: true, productId: true, orderId: true },
       });
-      const line = match && order.items.find(item => item.productId === match.productId);
-      if (match && line) await tx.drinkSuggestion.updateMany({
-        where: { id: input.drinkSuggestionId, orderId: match.orderId },
-        data: {
-          orderId: order.id,
-          attributedCents: attributedDrinkCents(line.totalCents, line.quantity, input.discountCents, input.subtotalCents + input.feesCents),
-        },
-      });
+      const attributedProducts = new Set<string>();
+      for (const match of matches) {
+        const line = order.items.find(item => item.productId === match.productId);
+        if (!line || attributedProducts.has(match.productId)) continue;
+        attributedProducts.add(match.productId);
+        await tx.drinkSuggestion.updateMany({
+          where: { id: match.id, orderId: match.orderId },
+          data: {
+            orderId: order.id,
+            attributedCents: attributedDrinkCents(line.totalCents, line.quantity, input.discountCents, input.subtotalCents + input.feesCents),
+          },
+        });
+      }
     }
 
     if (input.createdByUserId && input.auditActions?.length) {

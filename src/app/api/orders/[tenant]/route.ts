@@ -47,6 +47,7 @@ type OrderBody = {
   giftCardCode?: string; // tarjeta regalo
   collaboratorCode?: string; // código de un colaborador (RRPP, hotel…): se lleva su %
   drinkSuggestionId?: string;
+  drinkSuggestionIds?: string[];
   items: OrderLineInput[];
 };
 
@@ -307,8 +308,10 @@ export async function POST(req: NextRequest) {
           collaborator: collab && { id: collab.id, commissionCents: commissionCents(subtotalCents - discountCents, collab.commissionPct) },
           retention: tenant.addons.includes("RETENTION"),
           lines: linesCreate,
-          drinkSuggestionId: typeof body.drinkSuggestionId === "string" && /^[a-f0-9]{64}$/.test(body.drinkSuggestionId)
-            ? body.drinkSuggestionId : undefined,
+          drinkSuggestionIds: [...new Set([
+            ...(Array.isArray(body.drinkSuggestionIds) ? body.drinkSuggestionIds.slice(0, 8) : []),
+            body.drinkSuggestionId,
+          ].filter((id): id is string => typeof id === "string" && /^[a-f0-9]{64}$/.test(id)))],
           // Inventario (módulo Costes): solo si el restaurante lo tiene contratado
           consumption: tenant.addons.includes("COSTS") ? consumption : [],
             costs: tenant.addons.includes("COSTS"),
