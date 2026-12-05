@@ -1,6 +1,6 @@
 "use client";
 
-import { Store } from "lucide-react";
+import { ArrowRight, Store } from "lucide-react";
 
 import { fullAddress, LEGAL_DOCS, mapsUrl, telHref, whatsappHref, type BusinessInfo } from "@/app/lib/business";
 import { SOCIAL_FIELDS, type OnlinePresence } from "@/app/lib/brand";
@@ -51,7 +51,7 @@ export default function StoreFooter({ tenant, tenantName, logoUrl, business: b, 
   return (
     <footer className="mt-16 border-t border-[var(--border)] bg-[var(--surface-0)]" aria-label={T.restaurantInfo}>
       {tenant === "estafeten" && (
-        <aside className="mx-auto w-full max-w-7xl px-4 pt-8 sm:px-8" aria-labelledby="partner-cta-heading">
+        <aside data-reveal className="partner-cta mx-auto w-full max-w-7xl px-4 pt-8 sm:px-8" aria-labelledby="partner-cta-heading">
           <div className="flex flex-col gap-3 rounded-2xl bg-[var(--brand-secondary)] p-5 text-white sm:flex-row sm:items-center sm:justify-between sm:px-6">
             <h2 id="partner-cta-heading" className="flex items-center gap-3 text-lg font-semibold leading-snug">
               <Store aria-hidden="true" className="size-6 shrink-0" />
@@ -59,10 +59,10 @@ export default function StoreFooter({ tenant, tenantName, logoUrl, business: b, 
             </h2>
             <a
               href="https://www.estafeten.es/"
-              className="inline-flex min-h-11 self-start items-center gap-2 rounded-xl bg-white px-4 py-2 text-sm font-semibold text-[var(--brand-secondary)] no-underline sm:self-auto focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+              className="group inline-flex min-h-11 self-start items-center gap-3 rounded-xl bg-white px-4 py-2 text-sm font-semibold text-[var(--brand-secondary)] no-underline shadow-sm hover:shadow-lg focus-visible:shadow-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white motion-safe:transition-[transform,box-shadow] motion-safe:duration-200 motion-safe:ease-out motion-safe:hover:-translate-y-0.5 motion-safe:active:translate-y-0 motion-safe:active:scale-[0.97] sm:self-auto"
             >
               <span>{lang === "en" ? "Explore the model and become a partner" : "Conoce el modelo y hazte socio"}</span>
-              <span aria-hidden="true" className="shrink-0">→</span>
+              <ArrowRight aria-hidden="true" className="size-4 shrink-0 motion-safe:transition-transform motion-safe:duration-200 motion-safe:group-hover:translate-x-1 motion-safe:group-focus-visible:translate-x-1" />
             </a>
           </div>
         </aside>
