@@ -59,7 +59,7 @@ export default function StoreFooter({ tenant, tenantName, logoUrl, business: b, 
             </h2>
             <a
               href="https://www.estafeten.es/"
-              className="group inline-flex min-h-11 self-start items-center gap-3 rounded-xl bg-white px-4 py-2 text-sm font-semibold text-[var(--brand-secondary)] no-underline shadow-sm hover:shadow-lg focus-visible:shadow-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white motion-safe:transition-[transform,box-shadow] motion-safe:duration-200 motion-safe:ease-out motion-safe:hover:-translate-y-0.5 motion-safe:active:translate-y-0 motion-safe:active:scale-[0.97] sm:self-auto"
+              className="group inline-flex min-h-11 max-w-full self-center items-center justify-center gap-3 text-center rounded-xl bg-white px-4 py-2 text-sm font-semibold text-[var(--brand-secondary)] no-underline shadow-sm hover:shadow-lg focus-visible:shadow-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white motion-safe:transition-[transform,box-shadow] motion-safe:duration-200 motion-safe:ease-out motion-safe:hover:-translate-y-0.5 motion-safe:active:translate-y-0 motion-safe:active:scale-[0.97] sm:self-auto"
             >
               <span>{lang === "en" ? "Explore the model and become a partner" : "Conoce el modelo y hazte socio"}</span>
               <ArrowRight aria-hidden="true" className="size-4 shrink-0 motion-safe:transition-transform motion-safe:duration-200 motion-safe:group-hover:translate-x-1 motion-safe:group-focus-visible:translate-x-1" />
