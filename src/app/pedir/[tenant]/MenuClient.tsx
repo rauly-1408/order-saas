@@ -794,7 +794,7 @@ export default function MenuClient({ tenant, tenantName, categories: initialCate
         {favorites.length > 0 && (
           <section className="mb-14" aria-label={T.favorites}>
             <h2 data-reveal className="mb-4 text-[28px] sm:text-[38px]" style={{ ...heading, color: cssVars["--heading-color"] }}>{T.favorites}</h2>
-            <SwipeRow className="s-row favorites-row -mx-4 flex items-stretch gap-4 overflow-x-auto px-4 pb-2 sm:-mx-8 sm:px-8">
+            <SwipeRow className="s-row favorites-row -mx-4 flex items-stretch gap-4 overflow-x-auto px-4 py-2 sm:-mx-8 sm:px-8">
               {favorites.map(product => (
                 <div key={product.id} className="w-[84vw] max-w-[360px] shrink-0 sm:w-[260px]">
                   {productCard(product, "featured")}
