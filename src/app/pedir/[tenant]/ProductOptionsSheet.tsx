@@ -115,24 +115,7 @@ export default function ProductOptionsSheet({ product, onClose, onAdd, lang = "e
       <button ref={setBackdrop} aria-label={T.close} onClick={onClose} className="absolute inset-0 bg-black/40 backdrop-blur-[2px]" />
 
       <div ref={setPanel} className="relative flex max-h-[92vh] w-full max-w-lg flex-col overflow-hidden p-rise rounded-t-[28px] bg-[var(--surface-0)] text-[var(--text-primary)] shadow-2xl will-change-transform sm:rounded-[28px]">
-        {/* Foto grande arriba (tienda): se ve entera, con la misma foto desenfocada de fondo.
-            También es el asa para cerrar la hoja deslizando hacia abajo (móvil). */}
-        {photo && (
-          <div onPointerDown={dragDown} onPointerMove={dragMove} onPointerUp={dragUp} onPointerCancel={dragCancel} className="relative h-[min(36vh,100vw)] shrink-0 touch-none overflow-hidden bg-black sm:h-72 sm:touch-auto">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={photo} alt="" aria-hidden className="absolute inset-0 h-full w-full scale-110 object-cover opacity-60 blur-2xl" />
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={photo} alt={product.name} className="relative h-full w-full object-contain" />
-            <span aria-hidden className="absolute left-1/2 top-2.5 h-1.5 w-10 -translate-x-1/2 rounded-full bg-white/70 sm:hidden" />
-          </div>
-        )}
-        {photo && (
-          <button onClick={onClose} aria-label={T.close} className="absolute right-3 top-3 z-10 flex h-9 w-9 items-center justify-center rounded-full bg-white/85 text-[20px] leading-none text-black shadow-md backdrop-blur hover:bg-white">
-            ×
-          </button>
-        )}
-
-        {/* Nombre, descripción y opciones se desplazan juntos: en móviles pequeños queda sitio para elegir */}
+        {/* Foto, descripción y opciones se desplazan juntos: en móviles pequeños queda sitio para elegir */}
         <div ref={scroller} className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain">
         <div
           aria-hidden={!compact}
@@ -144,6 +127,23 @@ export default function ProductOptionsSheet({ product, onClose, onAdd, lang = "e
             ×
           </button>
         </div>
+        {/* Foto grande arriba (tienda): se ve entera, con la misma foto desenfocada de fondo.
+            El asa superior permite cerrar la hoja deslizando hacia abajo (móvil). */}
+        {photo && (
+          <div className="relative h-[min(36vh,100vw)] overflow-hidden bg-black sm:h-72">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={photo} alt="" aria-hidden className="absolute inset-0 h-full w-full scale-110 object-cover opacity-60 blur-2xl" />
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={photo} alt={product.name} className="relative h-full w-full object-contain" />
+            <div aria-hidden onPointerDown={dragDown} onPointerMove={dragMove} onPointerUp={dragUp} onPointerCancel={dragCancel} className="absolute left-1/2 top-0 flex h-9 w-24 -translate-x-1/2 touch-none justify-center pt-2.5 sm:hidden">
+              <span className="h-1.5 w-10 rounded-full bg-white/70" />
+            </div>
+            <button type="button" onClick={onClose} aria-label={T.close} className="absolute right-3 top-3 z-10 flex h-9 w-9 items-center justify-center rounded-full bg-white/85 text-[20px] leading-none text-black shadow-md backdrop-blur hover:bg-white">
+              ×
+            </button>
+          </div>
+        )}
+
         {/* Se agarra por aquí para cerrarla deslizando hacia abajo (móvil) */}
         <header
           onPointerDown={photo ? undefined : dragDown}
