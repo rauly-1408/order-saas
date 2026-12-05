@@ -9,6 +9,7 @@ import { card, euros, ghostBtn, input, label, primaryBtn, type Overview, type Pr
 
 type Form = {
   id: string | null;
+  flashMinutes?: 30 | 60 | 120;
   name: string;
   kind: PromotionRow["kind"];
   value: string;
@@ -91,6 +92,7 @@ export default function Promociones({ data, api, onSaved }: { data: Overview; ap
 
   async function save() {
     if (!form) return;
+    const original = data.promotions.find(p => p.id === form.id);
     setSaving(true);
     setError("");
     try {
@@ -109,8 +111,10 @@ export default function Promociones({ data, api, onSaved }: { data: Overview; ap
           channel: form.channel || null,
           ...(form.salesChannels !== undefined ? { salesChannels: form.salesChannels } : {}),
           firstOrderOnly: form.firstOrderOnly,
-          startsAt: form.startsAt || null,
-          endsAt: form.endsAt || null,
+          ...(form.flashMinutes ? { flashMinutes: form.flashMinutes } : {
+            startsAt: original && dateInput(original.startsAt) === form.startsAt ? original.startsAt : form.startsAt || null,
+            endsAt: original && dateInput(original.endsAt) === form.endsAt ? original.endsAt : form.endsAt || null,
+          }),
         }),
       });
       const json = await res.json().catch(() => ({}));
@@ -140,6 +144,9 @@ export default function Promociones({ data, api, onSaved }: { data: Overview; ap
           <button onClick={() => { openForm(EMPTY); }} className={`${primaryBtn} min-h-11 w-full justify-center sm:w-auto`}>
             + Nueva promoción
           </button>
+          <button type="button" onClick={() => openForm({ ...EMPTY, flashMinutes: 60, salesChannels: ["WEB_PICKUP", "WEB_DELIVERY"] })} className={`${ghostBtn} min-h-11 w-full justify-center sm:w-auto`}>
+            + Oferta flash
+          </button>
           {data.promotions.length === 0 &&
             IDEAS.map((idea) => (
               <button key={idea.title} onClick={() => { openForm({ ...EMPTY, ...idea.form }); }} className="p-press rounded-full border border-[var(--p-line)] px-3 py-1.5 text-xs font-medium hover:bg-black/[0.04]">
@@ -152,7 +159,7 @@ export default function Promociones({ data, api, onSaved }: { data: Overview; ap
       {form && (
         <div className={`${card} p-4 sm:p-6`}>
           <button onClick={closeForm} disabled={saving} className="mb-4 text-sm font-semibold text-[var(--p-brand)]">← Volver a promociones</button>
-          <h3 className="mb-4 text-2xl font-semibold">{form.id ? "Editar promoción" : "Nueva promoción"}</h3>
+          <h3 className="mb-4 text-2xl font-semibold">{form.id ? "Editar promoción" : form.flashMinutes ? "Nueva oferta flash" : "Nueva promoción"}</h3>
           <nav aria-label="Pasos de la promoción" className="mb-5 grid gap-2" style={{gridTemplateColumns:"repeat("+steps.length+", minmax(0,1fr))"}}>{steps.map((s,i)=><button key={s} disabled={saving || i>index} onClick={()=>{setStep(s);setError("");}} aria-current={s===step?"step":undefined} className={"border-t-4 pt-2 text-xs font-semibold sm:text-sm "+(i<=index?"border-[var(--p-brand)] text-[var(--p-brand)]":"border-[var(--p-line)] text-[var(--p-muted)]")}>{i+1}. {names[s]}</button>)}</nav>
           <PromotionFields step={step} form={form} products={data.products} categories={data.categories} onChange={setForm} />
           {error && <p className="mt-3 text-sm text-[var(--p-accent)]">{error}</p>}
@@ -344,6 +351,7 @@ function PromotionFields({ step, form, products, categories, onChange }: { step:
         <label className={label}>Pedido mínimo (€, opcional)</label>
         <input value={form.minOrder} onChange={(e) => onChange({ ...form, minOrder: e.target.value })} inputMode="decimal" placeholder="0" className={input} />
       </div>
+      {!form.flashMinutes && <>
       <div className="sm:col-span-2">
         <label className={label}>Días de la semana</label>
         <p className="mb-2 text-xs text-[var(--p-muted)]">{form.weekdays.length === 0 ? "Disponible todos los días" : "Disponible los días seleccionados"}</p>
@@ -373,6 +381,7 @@ function PromotionFields({ step, form, products, categories, onChange }: { step:
           </div>
         )}
       </div>
+      </>}
       <fieldset className="sm:col-span-2 space-y-3">
         <legend className="font-semibold">Canales de venta</legend>
         <p className="text-sm text-[var(--p-muted)]">La promoción se aplica automáticamente cuando se cumplen sus condiciones.</p>
@@ -387,6 +396,14 @@ function PromotionFields({ step, form, products, categories, onChange }: { step:
         <input type="checkbox" checked={form.firstOrderOnly} onChange={(e) => onChange({ ...form, firstOrderOnly: e.target.checked })} className="h-4 w-4 accent-[var(--p-brand)]" />
         Solo en el primer pedido del cliente
       </label>
+      {form.flashMinutes ? (
+        <fieldset className="space-y-2 sm:col-span-2">
+          <legend className={label}>Duración desde que se guarda</legend>
+          <div className="flex flex-wrap gap-2">
+            {([30, 60, 120] as const).map(minutes => <button key={minutes} type="button" aria-pressed={form.flashMinutes === minutes} className={form.flashMinutes === minutes ? primaryBtn : ghostBtn} onClick={() => onChange({ ...form, flashMinutes: minutes })}>{minutes} min</button>)}
+          </div>
+        </fieldset>
+      ) : <>
       <div>
         <label className={label}>Fecha de inicio (opcional)</label>
         <input type="date" value={form.startsAt} onChange={(e) => onChange({ ...form, startsAt: e.target.value })} className={input} />
@@ -395,6 +412,7 @@ function PromotionFields({ step, form, products, categories, onChange }: { step:
         <label className={label}>Fecha de finalización (opcional)</label>
         <input type="date" value={form.endsAt} onChange={(e) => onChange({ ...form, endsAt: e.target.value })} className={input} />
       </div>
+      </>}
       </section>
       <section hidden={step!=="review"} className="rounded-2xl border border-[var(--p-line)] bg-black/[0.025] p-4 sm:p-5" aria-live="polite">
         <h4 className="font-semibold">Resumen de la promoción</h4>
@@ -406,7 +424,7 @@ function PromotionFields({ step, form, products, categories, onChange }: { step:
           <p>{form.salesChannels ? `Canales seleccionados: ${form.salesChannels.length} de ${PROMOTION_CHANNELS.length}` : form.channel === "DELIVERY" ? "Solo a domicilio" : form.channel === "TAKEAWAY" ? "Restricción de recogida" : "Todos los canales"}</p>
           <p>{Number(form.minOrder.replace(",", ".")) > 0 ? "Pedido mínimo: " + form.minOrder + " €" : "Sin pedido mínimo"}</p>
           <p>{form.weekdays.length ? WEEKDAY_SHORT.filter((_, i) => form.weekdays.includes(i + 1)).join(", ") : "Todos los días"} · {form.allDay ? "Todo el día" : form.startTime + " – " + form.endTime}</p>
-          <p>{form.startsAt || "Sin fecha de inicio"} → {form.endsAt || "Sin fecha de finalización"}</p>
+          <p>{form.flashMinutes ? `Empieza al crearla y termina automáticamente a los ${form.flashMinutes} minutos.` : `${form.startsAt || "Sin fecha de inicio"} → ${form.endsAt || "Sin fecha de finalización"}`}</p>
         </div>
       </section>
     </div>

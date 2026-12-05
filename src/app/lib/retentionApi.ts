@@ -134,8 +134,13 @@ export function parsePromotion(body: unknown, validProductIds?: Set<string>): Pr
     if (!Array.isArray(b.salesChannels) || b.salesChannels.length === 0 || b.salesChannels.some(v => !PROMOTION_CHANNELS.includes(v as PromotionChannel))) return "Canales de venta no válidos";
     salesChannels = [...new Set(b.salesChannels as PromotionChannel[])];
   }
-  const startsAt = dateOrNull(b.startsAt, false);
-  const endsAt = dateOrNull(b.endsAt, true);
+  const flash = b.flashMinutes;
+  if (flash !== undefined && flash !== 30 && flash !== 60 && flash !== 120) {
+    return "Elige una duración de 30, 60 o 120 minutos";
+  }
+  const flashStart = flash === undefined ? null : new Date();
+  const startsAt = flashStart ?? dateOrNull(b.startsAt, false);
+  const endsAt = flashStart && flash !== undefined ? new Date(flashStart.getTime() + flash * 60_000) : dateOrNull(b.endsAt, true);
   if (startsAt === "invalid" || endsAt === "invalid") return "Fechas no válidas";
   if (startsAt && endsAt && endsAt <= startsAt) return "La fecha de fin debe ser posterior a la de inicio";
   return { name, kind: b.kind, value, productIds: b.kind === "SECOND_UNIT_PERCENT" ? productIds : [], minOrderCents, weekdays: weekdays.sort(), startTime, endTime, channel: salesChannels !== undefined ? null : channel, ...(salesChannels !== undefined ? { salesChannels } : {}), firstOrderOnly: b.firstOrderOnly === true, startsAt, endsAt };
