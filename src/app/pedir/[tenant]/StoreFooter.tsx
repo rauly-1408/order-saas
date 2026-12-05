@@ -143,6 +143,17 @@ export default function StoreFooter({ tenant, tenantName, logoUrl, business: b, 
               </li>
             ))}
             <li className="text-[13px] text-[var(--text-secondary)]">{T.allergensFooter}</li>
+            {tenant === "estafeten" && (
+              <li className="pt-2">
+                <a
+                  href="https://www.estafeten.es/#contacto"
+                  className="inline-flex min-h-11 max-w-full items-center gap-2 rounded-xl border border-[var(--border)] px-3 py-2 text-sm font-semibold text-[var(--text-primary)] hover:border-current hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
+                >
+                  {lang === "en" ? "Open your own Está Fetén" : "Abre tu propio Está Fetén"}
+                  <span aria-hidden="true" className="shrink-0">↗</span>
+                </a>
+              </li>
+            )}
           </ul>
         </div>
       </div>
