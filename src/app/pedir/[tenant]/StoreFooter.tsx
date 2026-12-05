@@ -59,7 +59,7 @@ export default function StoreFooter({ tenant, tenantName, logoUrl, business: b, 
             </h2>
             <a
               href="https://www.estafeten.es/"
-              className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-white no-underline focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+              className="inline-flex min-h-11 self-start items-center gap-2 rounded-xl bg-white px-4 py-2 text-sm font-semibold text-[var(--brand-secondary)] no-underline sm:self-auto focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
             >
               <span>{lang === "en" ? "Explore the model and become a partner" : "Conoce el modelo y hazte socio"}</span>
               <span aria-hidden="true" className="shrink-0">→</span>
