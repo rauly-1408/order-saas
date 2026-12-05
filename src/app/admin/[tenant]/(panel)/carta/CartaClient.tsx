@@ -389,7 +389,7 @@ export default function CartaClient({ tenant }: { tenant: string; embedded?: boo
                     <h2 className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-[15px] font-semibold">
                       <span className="min-w-0 [overflow-wrap:anywhere]">{g.name}</span>
                       <span className="shrink-0 rounded-full bg-black/[0.06] px-2 py-0.5 text-xs font-semibold text-[var(--p-muted)]">{g.products.length}</span>
-                      {stats.soldOut > 0 && <span className="shrink-0 whitespace-nowrap rounded-full bg-[var(--p-accent-soft)] px-2 py-0.5 text-xs font-semibold text-[var(--p-accent)]">{stats.soldOut} {stats.soldOut === 1 ? "agotado" : "agotados"}</span>}
+                      {stats.soldOut > 0 && <span className="shrink-0 whitespace-nowrap rounded-full bg-[var(--p-accent-soft)] px-2 py-0.5 text-xs font-semibold text-[var(--p-accent)]">{stats.soldOut}<span className="sr-only sm:not-sr-only"> {stats.soldOut === 1 ? "agotado" : "agotados"}</span></span>}
                       {stats.hidden > 0 && <span className="hidden shrink-0 whitespace-nowrap rounded-full bg-black/[0.06] px-2 py-0.5 text-xs font-semibold text-[var(--p-muted)] sm:inline">{stats.hidden} {stats.hidden === 1 ? "oculto" : "ocultos"}</span>}
                     </h2>
                     {/* Plegada: una pista de lo que hay dentro */}
