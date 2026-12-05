@@ -48,6 +48,22 @@ export default function StoreFooter({ tenant, tenantName, logoUrl, business: b, 
 
   return (
     <footer className="mt-16 border-t border-[var(--border)] bg-[var(--surface-0)]" aria-label={T.restaurantInfo}>
+      {tenant === "estafeten" && (
+        <aside className="mx-auto w-full max-w-7xl px-4 pt-8 sm:px-8" aria-labelledby="partner-cta-heading">
+          <div className="flex flex-col gap-3 rounded-2xl border border-[var(--border)] p-5 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+            <h2 id="partner-cta-heading" className="text-lg font-semibold leading-snug text-[var(--text-primary)]">
+              {lang === "en" ? "Want to open an Está Fetén in your city?" : "¿Quieres abrir un Está Fetén en tu ciudad?"}
+            </h2>
+            <a
+              href="https://www.estafeten.es/"
+              className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-[var(--text-primary)] underline underline-offset-4 hover:text-[var(--brand-accent)] focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2"
+            >
+              <span>{lang === "en" ? "Explore the model and become a partner" : "Conoce el modelo y hazte socio"}</span>
+              <span aria-hidden="true" className="shrink-0">→</span>
+            </a>
+          </div>
+        </aside>
+      )}
       <div className="mx-auto grid w-full max-w-7xl gap-10 px-4 py-12 sm:grid-cols-2 sm:px-8 lg:grid-cols-4">
         {/* Marca y redes */}
         <div>
@@ -143,17 +159,6 @@ export default function StoreFooter({ tenant, tenantName, logoUrl, business: b, 
               </li>
             ))}
             <li className="text-[13px] text-[var(--text-secondary)]">{T.allergensFooter}</li>
-            {tenant === "estafeten" && (
-              <li className="pt-2">
-                <a
-                  href="https://www.estafeten.es/#contacto"
-                  className="inline-flex min-h-11 max-w-full items-center gap-2 rounded-xl border border-[var(--border)] px-3 py-2 text-sm font-semibold text-[var(--text-primary)] hover:border-current hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
-                >
-                  {lang === "en" ? "Open your own Está Fetén" : "Abre tu propio Está Fetén"}
-                  <span aria-hidden="true" className="shrink-0">↗</span>
-                </a>
-              </li>
-            )}
           </ul>
         </div>
       </div>
