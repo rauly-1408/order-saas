@@ -1,3 +1,4 @@
+import { Prisma } from "@prisma/client";
 import { getSession, requireAreaPage } from "@/app/lib/auth";
 import { prisma } from "@/app/lib/prisma";
 import { localParts, tenantTimeZone } from "@/app/lib/time";
@@ -23,36 +24,52 @@ export default async function InformesPage({ params }: { params: Promise<{ tenan
     orderBy: { name: "asc" },
     select: { name: true, id: true, _count: { select: { drinkSuggestions: true } } },
   }) : [];
-  const metrics = await Promise.all(stores.filter(s => s._count.drinkSuggestions > 0).flatMap(s =>
-    (["TAKEAWAY", "DELIVERY"] as const).map(async (channel) => {
-      const where = { storeId: s.id, channel };
-      const [shown, added, paid] = await Promise.all([
-        prisma.drinkSuggestion.count({ where }),
-        prisma.drinkSuggestion.count({ where: { ...where, addedAt: { not: null } } }),
-        prisma.drinkSuggestion.aggregate({
-          where: { ...where, order: { paymentStatus: "PAID", status: { not: "CANCELLED" } } },
-          _count: true, _sum: { attributedCents: true },
-        }),
-      ]);
-      return { id: `${s.id}-${channel}`, name: s.name, channel, shown, added, paid: paid._count, cents: paid._sum.attributedCents ?? 0 };
-    })
-  ));
+  const storeIds = stores.filter(s => s._count.drinkSuggestions > 0).map(s => s.id);
+  const metrics = storeIds.length ? await prisma.$queryRaw<{
+    storeId: string; channel: string; productId: string | null; product: string | null;
+    shown: number; added: number; paid: number; cents: number;
+  }[]>(Prisma.sql`
+    SELECT s."storeId", s.channel, s."productId", MAX(p.name) AS product,
+      COUNT(DISTINCT COALESCE(s."cartId", s.id))::int AS shown,
+      (COUNT(DISTINCT COALESCE(s."cartId", s.id)) FILTER (WHERE s."addedAt" IS NOT NULL))::int AS added,
+      (COUNT(DISTINCT COALESCE(s."cartId", s.id)) FILTER (WHERE o.id IS NOT NULL))::int AS paid,
+      COALESCE(SUM(s."attributedCents") FILTER (WHERE o.id IS NOT NULL), 0)::int AS cents
+    FROM "DrinkSuggestion" s
+    LEFT JOIN "Order" o ON o.id = s."orderId" AND o."paymentStatus" = 'PAID' AND o.status <> 'CANCELLED'
+    LEFT JOIN "Store" st ON st.id = s."storeId"
+    LEFT JOIN "Product" p ON p.id = s."productId" AND p."tenantId" = st."tenantId"
+    WHERE s."storeId" IN (${Prisma.join(storeIds)})
+    GROUP BY GROUPING SETS ((s."storeId", s.channel), (s."storeId", s.channel, s."productId"))
+    ORDER BY s."storeId", s.channel, GROUPING(s."productId"), shown DESC, s."productId"
+  `) : [];
+  const percent = new Intl.NumberFormat("es-ES", { style: "percent", maximumFractionDigits: 1 });
   const euros = new Intl.NumberFormat("es-ES", { style: "currency", currency: "EUR" });
   return <>
     <InformesClient tenant={tenant} today={today} />
     <section className="mt-6 rounded-2xl bg-[var(--p-surface)] p-5">
-      <h2 className="text-xl font-semibold">Sugerencias de bebida</h2>
+      <h2 className="text-xl font-semibold">Sugerencias en el carrito</h2>
       <p className="mt-1 text-sm text-[var(--p-muted)]">Acumulado por local y canal. Las ventas atribuidas corresponden a una unidad por sugerencia en pedidos pagados y descuentan su parte de las promociones y cupones.</p>
       {!metrics.length ? <p className="mt-3 text-sm">Todavía no hay sugerencias registradas.</p> : (
         <ul className="mt-3 divide-y divide-[var(--p-line)]">
-          {metrics.map(s => <li key={s.id} className="py-3">
-            <p className="font-semibold">{s.name} · {s.channel === "TAKEAWAY" ? "Recogida" : "Domicilio"}</p>
+          {metrics.filter(s => !s.productId).map(s => <li key={`${s.storeId}:${s.channel}`} className="py-3">
+            <p className="font-semibold">{stores.find(store => store.id === s.storeId)?.name} · {s.channel === "TAKEAWAY" ? "Recogida" : "Domicilio"}</p>
             <dl className="mt-2 grid grid-cols-2 gap-3 sm:grid-cols-4 text-sm tabular-nums">
               <div><dt>Mostradas</dt><dd>{s.shown}</dd></div>
-              <div><dt>Añadidas</dt><dd>{s.added}</dd></div>
-              <div><dt>Pagadas</dt><dd>{s.paid}</dd></div>
+              <div><dt>Aceptación</dt><dd>{percent.format(s.added / s.shown)} · {s.added}</dd></div>
+              <div><dt>Conversión a pago</dt><dd>{percent.format(s.paid / s.shown)} · {s.paid}</dd></div>
               <div><dt>Ventas atribuidas</dt><dd>{euros.format(s.cents / 100)}</dd></div>
             </dl>
+            <details className="mt-3 text-sm">
+              <summary className="cursor-pointer font-medium">Ver resultados por producto</summary>
+              <ul className="mt-2 space-y-2">
+                {metrics.filter(p => p.storeId === s.storeId && p.channel === s.channel && p.productId).map(p => (
+                  <li key={p.productId} className="flex flex-wrap justify-between gap-2 rounded-lg bg-[var(--p-bg)] p-2">
+                    <span className="font-medium">{p.product ?? "Producto fuera de carta"}</span>
+                    <span>{p.shown} vistas · {percent.format(p.added / p.shown)} aceptación · {percent.format(p.paid / p.shown)} pagadas · {euros.format(p.cents / 100)}</span>
+                  </li>
+                ))}
+              </ul>
+            </details>
           </li>)}
         </ul>
       )}

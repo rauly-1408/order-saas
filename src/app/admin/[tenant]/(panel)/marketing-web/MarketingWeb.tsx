@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { ArrowDown, ArrowLeft, ArrowUp, Coffee, Eye, Image, Layers, PanelTop, Plus } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowUp, Eye, Image, Layers, PanelTop, Plus, ShoppingBag } from "lucide-react";
 import {
   DEFAULT_BANNER_SECONDS, MAX_HERO_BANNERS, MAX_MARKETING_SECONDS, emptyMarketingContent,
   type Announcement, type HeroBanner, type MarketingContent, type MarketingPublication, type PromoPoster, type StorefrontMarketing,
@@ -14,7 +14,7 @@ const sections = [
   { id: "banners", name: "Cabecera", description: "Imágenes principales de la carta", icon: Image, publish: "Publicar cabecera" },
   { id: "poster", name: "Cartel promocional", description: "Ventana al elegir cómo pedir", icon: Layers, publish: "Publicar cartel" },
   { id: "announcement", name: "Banner superior", description: "Franja encima de la web", icon: PanelTop, publish: "Publicar banner superior" },
-  { id: "drink", name: "Sugerir bebida", description: "Recomendación en el resumen", icon: Coffee },
+  { id: "drink", name: "Sugerencia en el carrito", description: "Recomienda un producto antes del pago", icon: ShoppingBag },
 ] as const;
 type Section = MarketingPublication["section"];
 type Tool = Section | "drink";

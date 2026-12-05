@@ -398,7 +398,7 @@ export default function CheckoutClient({ tenant, drinkSuggestionEnabled, theme, 
           tipPercent: tipPct || undefined,
           giftCardCode: gift && !giftBelowMin ? gift.code : undefined,
           collaboratorCode: collab?.code,
-          drinkSuggestionId: items.find(item => item.drinkSuggestionId)?.drinkSuggestionId,
+          drinkSuggestionIds: items.flatMap(item => item.drinkSuggestionId ? [item.drinkSuggestionId] : []),
           // Solo qué se pide: el servidor pone nombres y precios desde la carta.
           items: items.map((item) => ({
             productId: item.productId,

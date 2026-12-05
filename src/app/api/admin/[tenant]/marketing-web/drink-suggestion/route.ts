@@ -13,14 +13,14 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ tena
   const body = await req.json().catch(() => null);
   const rule = readDrinkRule(body?.rule);
   if (typeof body?.storeId !== "string" || (!rule && body.rule !== null)) {
-    return NextResponse.json({ error: "Selecciona un local, dos categorías distintas y una bebida" }, { status: 400 });
+    return NextResponse.json({ error: "Selecciona un local, una categoría y al menos un producto" }, { status: 400 });
   }
   if (rule?.enabled) {
     const [category, product] = await Promise.all([
       prisma.category.count({ where: { id: rule.eligibleCategoryId, tenantId: tenant.id, isActive: true } }),
-      prisma.product.count({ where: { id: rule.productId, tenantId: tenant.id, categoryId: rule.drinkCategoryId, category: { isActive: true }, isActive: true, isCombo: false } }),
+      prisma.product.count({ where: { id: { in: rule.productIds ?? [rule.productId] }, tenantId: tenant.id, ...(!rule.productIds && { categoryId: rule.drinkCategoryId }), category: { isActive: true }, isActive: true, isCombo: false } }),
     ]);
-    if (!category || !product) return NextResponse.json({ error: "Elige categorías y una bebida de la carta activa de este restaurante" }, { status: 400 });
+    if (!category || product !== (rule.productIds?.length ?? 1)) return NextResponse.json({ error: "Elige una categoría y productos de la carta activa de este restaurante" }, { status: 400 });
   }
   const store = await prisma.store.updateMany({
     where: { id: body.storeId, tenantId: tenant.id },

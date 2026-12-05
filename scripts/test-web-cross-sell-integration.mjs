@@ -65,7 +65,7 @@ try {
   const config = panel + "/marketing-web/drink-suggestion";
   const rule = { enabled: true, eligibleCategoryId: category.id, drinkCategoryId: drinks.id, productId: drink.id, channels: ["TAKEAWAY", "DELIVERY"] };
   await call(config, { storeId: store.id, rule }, { method: "PUT" });
-  const suggest = (action, changes = {}) => call("/api/drink-suggestion/" + slug, { action, cartId, storeId: store.id, channel: "TAKEAWAY", productIds: [mollete.id], ...changes });
+  const suggest = (action, changes = {}, options)  => call("/api/drink-suggestion/" + slug, { action, cartId, storeId: store.id, channel: "TAKEAWAY", productIds: [mollete.id], ...changes }, options);
   const pickup = (await suggest("quote")).suggestion;
   const delivery = (await suggest("quote", { channel: "DELIVERY" })).suggestion;
   assert.equal(pickup.unitPriceCents, 280);
@@ -78,7 +78,7 @@ try {
   assert.equal((await suggest("quote", { channel: "DELIVERY" })).suggestion, null);
   await call(config, { storeId: store.id, rule }, { method: "PUT" });
   await db.product.update({ where: { id: drink.id }, data: { isAvailable: false } });
-  assert.equal((await suggest("add", { suggestionId: pickup.id, expectedProductId: drink.id, priceCents: 280 })).suggestion, null);
+  await suggest("add", { suggestionId: pickup.id, expectedProductId: drink.id, priceCents: 280 }, { status: 409 });
   await db.product.update({ where: { id: drink.id }, data: { isAvailable: true } });
   await db.priceList.update({ where: { id: list.id }, data: { hidden: [drink.id] } });
   assert.equal((await suggest("quote", { channel: "DELIVERY" })).suggestion, null);
@@ -121,6 +121,26 @@ try {
   assert.equal((await db.drinkSuggestion.aggregate({ where: paidWhere, _sum: { attributedCents: true } }))._sum.attributedCents, 610);
   await status(deliveredSale.orderId, { status: "CANCELLED" });
   assert.equal((await db.drinkSuggestion.aggregate({ where: paidWhere, _sum: { attributedCents: true } }))._sum.attributedCents, 280);
+
+  const dessert = await db.product.create({ data: { tenantId: tenant.id, categoryId: drinks.id, name: "Postre", slug: "postre", basePriceCents: 400 } });
+  await call(config, { storeId: store.id, rule: { ...rule, productIds: [drink.id, dessert.id] } }, { method: "PUT" });
+  const carouselCart = randomUUID();
+  const carouselQuote = await suggest("quote", { cartId: carouselCart });
+  assert.deepEqual(carouselQuote.suggestions.map(item => item.productId), [drink.id, dessert.id]);
+  assert.deepEqual((await suggest("quote", { cartId: carouselCart, productIds: [mollete.id, drink.id] })).suggestions.map(item => item.productId), [dessert.id]);
+  for (const product of carouselQuote.suggestions) {
+    const event = { cartId: carouselCart, suggestionId: product.id, expectedProductId: product.productId, priceCents: product.unitPriceCents };
+    await suggest("shown", event);
+    await suggest("shown", event);
+    await suggest("add", event);
+  }
+  const combined = await place(items([mollete.id, drink.id, dessert.id]), { drinkSuggestionIds: carouselQuote.suggestions.map(item => item.id) });
+  await status(combined.orderId, { paidWith: "CASH" });
+  const combinedAttribution = await db.drinkSuggestion.aggregate({ where: { ...paidWhere, orderId: combined.orderId }, _count: true, _sum: { attributedCents: true } });
+  assert.equal(combinedAttribution._count, 2);
+  assert.equal(combinedAttribution._sum.attributedCents, 680);
+  assert.equal(await db.drinkSuggestion.count({ where: { cartId: carouselCart } }), 2);
+  console.log("OK — carrusel ordenado, exclusión individual, vistas deduplicadas y dos productos atribuidos al mismo pedido");
 
   const table = await db.diningTable.create({ data: { tenantId: tenant.id, storeId: store.id, name: "Mesa 1" } });
   const tableOrder = await call(panel + "/mesas", { action: "open", tableId: table.id, round: { items: items([mollete.id]) }, requestId: randomUUID() });

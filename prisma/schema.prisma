@@ -496,7 +496,7 @@ model DeliveryZone {
 }
 
 model Order {
-  drinkSuggestion DrinkSuggestion?
+  drinkSuggestions DrinkSuggestion[]
 
   cashSessionId String?
   cashRequestId String?
@@ -1835,13 +1835,15 @@ model DrinkSuggestion {
   id        String   @id
   storeId   String
   store     Store    @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  cartId    String?
   channel   Channel
   productId String
   shownAt   DateTime @default(now())
   addedAt   DateTime?
   attributedCents Int?
-  orderId   String?  @unique
+  orderId   String?
   order     Order?   @relation(fields: [orderId], references: [id], onDelete: SetNull)
 
   @@index([storeId, shownAt])
+  @@index([orderId])
 }
