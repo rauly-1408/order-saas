@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useState, type CSSProperties, type ReactNode } from "react";
 import { ArrowDown, ArrowLeft, ArrowUp, Eye, Image, Layers, PanelTop, Plus, ShoppingBag } from "lucide-react";
 import {
   DEFAULT_BANNER_SECONDS, MAX_HERO_BANNERS, MAX_MARKETING_SECONDS, emptyMarketingContent,
@@ -9,6 +9,7 @@ import {
 import ImagePicker from "../archivos/ImagePicker";
 import { ghostBtn, input, primaryBtn } from "../configuracion/ui";
 import MarketingPreview from "./MarketingPreview";
+import { PromoActionPreview } from "@/app/pedir/[tenant]/PromotionVisuals";
 
 const sections = [
   { id: "banners", name: "Cabecera", description: "Imágenes principales de la carta", icon: Image, publish: "Publicar cabecera" },
@@ -19,7 +20,14 @@ const sections = [
 type Section = MarketingPublication["section"];
 type Tool = Section | "drink";
 
-function CopyFields({ content, onChange, tenant, poster = false }: { content: MarketingContent; onChange: (content: MarketingContent) => void; tenant: string; poster?: boolean }) {
+function CopyFields({ content, onChange, tenant, variant, theme }: {
+  content: MarketingContent;
+  onChange: (content: MarketingContent) => void;
+  tenant: string;
+  variant: "hero" | "poster" | "announcement";
+  theme: Record<string, string>;
+}) {
+  const poster = variant === "poster";
   return (
     <div className="space-y-3">
       <label className="block text-sm font-medium">Título
@@ -42,6 +50,13 @@ function CopyFields({ content, onChange, tenant, poster = false }: { content: Ma
             <label className="block text-sm font-medium">Texto del botón
               <input className={input} required maxLength={36} placeholder="Ej. Ver la carta" value={action.label} onChange={event => onChange({ ...content, actions: content.actions.map((item, n) => n === index ? { ...item, label: event.target.value } : item) })} />
             </label>
+            <div className="space-y-1">
+              <p className="text-xs text-[var(--p-muted)]">Vista previa del botón</p>
+              <div style={{ ...theme, fontFamily: "var(--font-body)" } as CSSProperties}
+                className={`min-w-0 rounded-lg p-2 ${variant === "poster" ? "bg-[var(--surface-0)] text-[var(--text-primary)]" : "bg-neutral-950 text-white"}`}>
+                <PromoActionPreview label={action.label} variant={variant} index={index} count={content.actions.length} />
+              </div>
+            </div>
             <label className="block text-sm font-medium">Enlace
               <input className={input} required={!poster} maxLength={500} placeholder={poster ? "Vacío para continuar el pedido" : `#carta o /pedir/${tenant}/reservar`} value={action.href} onChange={event => onChange({ ...content, actions: content.actions.map((item, n) => n === index ? { ...item, href: event.target.value } : item) })} />
             </label>
@@ -211,7 +226,7 @@ export default function MarketingWeb({ tenant, initial, initialPoster, theme, na
                         }}>Eliminar</button>
                       </div>
                     </div>
-                    <CopyFields tenant={tenant} content={banner.content ?? fallbackContent} onChange={content => updateBanner({ content })} />
+                    <CopyFields tenant={tenant} theme={theme} variant="hero" content={banner.content ?? fallbackContent} onChange={content => updateBanner({ content })} />
                   </div>
                 ) : <p className="text-sm text-[var(--p-muted)]">Ahora se muestra la imagen de Marca. Añade una imagen para personalizar la cabecera.</p>}
               </>}
@@ -220,14 +235,14 @@ export default function MarketingWeb({ tenant, initial, initialPoster, theme, na
                 <label className="block text-sm font-medium">Retraso al mostrar (segundos)
                   <input className={`${input} block max-w-24`} type="number" min={0} max={MAX_MARKETING_SECONDS} required value={Number.isNaN(poster.delay) ? "" : poster.delay} onChange={event => updatePoster({ ...poster, delay: event.currentTarget.valueAsNumber })} />
                 </label>
-                <CopyFields tenant={tenant} content={poster.content} onChange={content => updatePoster({ ...poster, content })} poster />
+                <CopyFields tenant={tenant} theme={theme} variant="poster" content={poster.content} onChange={content => updatePoster({ ...poster, content })} />
               </>}
               {section === "announcement" && <>
                 <label className="flex min-h-11 items-center gap-2 rounded-xl bg-[var(--p-bg)] px-3 text-sm font-medium">
                   <input type="checkbox" checked={announcement.enabled} onChange={event => updateAnnouncement({ ...announcement, enabled: event.target.checked })} />
                   Mostrar encima de la cabecera
                 </label>
-                <CopyFields tenant={tenant} content={announcement.content} onChange={content => updateAnnouncement({ ...announcement, content })} />
+                <CopyFields tenant={tenant} theme={theme} variant="announcement" content={announcement.content} onChange={content => updateAnnouncement({ ...announcement, content })} />
               </>}
             </fieldset>
             <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--p-line)] p-4 sm:px-5">
