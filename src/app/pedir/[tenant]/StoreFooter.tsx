@@ -54,7 +54,9 @@ export default function StoreFooter({ tenant, tenantName, logoUrl, business: b, 
         <aside data-reveal className="partner-cta mx-auto w-full max-w-7xl px-4 pt-8 sm:px-8" aria-labelledby="partner-cta-heading">
           <div className="flex flex-col gap-3 rounded-2xl bg-[var(--brand-secondary)] p-5 text-white sm:flex-row sm:items-center sm:justify-between sm:px-6">
             <h2 id="partner-cta-heading" className="flex items-center gap-3 text-lg font-semibold leading-snug">
-              <Store aria-hidden="true" className="size-6 shrink-0" />
+              <span aria-hidden="true" className="grid size-11 shrink-0 place-items-center rounded-xl bg-white text-[var(--brand-secondary)]">
+                <Store className="size-6" />
+              </span>
               {lang === "en" ? "Want to open an Está Fetén in your city?" : "¿Quieres abrir un Está Fetén en tu ciudad?"}
             </h2>
             <a
