@@ -52,8 +52,8 @@ export default function StoreFooter({ tenant, tenantName, logoUrl, business: b, 
     <footer className="mt-16 border-t border-[var(--border)] bg-[var(--surface-0)]" aria-label={T.restaurantInfo}>
       {tenant === "estafeten" && (
         <aside data-reveal className="partner-cta mx-auto w-full max-w-7xl px-4 pt-8 sm:px-8" aria-labelledby="partner-cta-heading">
-          <div className="flex flex-col gap-3 rounded-2xl bg-[var(--brand-secondary)] p-5 text-white sm:flex-row sm:items-center sm:justify-between sm:px-6">
-            <h2 id="partner-cta-heading" className="flex items-center gap-3 text-lg font-semibold leading-snug">
+          <div className="flex flex-col items-center gap-4 rounded-2xl bg-[var(--brand-secondary)] p-5 text-white sm:flex-row sm:justify-between sm:px-6">
+            <h2 id="partner-cta-heading" className="flex flex-col items-center gap-4 text-balance text-center text-lg font-semibold leading-snug sm:flex-row sm:gap-3 sm:text-left">
               <span aria-hidden="true" className="grid size-11 shrink-0 place-items-center rounded-xl bg-white text-[var(--brand-secondary)]">
                 <Store className="size-6" />
               </span>
