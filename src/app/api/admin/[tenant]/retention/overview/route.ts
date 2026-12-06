@@ -1,3 +1,4 @@
+import { lastCustomerSummary, combinedCustomerTotals } from "@/app/lib/legacyCustomerTotals";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/app/lib/prisma";
 import { retentionTenant } from "@/app/lib/retentionApi";
@@ -25,7 +26,7 @@ export async function GET(req: NextRequest) {
       take: MAX_CUSTOMERS,
       select: {
         id: true, name: true, phone: true, segment: true, ordersCount: true, totalSpentCents: true,
-        firstOrderAt: true, lastOrderAt: true, marketingConsent: true,
+        firstOrderAt: true, lastOrderAt: true, marketingConsent: true, legacyOrderSummary: true,
       },
     }),
     prisma.coupon.findMany({ where: { tenantId }, orderBy: { createdAt: "desc" } }),
@@ -49,10 +50,12 @@ export async function GET(req: NextRequest) {
   // Segmento recalculado con la fecha de hoy ("en riesgo" no espera a un pedido
   // nuevo) y guardado para que las consultas por segmento estén al día.
   const changed = new Map<Segment, string[]>();
-  const rows = customers.map((c) => {
-    const segment = computeSegment(c.ordersCount, c.totalSpentCents, c.lastOrderAt, now);
+  const rows = customers.map(({ legacyOrderSummary, ...c }) => {
+    const legacy = lastCustomerSummary(legacyOrderSummary);
+    const totals = combinedCustomerTotals(c, legacy);
+    const segment = computeSegment(totals.ordersCount, totals.totalSpentCents, totals.lastOrderAt, now);
     if (segment !== c.segment) changed.set(segment, [...(changed.get(segment) ?? []), c.id]);
-    return { ...c, segment };
+    return { ...c, ...totals, totalSpentCents: legacy?.orders && legacy.spentCents === null ? null : totals.totalSpentCents, segment };
   });
   if (changed.size) {
     await prisma.$transaction(

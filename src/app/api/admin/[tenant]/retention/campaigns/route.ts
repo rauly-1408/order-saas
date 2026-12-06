@@ -1,3 +1,4 @@
+import { lastCustomerSummary, combinedCustomerTotals } from "@/app/lib/legacyCustomerTotals";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/app/lib/prisma";
 import { parseCampaign, retentionTenant } from "@/app/lib/retentionApi";
@@ -27,9 +28,12 @@ export async function POST(req: NextRequest) {
   const now = new Date();
   const candidates = await prisma.customer.findMany({
     where: { tenantId, marketingConsent: true },
-    select: { id: true, ordersCount: true, totalSpentCents: true, lastOrderAt: true },
+    select: { id: true, ordersCount: true, totalSpentCents: true, lastOrderAt: true, legacyOrderSummary: true },
   });
-  const inSegment = candidates.filter((c) => computeSegment(c.ordersCount, c.totalSpentCents, c.lastOrderAt, now) === input.targetSegment);
+  const inSegment = candidates.filter((c) => {
+    const totals = combinedCustomerTotals(c, lastCustomerSummary(c.legacyOrderSummary));
+    return computeSegment(totals.ordersCount, totals.totalSpentCents, totals.lastOrderAt, now) === input.targetSegment;
+  });
 
   const capSince = new Date(now.getTime() - FREQUENCY_CAP_DAYS * 86_400_000);
   const recent = await prisma.campaignSend.findMany({
