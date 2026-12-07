@@ -23,8 +23,8 @@ export default function CashRefundForm({ tenant, originalCash, originalOther, or
   const otherCents = cents(other);
   const valid = cashCents <= originalCash && otherCents <= originalOther && cashCents + otherCents > 0 && reason.trim();
   return (
-    <details className="group/refund">
-      <summary className="inline-flex min-h-11 cursor-pointer list-none items-center gap-1.5 rounded-md text-sm font-semibold text-[var(--p-accent)] [&::-webkit-details-marker]:hidden">
+    <details className="group/refund mt-2 rounded-2xl border border-[var(--p-accent)] open:pb-3 open:[&>form]:px-3 open:[&>p]:px-3">
+      <summary className="flex min-h-11 cursor-pointer list-none items-center gap-1.5 rounded-2xl px-3 text-sm font-semibold text-[var(--p-accent)] [&::-webkit-details-marker]:hidden">
         <span aria-hidden="true" className="group-open/refund:rotate-90">▸</span>
         Registrar devolución
       </summary>
