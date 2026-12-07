@@ -22,7 +22,7 @@ const nextConfig: NextConfig = {
     return [
       { source: "/:path*", headers: SECURITY_HEADERS },
       {
-        source: "/admin/:path*",
+        source: "/:panel(admin|manager)/:path*",
         has: [{ type: "cookie", key: "cash_terminal" }],
         headers: [{ key: "X-NorApp-Terminal", value: "shared" }, { key: "Cache-Control", value: "private, no-store" }],
       },

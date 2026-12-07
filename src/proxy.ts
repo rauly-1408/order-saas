@@ -37,8 +37,19 @@ export async function proxy(req: NextRequest) {
 
   if (pathname === ESTAFETEN_SEO.favicon || pathname === ESTAFETEN_SEO.appleTouchIcon) return NextResponse.next();
 
+  const isEstafetenHost = host === new URL(ESTAFETEN_SEO.origin).hostname;
+  const estafetenHome = `/admin/${ESTAFETEN_SEO.slug}/home`;
+  const isManagerHome = isEstafetenHost && pathname === "/manager";
+  const panelPath = isManagerHome ? estafetenHome : pathname;
+
+  if (isEstafetenHost && pathname === estafetenHome && (req.method === "GET" || req.method === "HEAD")) {
+    const url = req.nextUrl.clone();
+    url.pathname = "/manager";
+    return NextResponse.redirect(url);
+  }
+
   // 1) Dominio propio: todo lo que no sea tienda, API ni panel abre la tienda.
-  if (host && !isPlatformHost(host) && !/^\/(pedir|api|admin|pwa|norapp-icon|colaborador)(\/|$)/.test(pathname) && !["/sw.js", "/robots.txt", "/sitemap.xml"].includes(pathname)) {
+  if (!isManagerHome && host && !isPlatformHost(host) && !/^\/(pedir|api|admin|pwa|norapp-icon|colaborador)(\/|$)/.test(pathname) && !["/sw.js", "/robots.txt", "/sitemap.xml"].includes(pathname)) {
     const slug = await slugForDomain(req, host);
     if (slug) {
       const url = req.nextUrl.clone();
@@ -47,7 +58,7 @@ export async function proxy(req: NextRequest) {
     }
   }
 
-  if (!pathname.startsWith("/admin")) return NextResponse.next();
+  if (!panelPath.startsWith("/admin")) return NextResponse.next();
 
   // 2) Entrar y recuperar la contraseña tienen que funcionar sin sesión.
   if (/\/(login|recuperar|restablecer)$/.test(pathname)) {
@@ -57,11 +68,17 @@ export async function proxy(req: NextRequest) {
   const hasSessionCookie = Boolean(req.cookies.get(SESSION_COOKIE)?.value);
 
   if (!hasSessionCookie) {
-    const tenant = pathname.split("/")[2] ?? "";
+    const tenant = panelPath.split("/")[2] ?? "";
     const url = req.nextUrl.clone();
     url.pathname = `/admin/${tenant}/login`;
     url.searchParams.set("next", pathname);
     return NextResponse.redirect(url);
+  }
+
+  if (isManagerHome) {
+    const url = req.nextUrl.clone();
+    url.pathname = panelPath;
+    return NextResponse.rewrite(url);
   }
 
   return NextResponse.next();
