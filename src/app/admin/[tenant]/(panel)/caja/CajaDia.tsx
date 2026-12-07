@@ -1,5 +1,7 @@
 "use client";
 
+import { isMarketplaceSource, MARKETPLACE_SOURCES } from "@/app/lib/marketplaceSources";
+
 import { useCallback, useEffect, useState } from "react";
 import type { HoyOrder, HoyPayment, HoyResponse } from "@/app/api/admin/[tenant]/caja/hoy/route";
 import { ask } from "@/app/lib/dialog";
@@ -158,7 +160,7 @@ export default function CajaDia({ tenant, onClose, onChanged, inline = false, in
                 {detail.customer.email && <p className="text-[var(--p-muted)]">{detail.customer.email}</p>}
                 {detail.customer.address && <p className="text-[var(--p-muted)]">{detail.customer.address}</p>}
                 <p className="mt-1 text-xs text-[var(--p-muted)]">
-                  {detail.source === "ONLINE" ? "Pedido online" : detail.source === "PHONE" ? "Por teléfono" : detail.source === "TABLE" ? "En mesa" : "En el mostrador"} · {detail.channel === "DELIVERY" ? "a domicilio" : detail.dineIn ? "comer aquí" : "para llevar"}
+                  {isMarketplaceSource(detail.source) ? MARKETPLACE_SOURCES[detail.source] : detail.source === "ONLINE" ? "Pedido online" : detail.source === "PHONE" ? "Por teléfono" : detail.source === "TABLE" ? "En mesa" : "En el mostrador"} · {detail.channel === "DELIVERY" ? "a domicilio" : detail.dineIn ? "comer aquí" : "para llevar"}
                 </p>
                 {detail.notes && <p className="mt-2 rounded-xl bg-[var(--p-bg)] px-3 py-2">Nota del pedido: {detail.notes}</p>}
               </section>
@@ -223,7 +225,7 @@ export default function CajaDia({ tenant, onClose, onChanged, inline = false, in
                         <span className="w-14 shrink-0 text-xs leading-tight tabular-nums text-[var(--p-muted)]">{dayOf(o.createdAt)}<br />{hourOf(o.createdAt)}</span>
                         <span className="min-w-0 flex-1">
                           <span className="block truncate text-sm font-medium">#{o.orderNumber} {o.customerName}</span>
-                          <span className="block truncate text-xs text-[var(--p-muted)]">{[o.customerPhone, o.source === "ONLINE" ? "online" : o.source === "TABLE" ? "mesa" : "mostrador", o.status === "CANCELLED" ? "cancelado" : null].filter(Boolean).join(" · ")}</span>
+                          <span className="block truncate text-xs text-[var(--p-muted)]">{[o.customerPhone, isMarketplaceSource(o.source) ? MARKETPLACE_SOURCES[o.source] : o.source === "ONLINE" ? "online" : o.source === "TABLE" ? "mesa" : "mostrador", o.status === "CANCELLED" ? "cancelado" : null].filter(Boolean).join(" · ")}</span>
                         </span>
                         <span className={`text-sm font-semibold tabular-nums ${o.status === "CANCELLED" ? "line-through" : ""}`}>{euros(o.totalCents)}</span>
                         <span aria-hidden className="text-[var(--p-faint)]">›</span>
@@ -280,7 +282,7 @@ export default function CajaDia({ tenant, onClose, onChanged, inline = false, in
                         <span className="min-w-0 flex-1">
                           <span className="block truncate text-sm font-medium">#{o.orderNumber} {o.customerName}</span>
                           <span className="block truncate text-xs text-[var(--p-muted)]">
-                            {o.source === "ONLINE" ? "Online" : o.source === "PHONE" ? "Teléfono" : "Mostrador"} · {o.channel === "DELIVERY" ? "a domicilio" : o.dineIn ? "comer aquí" : "para llevar"} · {o.status === "CANCELLED" ? "cancelado" : o.paid ? (o.cashPartCents ? "mixto" : PAY[o.paymentMethod].toLowerCase()) : "sin cobrar"}
+                            {isMarketplaceSource(o.source) ? MARKETPLACE_SOURCES[o.source] : o.source === "ONLINE" ? "Online" : o.source === "PHONE" ? "Teléfono" : "Mostrador"} · {o.channel === "DELIVERY" ? "a domicilio" : o.dineIn ? "comer aquí" : "para llevar"} · {o.status === "CANCELLED" ? "cancelado" : o.paid ? (o.cashPartCents ? "mixto" : PAY[o.paymentMethod].toLowerCase()) : "sin cobrar"}
                             {o.status !== "CANCELLED" && ` · ${STATUS[o.status] ?? o.status}`}
                           </span>
                         </span>

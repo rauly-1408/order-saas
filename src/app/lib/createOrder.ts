@@ -1,5 +1,5 @@
 import { lastCustomerSummary, combinedCustomerTotals } from "@/app/lib/legacyCustomerTotals";
-import { Prisma } from "@prisma/client";
+import { Prisma, type OrderSource } from "@prisma/client";
 import { attributedDrinkCents } from "@/app/lib/drinkSuggestion";
 import { prisma } from "@/app/lib/prisma";
 import { applyStockDeltas, orderConsumption, type ConsumptionItem, orderKindOf, perOrderConsumables } from "@/app/lib/inventory";
@@ -36,7 +36,8 @@ export type CreateOrderInput = {
   kitchenAt?: Date | null; // programado: cuándo empieza la cocina
   payment: { method: "IN_STORE" | "CARD" | "BIZUM" | "CASH" | "CARD_TERMINAL"; provider: string | null; paid?: boolean };
   // Caja: origen del pedido, «para comer aquí», quién lo tomó y efectivo entregado.
-  source?: "ONLINE" | "COUNTER" | "PHONE";
+  source?: Exclude<OrderSource, "TABLE">;
+  marketplaceOrderId?: string;
   dineIn?: boolean;
   auditActions?: string[];
   registerId?: string | null;
@@ -161,6 +162,7 @@ export async function createOrderWithNumber(input: CreateOrderInput) {
         orderNumber,
         channel: input.channel,
         source: input.source ?? "ONLINE",
+        marketplaceOrderId: input.marketplaceOrderId,
         dineIn: input.dineIn ?? false,
         cashSessionId: cash?.id,
         cashRequestId: input.cashRequestId,
