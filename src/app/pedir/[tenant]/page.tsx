@@ -1,3 +1,5 @@
+import type { Metadata } from "next";
+import { ESTAFETEN_CANONICAL, ESTAFETEN_SEO } from "@/app/lib/estafetenSeo";
 import { notFound } from "next/navigation";
 import MenuClient from "./MenuClient";
 import { loadMenu } from "@/app/lib/menu";
@@ -9,6 +11,11 @@ import { readStorefrontMarketing } from "@/app/lib/storefrontMarketing";
 import { restaurantJsonLd } from "@/app/lib/seo";
 
 export const dynamic = "force-dynamic";
+
+export async function generateMetadata({ params }: { params: Promise<{ tenant: string }> }): Promise<Metadata> {
+  const { tenant } = await params;
+  return tenant === ESTAFETEN_SEO.slug ? { alternates: { canonical: ESTAFETEN_CANONICAL } } : {};
+}
 
 export default async function PedirPage({
   params,
@@ -23,7 +30,20 @@ export default async function PedirPage({
   // Ficha de restaurante para Google (datos estructurados schema.org).
   const h = await headers();
   const origin = `${h.get("x-forwarded-proto") ?? "https"}://${h.get("host") ?? ""}`;
-  const ld = restaurantJsonLd({ name: menu.tenant.name, url: `${origin}/pedir/${tenant}`, business: menu.business, online: menu.online, image: marketing.banners[0]?.url ?? menu.theme.heroImageUrl ?? null, reservations: readReservationSettings(t?.settings).enabled });
+  const seo = tenant === ESTAFETEN_SEO.slug ? ESTAFETEN_SEO : null;
+  const image = menu.online.shareImageUrl ?? marketing.banners[0]?.url ?? menu.theme.heroImageUrl ?? null;
+  const ld = restaurantJsonLd({
+    name: seo?.name ?? menu.tenant.name,
+    url: seo ? ESTAFETEN_CANONICAL : `${origin}/pedir/${tenant}`,
+    business: menu.business,
+    online: seo ? {
+      ...menu.online,
+      seoDescription: seo.description,
+      shareImageUrl: image ? new URL(image, seo.origin).href : null,
+    } : menu.online,
+    image,
+    reservations: readReservationSettings(t?.settings).enabled,
+  });
 
   return (
     <>

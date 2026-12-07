@@ -452,9 +452,19 @@ export default function MenuClient({ tenant, tenantName, categories: initialCate
       <p className="s-up mt-4 max-w-md text-[16px] opacity-90" style={{ ["--i" as any]: 2 }}>{tenant === "estafeten" ? (lang === "en" ? "Soft and fluffy molletes." : "Molletes tiernos y esponjosos.") : T.tagline}</p>
       <div className={tenant === "estafeten" ? "s-up mt-5 grid w-full max-w-md grid-cols-2 gap-2" : "s-up mt-7 flex flex-wrap gap-3"} style={{ ["--i" as any]: 3 }}>
         {firstSlug && (
-          <button onClick={() => scrollToCategory(firstSlug)} className={`p-press cursor-pointer rounded-full px-6 py-3.5 text-[15px] font-bold shadow-[0_12px_28px_-12px_rgba(0,0,0,0.6)] ${tenant === "estafeten" ? "col-span-2" : ""}`} style={{ backgroundColor: cssVars["--brand-secondary"], color: "var(--on-secondary)" }}>
-            {T.seeMenu}
-          </button>
+          tenant === "estafeten" ? (
+            <a href="#carta" onClick={(event) => {
+              if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+              event.preventDefault();
+              scrollToCategory(firstSlug);
+            }} className={`p-press cursor-pointer text-center no-underline rounded-full px-6 py-3.5 text-[15px] font-bold shadow-[0_12px_28px_-12px_rgba(0,0,0,0.6)] col-span-2`} style={{ backgroundColor: cssVars["--brand-secondary"], color: "var(--on-secondary)" }}>
+              {T.seeMenu}
+            </a>
+          ) : (
+            <button onClick={() => scrollToCategory(firstSlug)} className={`p-press cursor-pointer rounded-full px-6 py-3.5 text-[15px] font-bold shadow-[0_12px_28px_-12px_rgba(0,0,0,0.6)]`} style={{ backgroundColor: cssVars["--brand-secondary"], color: "var(--on-secondary)" }}>
+              {T.seeMenu}
+            </button>
+          )
         )}
         {(settings?.deliveryEnabled || deliveryPartners.length > 0) && (
           <button type="button" onClick={() => afterChoosing(selectDelivery)} className={`p-press cursor-pointer rounded-full bg-transparent font-bold ${tenant === "estafeten" ? "flex min-h-11 items-center justify-center gap-2 border px-2 py-2 text-sm" : "border-2 px-6 py-3 text-[15px]"}`} style={{ borderColor: "currentColor", color: "inherit" }}>
