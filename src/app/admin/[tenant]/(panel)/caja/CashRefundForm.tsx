@@ -23,8 +23,11 @@ export default function CashRefundForm({ tenant, originalCash, originalOther, or
   const otherCents = cents(other);
   const valid = cashCents <= originalCash && otherCents <= originalOther && cashCents + otherCents > 0 && reason.trim();
   return (
-    <details className="mt-3 rounded-2xl border border-[var(--p-line)] p-3">
-      <summary className="min-h-11 cursor-pointer py-2 text-sm font-semibold">Registrar devolución</summary>
+    <details className="group/refund">
+      <summary className="inline-flex min-h-11 cursor-pointer list-none items-center gap-1.5 rounded-md text-sm font-semibold text-[var(--p-accent)] [&::-webkit-details-marker]:hidden">
+        <span aria-hidden="true" className="group-open/refund:rotate-90">▸</span>
+        Registrar devolución
+      </summary>
       <p className="mb-2 text-xs text-[var(--p-muted)]">Entrega el efectivo en mano o confirma la devolución en el datáfono o Bizum antes de registrarla.</p>
       <form className="space-y-2" onSubmit={async (event) => {
         event.preventDefault();
