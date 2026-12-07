@@ -247,7 +247,8 @@ export default function AdminSidebar({
   seesTakings?: boolean;
   areas?: Record<"pedidos" | "caja" | "mesas" | "facturas" | "reports", boolean>;
 }) {
-  const pathname = usePathname();
+  const currentPath = usePathname();
+  const pathname = currentPath === "/manager" ? `/admin/${tenant}/home` : currentPath;
   const router = useRouter();
   const nav = buildNav(tenant).filter((item) => (canManage || !item.managerOnly) && (seesTakings || !item.takingsOnly) && (!item.area || areas[item.area]));
   const [open, setOpen] = useState(false);
