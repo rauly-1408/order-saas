@@ -419,7 +419,11 @@ export default function CuentaView({ tenant, table, overlay, offlineFreeTables, 
 
       {!closed && !offline && data.canDiscount && data.rounds.length > 0 && <CollabRow order={o} busy={busy} onApply={(code) => act({ action: "collab", code }, code ? "Colaborador aplicado a la cuenta" : "Colaborador quitado")} />}
 
-      {!closed && !panel && <div className="mt-5 flex flex-wrap gap-2 text-sm">{sideActions("rounded-full px-4 py-2 first:bg-[var(--p-surface)] first:shadow-[0_1px_2px_rgba(0,0,0,0.05)]")}</div>}
+      {!closed && !panel && (
+        <div className="mt-5 grid grid-cols-2 auto-rows-fr gap-2 text-sm md:flex md:flex-wrap">
+          {sideActions("rounded-full px-2 py-2 text-center shadow-[0_1px_2px_rgba(0,0,0,0.05)] max-md:bg-[var(--p-surface)] max-md:only:col-span-2 md:px-4 md:shadow-none md:first:bg-[var(--p-surface)] md:first:shadow-[0_1px_2px_rgba(0,0,0,0.05)]")}
+        </div>
+      )}
       </div>
 
       {/* Tablet y ordenador: panel de cobro fijo a la derecha (no se mueve con las rondas) */}
