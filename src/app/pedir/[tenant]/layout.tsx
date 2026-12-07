@@ -32,7 +32,7 @@ export async function generateMetadata({ params }: { params: Promise<{ tenant: s
   const h = await headers();
   const host = h.get("host");
   const icons = seo
-    ? { icon: { url: seo.origin + seo.favicon, sizes: "128x128", type: "image/png" }, apple: seo.origin + seo.favicon }
+    ? { icon: { url: seo.origin + seo.favicon, sizes: "any", type: "image/svg+xml" }, apple: seo.origin + seo.appleTouchIcon }
     : tenantIcons(t.branding);
   return {
     ...(host && { metadataBase: new URL(`${h.get("x-forwarded-proto") ?? "https"}://${host}`) }),

@@ -35,7 +35,7 @@ export async function proxy(req: NextRequest) {
   const { pathname } = req.nextUrl;
   const host = (req.headers.get("host") ?? "").split(":")[0].toLowerCase();
 
-  if (pathname === ESTAFETEN_SEO.favicon) return NextResponse.next();
+  if (pathname === ESTAFETEN_SEO.favicon || pathname === ESTAFETEN_SEO.appleTouchIcon) return NextResponse.next();
 
   // 1) Dominio propio: todo lo que no sea tienda, API ni panel abre la tienda.
   if (host && !isPlatformHost(host) && !/^\/(pedir|api|admin|pwa|norapp-icon|colaborador)(\/|$)/.test(pathname) && !["/sw.js", "/robots.txt", "/sitemap.xml"].includes(pathname)) {
