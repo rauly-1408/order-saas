@@ -38,6 +38,20 @@ export async function proxy(req: NextRequest) {
   if (pathname === ESTAFETEN_SEO.favicon || pathname === ESTAFETEN_SEO.appleTouchIcon) return NextResponse.next();
 
   const isEstafetenHost = host === new URL(ESTAFETEN_SEO.origin).hostname;
+  const storePath = `/pedir/${ESTAFETEN_SEO.slug}`;
+  if (isEstafetenHost && (req.method === "GET" || req.method === "HEAD")) {
+    if (pathname === "/" || pathname === storePath) {
+      const url = req.nextUrl.clone();
+      url.pathname = ESTAFETEN_SEO.path;
+      return NextResponse.redirect(url, 308);
+    }
+    if (pathname === ESTAFETEN_SEO.path) {
+      const url = req.nextUrl.clone();
+      url.pathname = storePath;
+      return NextResponse.rewrite(url);
+    }
+  }
+
   const estafetenHome = `/admin/${ESTAFETEN_SEO.slug}/home`;
   const isManagerHome = isEstafetenHost && pathname === "/manager";
   const panelPath = isManagerHome ? estafetenHome : pathname;
