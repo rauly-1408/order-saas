@@ -1,3 +1,4 @@
+import { MARKETPLACE_SOURCES, type MarketplaceSource } from "@/app/lib/marketplaceSources";
 // Configuración del tablero de pedidos: tipos, columnas, siguiente acción y
 // semáforo del temporizador. Sin React — solo datos y funciones puras.
 import type { CourierView } from "@/app/lib/couriers/labels";
@@ -34,7 +35,8 @@ export type Order = {
   courier?: CourierView | null; // repartidor externo (Glovo, modo prueba…)
   deliveryRider?: { id: string; name: string; active: boolean } | null; // repartidor propio asignado
   paymentMethod?: "IN_STORE" | "CARD" | "BIZUM" | "CASH" | "CARD_TERMINAL";
-  source?: "ONLINE" | "COUNTER" | "PHONE" | "TABLE"; // mostrador, teléfono o mesa de la sala
+  source?: "ONLINE" | "COUNTER" | "PHONE" | "TABLE" | MarketplaceSource;
+  marketplaceOrderId?: string | null;
   cancelledBy?: "RESTAURANT" | "CUSTOMER" | "SYSTEM" | null;
   cancelReason?: "MISTAKE" | "ADDRESS_TIME" | "CHANGED_MIND" | null;
   dineIn?: boolean;
@@ -142,16 +144,16 @@ export const toEuros = (cents: number) =>
   new Intl.NumberFormat("es-ES", { style: "currency", currency: "EUR" }).format(cents / 100);
 
 // Etiquetas de la Caja para la tarjeta del pedido.
-export const SOURCE_LABEL: Record<string, string> = { COUNTER: "Mostrador", PHONE: "Teléfono" };
+export const SOURCE_LABEL: Record<string, string> = { COUNTER: "Mostrador", PHONE: "Teléfono", ...MARKETPLACE_SOURCES };
 
 // Mismas palabras en todo el panel (Inicio, Pedidos, Caja, avisos):
 // de dónde viene y cómo es el pedido. Los de mesa no son «para recoger».
-export const fromLabel = (source?: string | null) => (source === "TABLE" ? "Sala" : source === "COUNTER" ? "Mostrador" : source === "PHONE" ? "Teléfono" : "Online");
+export const fromLabel = (source?: string | null) => (source === "TABLE" ? "Sala" : SOURCE_LABEL[source ?? ""] ?? "Online");
 export function howLabel(o: { channel: string; source?: string | null; dineIn?: boolean | null }): string {
   if (o.source === "TABLE") return "En sala";
   if (o.channel === "DELIVERY") return "A domicilio";
   if (o.dineIn) return "Comer aquí";
-  return o.source === "ONLINE" || !o.source ? "Para recoger" : "Para llevar";
+  return o.source === "ONLINE" || !o.source || (o.source in MARKETPLACE_SOURCES) ? "Para recoger" : "Para llevar";
 }
 export const CANCEL_REASON_LABEL: Record<string, string> = { MISTAKE: "se equivocó", ADDRESS_TIME: "dirección u hora incorrecta", CHANGED_MIND: "ya no lo quería" };
 // «Cancelado», «Cancelado por el cliente · se equivocó» o «Pago no completado».

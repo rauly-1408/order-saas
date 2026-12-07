@@ -1,4 +1,6 @@
 "use client";
+
+import { MARKETPLACE_SOURCES } from "@/app/lib/marketplaceSources";
 import NoraSelect from "@/app/components/NoraSelect";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -40,7 +42,7 @@ const PAY: Record<HoyPayment, { label: string; color: string }> = {
   CARD: { label: "Tarjeta online", color: "bg-[#7c3aed]" },
   IN_STORE: { label: "Al recoger", color: "bg-[#d97706]" },
 };
-const FROM: Record<HoyOrder["source"], string> = { COUNTER: "Mostrador", PHONE: "Teléfono", TABLE: "Sala", ONLINE: "Online" };
+const FROM: Record<HoyOrder["source"], string> = { COUNTER: "Mostrador", PHONE: "Teléfono", TABLE: "Sala", ONLINE: "Online", ...MARKETPLACE_SOURCES };
 const STATUS: Record<string, string> = { OPEN: "Mesa abierta", CREATED: "Nuevo", PAID: "Nuevo", SENT_TO_POS: "Nuevo", ACCEPTED: "Preparando", PREPARING: "Preparando", READY: "Listo", DELIVERING: "En reparto", DELIVERED: "Entregado", CANCELLED: "Cancelado" };
 
 type Filter = "todos" | "pendientes" | "CASH" | "CARD_TERMINAL" | "BIZUM" | "cancelados";

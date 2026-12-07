@@ -120,7 +120,7 @@ export default function OrderCard({ order, perms = ALL_PERMS, estimates, now, bu
           {order.source && SOURCE_LABEL[order.source] && (
             <>
               <span aria-hidden>·</span>
-              <span className="whitespace-nowrap">{SOURCE_LABEL[order.source]}</span>
+              <span className="whitespace-nowrap">{SOURCE_LABEL[order.source]}{order.marketplaceOrderId && ` · ${order.marketplaceOrderId}`}</span>
             </>
           )}
           {order.status === "DELIVERING" && (
@@ -208,12 +208,12 @@ export default function OrderCard({ order, perms = ALL_PERMS, estimates, now, bu
           </div>
         </div>
       )}
-      {order.channel === "DELIVERY" && !order.courier && courierEnabled && onCourier && ["PREPARING", "READY", "ACCEPTED"].includes(order.status) && (
+      {order.channel === "DELIVERY" && !order.marketplaceOrderId && !order.courier && courierEnabled && onCourier && ["PREPARING", "READY", "ACCEPTED"].includes(order.status) && (
         <button onClick={() => onCourier(order.id, "request")} disabled={busy} className="p-press mb-2 w-full rounded-xl border border-sky-200 bg-sky-50 px-3 py-2 text-xs font-semibold text-sky-800 disabled:opacity-50">
           🛵 Pedir repartidor
         </button>
       )}
-      {order.channel === "DELIVERY" && onAssignRider && (
+      {order.channel === "DELIVERY" && !order.marketplaceOrderId && onAssignRider && (
         <label className="mb-2 flex flex-col gap-1 rounded-xl bg-black/[0.04] px-3 py-2 text-xs text-[var(--p-muted)]">
           <span className="font-semibold">Repartidor del comercio</span>
           <NoraSelect

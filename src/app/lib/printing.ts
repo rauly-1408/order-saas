@@ -1,3 +1,4 @@
+import { isMarketplaceSource, MARKETPLACE_SOURCES } from "@/app/lib/marketplaceSources";
 // Impresión de comandas y tickets: configuración en settings.printing, cola en
 // PrintJob y un agente en el local que la vacía contra la impresora (puerto
 // 9100). Ver docs/IMPRESION.md
@@ -162,7 +163,7 @@ type OrderForPrint = Prisma.OrderGetPayload<{ include: { items: true; invoices: 
 
 const PAYMENT_LABEL: Record<string, string> = { CASH: "efectivo", CARD_TERMINAL: "datáfono", BIZUM: "Bizum", CARD: "tarjeta online", IN_STORE: "al recoger" };
 const modeOf = (o: OrderForPrint) => (o.table ? `MESA ${o.table.name}` : o.channel === "DELIVERY" ? "A DOMICILIO" : o.dineIn ? "COMER AQUÍ" : "PARA LLEVAR");
-const sourceOf = (o: OrderForPrint) => (o.source === "TABLE" ? "Sala" : o.source === "COUNTER" ? "Mostrador" : o.source === "PHONE" ? "Teléfono" : "Online");
+const sourceOf = (o: OrderForPrint) => isMarketplaceSource(o.source) ? MARKETPLACE_SOURCES[o.source] : (o.source === "TABLE" ? "Sala" : o.source === "COUNTER" ? "Mostrador" : o.source === "PHONE" ? "Teléfono" : "Online");
 const isTable = (o: OrderForPrint) => o.source === "TABLE";
 
 // Comanda para cocina: grande y sin precios.
@@ -190,6 +191,7 @@ export function renderKitchen(o: OrderForPrint, p: PrintFormat, opts: KitchenOpt
   }
   t.align("center").bold(true).size(2, 2).line(`Nº ${o.orderNumber ?? "?"}`).size(1, 1).bold(false);
   t.line(`${hhmm(o.createdAt, tz)} · ${sourceOf(o)}`);
+  if (o.marketplaceOrderId) t.wrap(`Ref. ${o.marketplaceOrderId}`);
   t.bold(true).size(1, 2).line(modeOf(o)).size(1, 1).bold(false);
   if (o.scheduledFor) t.bold(true).line(`PROGRAMADO: ${dmy(o.scheduledFor, tz)} ${hhmm(o.scheduledFor, tz)}`).bold(false);
   t.align("left").rule("=");
@@ -553,7 +555,7 @@ export async function printOnNewOrder(orderId: string, drawer = true): Promise<v
       kinds.push("KITCHEN");
       if (o.kitchenAt) await prisma.order.update({ where: { id: orderId }, data: { kitchenPrintedAt: new Date() } });
     }
-    if (o.source !== "ONLINE" && o.paymentStatus === "PAID") {
+    if (!isMarketplaceSource(o.source) && o.source !== "ONLINE" && o.paymentStatus === "PAID") {
       if (cfg.autoReceipt) kinds.push("RECEIPT");
       else if (drawer && o.storeId && (o.paymentMethod === "CASH" || o.cashPartCents > 0)) await enqueueCashDrawer(o.tenantId, o.storeId, prisma);
     }

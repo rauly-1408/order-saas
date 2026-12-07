@@ -55,3 +55,65 @@ Carta → **Cartas delivery**. Las plataformas suelen llevar otros precios que e
   - los platos van por **categorías plegables** (cerradas al entrar, con «N de M se venden»), con buscador y miniatura;
   - al tocar un plato se abre su ficha en esa carta: si se vende, precio, foto y descripción.
 - Foto propia por carta: `PriceList.images { productId: url }`, migración `*_cartas_fotos`. Al duplicar se copia.
+
+## Recepción de pedidos de marketplaces
+
+El receptor de Norapp acepta pedidos que un adaptador o integrador autorizado
+haya convertido al contrato de abajo. Cada canal requiere el alta de la cuenta
+del restaurante y un adaptador que reciba los eventos de ese proveedor. Este
+contrato es de Norapp. Las plataformas no envían sus eventos en este formato.
+
+Configura `MARKETPLACE_ORDER_CREDENTIALS` en el servidor con el ID interno de la
+sucursal. Usa un secreto aleatorio distinto de al menos 32 caracteres por canal
+y sucursal. Ejemplo de estructura:
+
+```json
+{
+  "<storeId>": {
+    "JUST_EAT": { "token": "<secreto>", "printKitchen": false }
+  }
+}
+```
+
+Envía `POST /api/webhooks/marketplaces/<storeId>/JUST_EAT` con
+`Authorization: Bearer <secreto>`. Los otros canales son `GLOVO` y `UBER_EATS`.
+El receptor solo acepta pedidos en euros. Todos los importes son céntimos.
+
+```json
+{
+  "externalId": "pedido-de-prueba-1",
+  "channel": "DELIVERY",
+  "paid": true,
+  "customerName": "Cliente de prueba",
+  "notes": "Entregar junto con la bebida",
+  "items": [
+    {
+      "name": "Bocadillo",
+      "quantity": 2,
+      "unitPriceCents": 850,
+      "totalCents": 1900,
+      "modifiers": ["Queso extra"],
+      "note": "Sin cebolla"
+    }
+  ],
+  "feesCents": 50,
+  "discountCents": 100,
+  "tipCents": 0,
+  "totalCents": 1850
+}
+```
+
+Usa el ID estable del pedido como `externalId`. `channel` admite `DELIVERY` y
+`TAKEAWAY`. Indica `paid: true` si la plataforma confirma el cobro. Usa
+`paid: false` solo para pedidos con cobro pendiente en el local o al entregar.
+El receptor devuelve `201` al registrar un pedido y `200` con `duplicate: true`
+si ya existe para esa sucursal y plataforma. Ambos devuelven el mismo ID interno
+y número de pedido. Ante un `503`, reintenta con la misma referencia.
+
+Los pedidos aparecen en Pedidos y en Cocina con productos libres, sin
+descontar stock ni asignar repartidores. Durante el piloto deja
+`printKitchen: false` para comprobar los pedidos con el terminal físico.
+Con `printKitchen: true` y la impresión automática de cocina activa en Norapp,
+el agente o la pantalla de cocina recoge la comanda pendiente. Las cancelaciones,
+cambios de estado y sincronización de catálogo con los marketplaces quedan
+pendientes de integrar.

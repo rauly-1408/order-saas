@@ -164,7 +164,7 @@ export async function PATCH(req: NextRequest) {
 
         // Repartidor externo: se pide al aceptar un pedido a domicilio (si está activado).
         let courier = null;
-        if (order.channel === "DELIVERY" && (newStatus === "PREPARING" || newStatus === "ACCEPTED")) {
+        if (!order.marketplaceOrderId && order.channel === "DELIVERY" && (newStatus === "PREPARING" || newStatus === "ACCEPTED")) {
           const account = await courierAccount(order.tenantId);
           if (account?.impl && account.row.autoRequest) courier = await requestCourier(order.id);
         }

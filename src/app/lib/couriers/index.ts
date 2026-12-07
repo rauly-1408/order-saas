@@ -46,7 +46,7 @@ export async function requestCourier(orderId: string): Promise<CourierDelivery |
     where: { id: orderId },
     include: { items: { select: { quantity: true, productName: true } }, courier: true, tenant: { select: { name: true, settings: true } }, store: { select: { name: true, phone: true, address: true } } },
   });
-  if (!order || order.channel !== "DELIVERY" || order.status === "CANCELLED" || order.status === "DELIVERED") return null;
+  if (!order || order.marketplaceOrderId || order.channel !== "DELIVERY" || order.status === "CANCELLED" || order.status === "DELIVERED") return null;
   if (order.courier && (isActive(order.courier.status) || order.courier.status === "DELIVERED")) return order.courier;
 
   const account = await courierAccount(order.tenantId);

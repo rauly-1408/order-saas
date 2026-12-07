@@ -1,3 +1,4 @@
+import type { OrderSource } from "@prisma/client";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/app/lib/prisma";
 import { denyUnlessArea, getSessionFromRequest } from "@/app/lib/auth";
@@ -19,7 +20,7 @@ export type HoyOrder = {
   id: string;
   orderNumber: number | null;
   customerName: string;
-  source: "ONLINE" | "COUNTER" | "PHONE" | "TABLE";
+  source: OrderSource;
   channel: "TAKEAWAY" | "DELIVERY";
   dineIn: boolean;
   paymentMethod: HoyPayment;

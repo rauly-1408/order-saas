@@ -80,6 +80,9 @@ enum OrderSource {
   COUNTER // mostrador
   PHONE // por teléfono
   TABLE // mesa de la sala (Mesas, ver docs/MESAS.md)
+  GLOVO
+  UBER_EATS
+  JUST_EAT
 }
 
 // Quién canceló el pedido. Ver docs/SEGUIMIENTO-Y-RESENAS.md
@@ -582,6 +585,7 @@ model Order {
 
   posProvider   String?
   posExternalId String?
+  marketplaceOrderId String?
 
   // Hora estimada (listo para recoger / entregado) calculada al crear el pedido,
   // con el tiempo extra que hubiera en ese momento. La ve el cliente al seguirlo.
@@ -604,6 +608,7 @@ model Order {
   deliveryRider   DeliveryRider? @relation(fields: [deliveryRiderId], references: [id], onDelete: SetNull)
 
   @@unique([tenantId, orderNumber])
+  @@unique([storeId, source, marketplaceOrderId])
   @@index([tableId, status])
 }
 
