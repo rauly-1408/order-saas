@@ -152,7 +152,7 @@ export default function DrinkSuggestion({ tenant, storeId, channel, lang }: { te
         ref={carousel}
         className={suggestions.length > 1 ? "flex min-w-0 snap-x snap-mandatory gap-3 overflow-x-auto overscroll-x-none pb-2" : "min-w-0 pb-2"}
       >
-        {suggestions.map(suggestion => <article key={suggestion.id} data-suggestion={suggestion.id} className={`flex min-w-0 shrink-0 snap-start flex-col gap-2 rounded-xl border border-[var(--border)] p-3 text-sm ${suggestions.length === 1 ? "w-full" : "w-full md:w-[min(74%,13rem)]"}`}>
+        {suggestions.map(suggestion => <article key={suggestion.id} data-suggestion={suggestion.id} className={`flex min-w-0 shrink-0 snap-start flex-col gap-2 rounded-xl border border-[var(--border)] p-3 text-sm ${suggestions.length === 1 ? "w-full" : "w-[min(74%,13rem)]"}`}>
           {suggestion.imageUrl && <div role="presentation" className="h-24 rounded-lg bg-cover bg-center" style={{ backgroundImage: `url(${JSON.stringify(suggestion.imageUrl)})` }} />}
           <div className="grow">
             <p className="break-words font-semibold">{suggestion.name}</p>
