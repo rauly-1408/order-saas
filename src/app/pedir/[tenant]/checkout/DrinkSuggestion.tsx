@@ -18,6 +18,7 @@ export default function DrinkSuggestion({ tenant, storeId, channel, lang }: { te
   const request = useRef<AbortController | null>(null);
   const adding = useRef(false);
   const carousel = useRef<HTMLDivElement>(null);
+  const [navigation, setNavigation] = useState({ cardsKey: "", previous: false, next: false });
   const productIds = [...new Set(items.flatMap(item => [item.productId, ...(item.comboChoices ?? []).map(choice => choice.productId)]))].sort();
   const key = JSON.stringify({ cartId, storeId, channel, lang, productIds });
   const api = `/api/drink-suggestion/${tenant}`;
@@ -75,6 +76,41 @@ export default function DrinkSuggestion({ tenant, storeId, channel, lang }: { te
     return () => { observer.disconnect(); controller.abort(); };
   }, [api, key, cardsKey]);
 
+  useEffect(() => {
+    const track = carousel.current;
+    if (!track) return;
+
+    const updateNavigation = () => {
+      const previous = track.scrollLeft > 1;
+      const next = track.scrollLeft < track.scrollWidth - track.clientWidth - 1;
+      setNavigation(current => current.cardsKey === cardsKey && current.previous === previous && current.next === next
+        ? current
+        : { cardsKey, previous, next });
+    };
+    const observer = new ResizeObserver(updateNavigation);
+    observer.observe(track);
+    track.addEventListener("scroll", updateNavigation, { passive: true });
+    return () => {
+      observer.disconnect();
+      track.removeEventListener("scroll", updateNavigation);
+    };
+  }, [cardsKey]);
+
+  function moveCarousel(direction: -1 | 1) {
+    const track = carousel.current;
+    const first = track?.firstElementChild;
+    if (!track || !first) return;
+
+    const start = first.getBoundingClientRect().left;
+    const max = Math.max(0, track.scrollWidth - track.clientWidth);
+    const positions = Array.from(track.children, card =>
+      Math.min(max, card.getBoundingClientRect().left - start));
+    const left = direction === 1
+      ? positions.find(position => position > track.scrollLeft + 1)
+      : positions.findLast(position => position < track.scrollLeft - 1);
+    if (left !== undefined) track.scrollTo({ left, behavior: "smooth" });
+  }
+
   async function add(suggestion: Suggestion) {
     if (adding.current) return;
     const signal = request.current?.signal;
@@ -106,13 +142,17 @@ export default function DrinkSuggestion({ tenant, storeId, channel, lang }: { te
     {!!suggestions.length && <section className="mt-4 min-w-0" aria-label={lang === "en" ? "Suggestions" : "Sugerencias"}>
       <div className="mb-2 flex items-center justify-between gap-2">
         <h3 className="font-semibold">{lang === "en" ? "Add something extra?" : "¿Algo más para tu pedido?"}</h3>
-        {suggestions.length > 1 && <div className="flex gap-1">
-          <button type="button" className="grid size-11 place-items-center rounded-full border border-[var(--border)]" aria-label={lang === "en" ? "Previous suggestions" : "Sugerencias anteriores"} onClick={() => carousel.current?.scrollBy({ left: -220, behavior: "smooth" })}><ChevronLeft size={18} aria-hidden /></button>
-          <button type="button" className="grid size-11 place-items-center rounded-full border border-[var(--border)]" aria-label={lang === "en" ? "Next suggestions" : "Siguientes sugerencias"} onClick={() => carousel.current?.scrollBy({ left: 220, behavior: "smooth" })}><ChevronRight size={18} aria-hidden /></button>
-        </div>}
+        <div className="flex shrink-0 gap-1">
+          <button type="button" className="grid size-11 place-items-center rounded-full border border-[var(--border)] disabled:opacity-40" aria-label={lang === "en" ? "Previous suggestions" : "Sugerencias anteriores"} disabled={navigation.cardsKey !== cardsKey || !navigation.previous} onClick={() => moveCarousel(-1)}><ChevronLeft size={18} aria-hidden /></button>
+          <button type="button" className="grid size-11 place-items-center rounded-full border border-[var(--border)] disabled:opacity-40" aria-label={lang === "en" ? "Next suggestions" : "Siguientes sugerencias"} disabled={navigation.cardsKey !== cardsKey || !navigation.next} onClick={() => moveCarousel(1)}><ChevronRight size={18} aria-hidden /></button>
+        </div>
       </div>
-      <div ref={carousel} className="flex snap-x snap-mandatory gap-3 overflow-x-auto pb-2">
-        {suggestions.map(suggestion => <article key={suggestion.id} data-suggestion={suggestion.id} className={`flex min-w-0 shrink-0 snap-start flex-col gap-2 rounded-xl border border-[var(--border)] p-3 text-sm ${suggestions.length === 1 ? "w-full" : "w-[min(74%,13rem)]"}`}>
+      <div
+        key={cardsKey}
+        ref={carousel}
+        className={suggestions.length > 1 ? "flex min-w-0 snap-x snap-mandatory gap-3 overflow-x-auto overscroll-x-none pb-2" : "min-w-0 pb-2"}
+      >
+        {suggestions.map(suggestion => <article key={suggestion.id} data-suggestion={suggestion.id} className={`flex min-w-0 shrink-0 snap-start flex-col gap-2 rounded-xl border border-[var(--border)] p-3 text-sm ${suggestions.length === 1 ? "w-full" : "w-full md:w-[min(74%,13rem)]"}`}>
           {suggestion.imageUrl && <div role="presentation" className="h-24 rounded-lg bg-cover bg-center" style={{ backgroundImage: `url(${JSON.stringify(suggestion.imageUrl)})` }} />}
           <div className="grow">
             <p className="break-words font-semibold">{suggestion.name}</p>
