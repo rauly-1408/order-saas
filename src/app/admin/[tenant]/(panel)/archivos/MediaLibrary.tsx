@@ -572,12 +572,14 @@ export default function MediaLibrary({ tenant, kind, onPick, pickedUrl }: { tena
                 <X size={22} aria-hidden />
               </button>
             </div>
-            {isImage ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={preview.url} alt={preview.name} className="mx-auto block max-h-[80vh] w-auto max-w-full object-contain" />
-            ) : (
-              <video src={preview.url} controls autoPlay className="mx-auto block max-h-[80vh] w-auto max-w-full" />
-            )}
+            <div className="bg-neutral-100 p-3 sm:p-5">
+              {isImage ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={preview.url} alt={preview.name} className="mx-auto block max-h-[80vh] w-auto max-w-full object-contain ring-1 ring-black/15" />
+              ) : (
+                <video src={preview.url} controls autoPlay className="mx-auto block max-h-[80vh] w-auto max-w-full" />
+              )}
+            </div>
             <div className="flex flex-wrap items-center gap-2 px-4 py-3 text-sm">
               <span className="w-full min-w-0 break-all font-medium sm:w-auto sm:flex-1 sm:truncate" title={preview.name}>
                 {preview.name}
