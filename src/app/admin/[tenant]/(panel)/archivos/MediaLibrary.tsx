@@ -18,6 +18,7 @@ type SortKey = "createdAt" | "name" | "size";
 const PAGE = 50;
 const PAGE_BUTTON = "p-press inline-flex min-h-11 min-w-11 items-center justify-center gap-1 rounded-full bg-[var(--p-brand)] px-3 text-sm font-semibold text-[var(--p-on-brand)] hover:brightness-110 disabled:bg-[var(--p-brand-soft)] disabled:text-[var(--p-muted)] disabled:hover:brightness-100";
 const TYPE_LABEL: Record<string, string> = { "image/png": "PNG", "image/jpeg": "JPG", "image/webp": "WebP", "video/mp4": "MP4", "video/webm": "WebM", "video/quicktime": "MOV" };
+const imageExtension = (m: string) => (m === "image/webp" ? ".webp" : m === "image/png" ? ".png" : m === "image/jpeg" ? ".jpg" : "");
 const dateLabel = (iso: string) => {
   const d = new Date(iso);
   const sameYear = d.getFullYear() === new Date().getFullYear();
@@ -136,13 +137,12 @@ export default function MediaLibrary({ tenant, kind, onPick, pickedUrl }: { tena
   const [zipping, setZipping] = useState<string | null>(null);
   async function downloadZip(items: Item[]) {
     if (!items.length || zipping) return;
-    const ext = (m: string) => (m === "image/webp" ? ".webp" : m === "image/png" ? ".png" : m === "image/jpeg" ? ".jpg" : "");
     const base = (f: Item) => {
       const products = f.usedBy ?? [];
       if (!products.length) return `Sin usar/${f.name.replace(/\.[a-z0-9]+$/i, "")}`;
       return products.length > 2 ? `${products.slice(0, 2).join(" + ")} y ${products.length - 2} más` : products.join(" + ");
     };
-    const names = uniqueNames(items.map((f) => base(f).replace(/[\\:*?"<>|]/g, "_") + ext(f.mimeType)));
+    const names = uniqueNames(items.map((f) => base(f).replace(/[\\:*?"<>|]/g, "_") + imageExtension(f.mimeType)));
     const out: { name: string; data: Uint8Array }[] = [];
     try {
       for (let i = 0; i < items.length; i++) {
@@ -584,6 +584,15 @@ export default function MediaLibrary({ tenant, kind, onPick, pickedUrl }: { tena
               <span className="w-full min-w-0 break-all font-medium sm:w-auto sm:flex-1 sm:truncate" title={preview.name}>
                 {preview.name}
               </span>
+              {isImage && (
+                <a
+                  href={preview.url}
+                  download={preview.name.replace(/\.(?:jpe?g|png|webp)$/i, "") + imageExtension(preview.mimeType)}
+                  className="p-press inline-flex min-h-11 items-center gap-1.5 rounded-full bg-[var(--p-brand)] px-3 text-xs font-semibold text-[var(--p-on-brand)]"
+                >
+                  <Download size={15} aria-hidden /> Descargar
+                </a>
+              )}
               {isImage && (
                 <button type="button" onClick={() => setRename({ item: preview, name: preview.name, error: "" })} className="p-press flex min-h-11 items-center gap-1.5 rounded-full border border-[var(--p-line)] px-3 text-xs font-medium">
                   <Pencil size={14} aria-hidden /> Renombrar
