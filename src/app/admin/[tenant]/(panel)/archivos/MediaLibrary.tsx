@@ -574,9 +574,9 @@ export default function MediaLibrary({ tenant, kind, onPick, pickedUrl }: { tena
             </div>
             {isImage ? (
               // eslint-disable-next-line @next/next/no-img-element
-              <img src={preview.url} alt={preview.name} className="max-h-[80vh] w-auto max-w-full object-contain" />
+              <img src={preview.url} alt={preview.name} className="mx-auto block max-h-[80vh] w-auto max-w-full object-contain" />
             ) : (
-              <video src={preview.url} controls autoPlay className="max-h-[80vh] w-auto max-w-full" />
+              <video src={preview.url} controls autoPlay className="mx-auto block max-h-[80vh] w-auto max-w-full" />
             )}
             <div className="flex flex-wrap items-center gap-2 px-4 py-3 text-sm">
               <span className="w-full min-w-0 break-all font-medium sm:w-auto sm:flex-1 sm:truncate" title={preview.name}>
