@@ -402,7 +402,7 @@ export default function MediaLibrary({ tenant, kind, onPick, pickedUrl }: { tena
                 <th scope="col" className={`${th} hidden w-28 @min-[820px]:table-cell`}>
                   Referencias
                 </th>
-                <th scope="col" className="hidden w-28 px-2 py-2.5 @min-[480px]:table-cell">
+                <th scope="col" className={`hidden px-2 py-2.5 @min-[480px]:table-cell ${isImage ? "w-34" : "w-28"}`}>
                   <span className="sr-only">Acciones</span>
                 </th>
               </tr>
@@ -458,7 +458,7 @@ export default function MediaLibrary({ tenant, kind, onPick, pickedUrl }: { tena
                     <td className="hidden px-3 py-2 align-middle text-[var(--p-muted)] @min-[820px]:table-cell">{refs > 0 ? `${refs} ${refs === 1 ? "producto" : "productos"}` : "—"}</td>
                     {/* En el móvil las acciones van en la vista previa (tocar el archivo) */}
                     <td className="hidden px-2 py-2 text-right align-middle @min-[480px]:table-cell">
-                      <div className="flex justify-end gap-1">
+                      <div className="flex justify-end gap-1 [&>button]:shrink-0">
                         {isImage && (
                           <button type="button" onClick={() => setRename({ item: f, name: f.name, error: "" })} title="Renombrar imagen" aria-label={`Renombrar ${f.name}`} className="p-press flex size-8 items-center justify-center rounded-full text-[var(--p-ink)] hover:bg-[var(--p-brand-soft)]">
                             <Pencil size={16} aria-hidden />
