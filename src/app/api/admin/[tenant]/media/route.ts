@@ -61,6 +61,26 @@ export async function POST(req: NextRequest) {
   return NextResponse.json({ file: toItem(c.tenant.slug, file) });
 }
 
+// PATCH → cambia el nombre visible de una imagen sin cambiar su URL.
+export async function PATCH(req: NextRequest) {
+  const c = await ctx(req);
+  if ("error" in c) return c.error;
+
+  const id = new URL(req.url).searchParams.get("id") ?? "";
+  const body = await req.json().catch(() => null);
+  const name = typeof body?.name === "string" ? body.name.trim() : "";
+  if (!id || !name || name.length > 120 || /[\x00-\x1f\x7f]/.test(name)) {
+    return NextResponse.json({ error: "Introduce un nombre válido de hasta 120 caracteres" }, { status: 400 });
+  }
+
+  const result = await prisma.mediaFile.updateMany({
+    where: { id, tenantId: c.tenant.id, kind: "IMAGE" },
+    data: { name },
+  });
+  if (!result.count) return NextResponse.json({ error: "Imagen no encontrada" }, { status: 404 });
+  return NextResponse.json({ name });
+}
+
 // DELETE ?id= → borra el archivo (el vídeo también del almacén de Vercel).
 export async function DELETE(req: NextRequest) {
   const c = await ctx(req);
