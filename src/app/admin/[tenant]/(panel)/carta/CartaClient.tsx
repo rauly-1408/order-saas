@@ -563,6 +563,26 @@ export default function CartaClient({ tenant }: { tenant: string; embedded?: boo
                   Nombre
                   <input value={f.name} onChange={(e) => setF({ name: e.target.value })} placeholder="Por ejemplo: Mollete de jamón" className={input} />
                 </label>
+                <label className="block text-sm font-medium">
+                  Categoría
+                  <NoraSelect value={f.categoryId} onChange={(e) => setF({ categoryId: e.target.value })} className={input}>
+                    {categories.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.name}
+                      </option>
+                    ))}
+                  </NoraSelect>
+                </label>
+                <label className="block text-sm font-medium">
+                  Descripción
+                  <textarea rows={2} value={f.description} onChange={(e) => setF({ description: e.target.value })} placeholder="Qué lleva, en una frase" className={`${input} resize-y`} />
+                </label>
+                <div className="text-sm font-medium">
+                  Foto
+                  <div className="mt-1">
+                    <ImagePicker tenant={tenant} value={f.imageUrl} onChange={(url) => setF({ imageUrl: url })} />
+                  </div>
+                </div>
                 <div className="grid gap-4 sm:grid-cols-2">
                   <label className="block text-sm font-medium">
                     Precio
@@ -579,26 +599,6 @@ export default function CartaClient({ tenant }: { tenant: string; embedded?: boo
                     </div>
                     <span className="mt-1 block text-xs font-normal text-[var(--p-muted)]">Lo que se cobra en la tienda online. Vacío = el mismo precio.</span>
                   </label>
-                  <label className="block text-sm font-medium sm:col-span-2">
-                    Categoría
-                    <NoraSelect value={f.categoryId} onChange={(e) => setF({ categoryId: e.target.value })} className={input}>
-                      {categories.map((c) => (
-                        <option key={c.id} value={c.id}>
-                          {c.name}
-                        </option>
-                      ))}
-                    </NoraSelect>
-                  </label>
-                </div>
-                <label className="block text-sm font-medium">
-                  Descripción
-                  <textarea rows={2} value={f.description} onChange={(e) => setF({ description: e.target.value })} placeholder="Qué lleva, en una frase" className={`${input} resize-y`} />
-                </label>
-                <div className="text-sm font-medium">
-                  Foto
-                  <div className="mt-1">
-                    <ImagePicker tenant={tenant} value={f.imageUrl} onChange={(url) => setF({ imageUrl: url })} />
-                  </div>
                 </div>
                 {/* ¿Dónde se vende? Local y web (con «En la carta») y cada carta delivery */}
                 <section aria-labelledby="donde">
