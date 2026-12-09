@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
-import { ChevronLeft, ChevronRight, Download, Pencil, Search, Upload } from "lucide-react";
+import { ChevronLeft, ChevronRight, Download, Pencil, Search, Upload, X } from "lucide-react";
 import { createPortal } from "react-dom";
 import { upload } from "@vercel/blob/client";
 import { MAX_VIDEO_BYTES, VIDEO_TYPES, prettySize, type MediaItem, type MediaKind } from "@/app/lib/media";
@@ -566,7 +566,12 @@ export default function MediaLibrary({ tenant, kind, onPick, pickedUrl }: { tena
       {/* Vista previa a tamaño completo */}
       {preview && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4" role="dialog" aria-modal="true" aria-label={preview.name} onClick={() => setPreview(null)}>
-          <div className="max-h-full max-w-4xl overflow-hidden rounded-2xl bg-[var(--p-surface)]" onClick={(e) => e.stopPropagation()}>
+          <div className="max-h-full min-w-0 max-w-4xl overflow-y-auto rounded-2xl bg-[var(--p-surface)]" onClick={(e) => e.stopPropagation()}>
+            <div className="sticky top-0 z-10 flex justify-end px-2 pt-2">
+              <button type="button" onClick={() => setPreview(null)} aria-label="Cerrar vista previa" className="p-press grid size-11 place-items-center rounded-full border border-[var(--p-line)] bg-[var(--p-surface)] text-[var(--p-ink)] shadow-sm hover:bg-[var(--p-brand-soft)]">
+                <X size={22} aria-hidden />
+              </button>
+            </div>
             {isImage ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img src={preview.url} alt={preview.name} className="max-h-[80vh] w-auto max-w-full object-contain" />
@@ -574,7 +579,7 @@ export default function MediaLibrary({ tenant, kind, onPick, pickedUrl }: { tena
               <video src={preview.url} controls autoPlay className="max-h-[80vh] w-auto max-w-full" />
             )}
             <div className="flex flex-wrap items-center gap-2 px-4 py-3 text-sm">
-              <span className="min-w-0 flex-1 truncate font-medium" title={preview.name}>
+              <span className="w-full min-w-0 break-all font-medium sm:w-auto sm:flex-1 sm:truncate" title={preview.name}>
                 {preview.name}
               </span>
               {isImage && (
@@ -582,14 +587,11 @@ export default function MediaLibrary({ tenant, kind, onPick, pickedUrl }: { tena
                   <Pencil size={14} aria-hidden /> Renombrar
                 </button>
               )}
-              <button type="button" onClick={() => copy(preview)} className="p-press flex items-center gap-1.5 rounded-full border border-[var(--p-line)] px-2.5 py-1 text-[11px] font-medium whitespace-nowrap">
+              <button type="button" onClick={() => copy(preview)} className="p-press flex min-h-11 items-center gap-1.5 rounded-full border border-[var(--p-line)] px-3 text-xs font-medium whitespace-nowrap">
                 {copied === preview.id ? <CheckIcon /> : <LinkIcon />} {copied === preview.id ? "Copiado" : "Copiar enlace"}
               </button>
-              <button type="button" onClick={() => remove(preview)} className="p-press flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium text-[var(--p-accent)] hover:bg-[var(--p-accent-soft)]">
+              <button type="button" onClick={() => remove(preview)} className="p-press flex min-h-11 items-center gap-1.5 rounded-full px-3 text-xs font-medium text-[var(--p-accent)] hover:bg-[var(--p-accent-soft)]">
                 <TrashIcon /> Borrar
-              </button>
-              <button type="button" onClick={() => setPreview(null)} className="rounded-full px-3 py-1 text-xs text-[var(--p-muted)] hover:bg-black/[0.05]">
-                Cerrar
               </button>
             </div>
           </div>
