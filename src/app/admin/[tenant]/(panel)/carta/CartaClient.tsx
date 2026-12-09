@@ -551,7 +551,7 @@ export default function CartaClient({ tenant }: { tenant: string; embedded?: boo
         createPortal(
           <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center" role="dialog" aria-modal="true" aria-label={editing.product ? `Editar ${editing.product.name}` : "Nuevo producto"}>
             <button type="button" aria-label="Cerrar" onClick={() => !saving && setEditing(null)} className="absolute inset-0 bg-black/40" />
-            <div className="relative flex max-h-[92vh] w-full flex-col overflow-hidden rounded-t-[24px] bg-[var(--p-surface)] text-[var(--p-ink)] sm:max-w-[calc(var(--container-lg)+4px)] sm:rounded-[24px]">
+            <div className="relative flex max-h-[92vh] w-full flex-col overflow-hidden rounded-t-[24px] bg-[var(--p-surface)] text-[var(--p-ink)] sm:max-w-xl sm:rounded-[24px]">
               <div className="flex items-center justify-between border-b border-[var(--p-line)] px-5 py-4">
                 <h2 className="truncate text-lg font-semibold">{editing.product ? editing.product.name : "Nuevo producto"}</h2>
                 <button type="button" onClick={() => setEditing(null)} disabled={saving} className="rounded-full px-3 py-1 text-sm text-[var(--p-muted)] hover:bg-black/[0.05]">
