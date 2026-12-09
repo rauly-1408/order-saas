@@ -580,30 +580,32 @@ export default function MediaLibrary({ tenant, kind, onPick, pickedUrl }: { tena
                 <video src={preview.url} controls autoPlay className="mx-auto block max-h-[80vh] w-auto max-w-full" />
               )}
             </div>
-            <div className="flex flex-wrap items-center gap-2 px-4 py-3 text-sm">
-              <span className="w-full min-w-0 break-all font-medium sm:w-auto sm:flex-1 sm:truncate" title={preview.name}>
+            <div className="space-y-2 px-4 py-3 text-sm">
+              <span className="block min-w-0 break-all font-medium sm:truncate" title={preview.name}>
                 {preview.name}
               </span>
-              {isImage && (
-                <a
-                  href={preview.url}
-                  download={preview.name.replace(/\.(?:jpe?g|png|webp)$/i, "") + imageExtension(preview.mimeType)}
-                  className="p-press inline-flex min-h-11 items-center gap-1.5 rounded-full bg-[var(--p-brand)] px-3 text-xs font-semibold text-[var(--p-on-brand)]"
-                >
-                  <Download size={15} aria-hidden /> Descargar
-                </a>
-              )}
-              {isImage && (
-                <button type="button" onClick={() => setRename({ item: preview, name: preview.name, error: "" })} className="p-press flex min-h-11 items-center gap-1.5 rounded-full border border-[var(--p-line)] px-3 text-xs font-medium">
-                  <Pencil size={14} aria-hidden /> Renombrar
+              <div className={`grid grid-cols-2 gap-2 ${isImage ? "sm:grid-cols-4" : ""}`}>
+                {isImage && (
+                  <a
+                    href={preview.url}
+                    download={preview.name.replace(/\.(?:jpe?g|png|webp)$/i, "") + imageExtension(preview.mimeType)}
+                    className="p-press inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full bg-[var(--p-brand)] px-3 text-xs font-semibold text-[var(--p-on-brand)]"
+                  >
+                    <Download size={15} aria-hidden /> Descargar
+                  </a>
+                )}
+                {isImage && (
+                  <button type="button" onClick={() => setRename({ item: preview, name: preview.name, error: "" })} className="p-press flex min-h-11 items-center justify-center gap-1.5 rounded-full border border-[var(--p-line)] px-3 text-xs font-medium">
+                    <Pencil size={14} aria-hidden /> Renombrar
+                  </button>
+                )}
+                <button type="button" onClick={() => copy(preview)} className="p-press flex min-h-11 items-center justify-center gap-1.5 rounded-full border border-[var(--p-line)] px-3 text-xs font-medium whitespace-nowrap">
+                  {copied === preview.id ? <CheckIcon /> : <LinkIcon />} {copied === preview.id ? "Copiado" : "Copiar enlace"}
                 </button>
-              )}
-              <button type="button" onClick={() => copy(preview)} className="p-press flex min-h-11 items-center gap-1.5 rounded-full border border-[var(--p-line)] px-3 text-xs font-medium whitespace-nowrap">
-                {copied === preview.id ? <CheckIcon /> : <LinkIcon />} {copied === preview.id ? "Copiado" : "Copiar enlace"}
-              </button>
-              <button type="button" onClick={() => remove(preview)} className="p-press flex min-h-11 items-center gap-1.5 rounded-full px-3 text-xs font-medium text-[var(--p-accent)] hover:bg-[var(--p-accent-soft)]">
-                <TrashIcon /> Borrar
-              </button>
+                <button type="button" onClick={() => remove(preview)} className="p-press flex min-h-11 items-center justify-center gap-1.5 rounded-full border border-[var(--p-line)] px-3 text-xs font-medium text-[var(--p-accent)] hover:bg-[var(--p-accent-soft)]">
+                  <TrashIcon /> Borrar
+                </button>
+              </div>
             </div>
           </div>
         </div>
