@@ -586,6 +586,14 @@ export default function MediaLibrary({ tenant, kind, onPick, pickedUrl }: { tena
               </span>
               <div className={`grid grid-cols-2 gap-2 ${isImage ? "sm:grid-cols-4" : ""}`}>
                 {isImage && (
+                  <button type="button" onClick={() => setRename({ item: preview, name: preview.name, error: "" })} className="p-press flex min-h-11 items-center justify-center gap-1.5 rounded-full border border-[var(--p-line)] px-3 text-xs font-medium">
+                    <Pencil size={14} aria-hidden /> Renombrar
+                  </button>
+                )}
+                <button type="button" onClick={() => copy(preview)} className="p-press flex min-h-11 items-center justify-center gap-1.5 rounded-full border border-[var(--p-line)] px-3 text-xs font-medium whitespace-nowrap">
+                  {copied === preview.id ? <CheckIcon /> : <LinkIcon />} {copied === preview.id ? "Copiado" : "Copiar enlace"}
+                </button>
+                {isImage && (
                   <a
                     href={preview.url}
                     download={preview.name.replace(/\.(?:jpe?g|png|webp)$/i, "") + imageExtension(preview.mimeType)}
@@ -594,16 +602,8 @@ export default function MediaLibrary({ tenant, kind, onPick, pickedUrl }: { tena
                     <Download size={15} aria-hidden /> Descargar
                   </a>
                 )}
-                {isImage && (
-                  <button type="button" onClick={() => setRename({ item: preview, name: preview.name, error: "" })} className="p-press flex min-h-11 items-center justify-center gap-1.5 rounded-full border border-[var(--p-line)] px-3 text-xs font-medium">
-                    <Pencil size={14} aria-hidden /> Renombrar
-                  </button>
-                )}
-                <button type="button" onClick={() => copy(preview)} className="p-press flex min-h-11 items-center justify-center gap-1.5 rounded-full border border-[var(--p-line)] px-3 text-xs font-medium whitespace-nowrap">
-                  {copied === preview.id ? <CheckIcon /> : <LinkIcon />} {copied === preview.id ? "Copiado" : "Copiar enlace"}
-                </button>
                 <button type="button" onClick={() => remove(preview)} className="p-press flex min-h-11 items-center justify-center gap-1.5 rounded-full border border-[var(--p-line)] px-3 text-xs font-medium text-[var(--p-accent)] hover:bg-[var(--p-accent-soft)]">
-                  <TrashIcon /> Borrar
+                  <TrashIcon /> Eliminar
                 </button>
               </div>
             </div>
