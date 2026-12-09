@@ -1,7 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { Download, Search, Upload } from "lucide-react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
+import { ChevronLeft, ChevronRight, Download, Pencil, Search, Upload } from "lucide-react";
 import { createPortal } from "react-dom";
 import { upload } from "@vercel/blob/client";
 import { MAX_VIDEO_BYTES, VIDEO_TYPES, prettySize, type MediaItem, type MediaKind } from "@/app/lib/media";
@@ -16,6 +16,7 @@ type Item = MediaItem & { usedBy?: string[] };
 type Uploading = { name: string; pct: number };
 type SortKey = "createdAt" | "name" | "size";
 const PAGE = 50;
+const PAGE_BUTTON = "p-press inline-flex min-h-11 min-w-11 items-center justify-center gap-1 rounded-full bg-[var(--p-brand)] px-3 text-sm font-semibold text-[var(--p-on-brand)] hover:brightness-110 disabled:bg-[var(--p-brand-soft)] disabled:text-[var(--p-muted)] disabled:hover:brightness-100";
 const TYPE_LABEL: Record<string, string> = { "image/png": "PNG", "image/jpeg": "JPG", "image/webp": "WebP", "video/mp4": "MP4", "video/webm": "WebM", "video/quicktime": "MOV" };
 const dateLabel = (iso: string) => {
   const d = new Date(iso);
@@ -39,6 +40,8 @@ export default function MediaLibrary({ tenant, kind, onPick, pickedUrl }: { tena
   const [preview, setPreview] = useState<Item | null>(null);
   const [toDelete, setToDelete] = useState<Item[] | null>(null); // ventana «¿Borrar…?»
   const [deleting, setDeleting] = useState(false);
+  const [rename, setRename] = useState<{ item: Item; name: string; error: string } | null>(null);
+  const [renaming, setRenaming] = useState(false);
   const [toast, setToast] = useState("");
   // Ventanas y avisos van en un portal en `.panel`: la animación de entrada de la
   // página encierra los elementos `fixed` (ver docs/ARCHIVOS.md).
@@ -172,11 +175,12 @@ export default function MediaLibrary({ tenant, kind, onPick, pickedUrl }: { tena
     setDeleting(true);
     setError("");
     const failed: string[] = [];
+    const okIds = new Set<string>();
     for (const f of toDelete) {
       const res = await fetch(`${api}?id=${encodeURIComponent(f.id)}`, { method: "DELETE" });
-      if (!res.ok) failed.push(f.name);
+      if (res.ok) okIds.add(f.id);
+      else failed.push(f.name);
     }
-    const okIds = new Set(toDelete.filter((f) => !failed.includes(f.name)).map((f) => f.id));
     setFiles((fs) => fs?.filter((x) => !okIds.has(x.id)) ?? null);
     setSelected((sel) => new Set([...sel].filter((id) => !okIds.has(id))));
     if (failed.length) setError(`No se pudo borrar: ${failed.join(", ")}`);
@@ -189,6 +193,40 @@ export default function MediaLibrary({ tenant, kind, onPick, pickedUrl }: { tena
     setToast(text);
     setTimeout(() => setToast(""), 1800);
   };
+
+  async function saveName(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!rename || renaming) return;
+    const { item } = rename;
+    const name = rename.name.trim();
+    if (!name || name.length > 120) {
+      setRename({ ...rename, error: "Introduce un nombre válido de hasta 120 caracteres." });
+      return;
+    }
+    if (name === item.name) {
+      setRename(null);
+      return;
+    }
+
+    setRenaming(true);
+    try {
+      const res = await fetch(`${api}?id=${encodeURIComponent(item.id)}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name }),
+      });
+      const result = await res.json();
+      if (!res.ok) throw new Error(result.error ?? "No se pudo renombrar la imagen");
+      setFiles((items) => items?.map((file) => file.id === item.id ? { ...file, name: result.name } : file) ?? null);
+      setPreview((file) => file?.id === item.id ? { ...file, name: result.name } : file);
+      setRename(null);
+      flash("Nombre actualizado");
+    } catch (error) {
+      setRename({ ...rename, error: error instanceof Error ? error.message : "No se pudo renombrar la imagen" });
+    } finally {
+      setRenaming(false);
+    }
+  }
 
   async function copy(f: Item) {
     const url = f.url.startsWith("/") ? `${location.origin}${f.url}` : f.url;
@@ -421,6 +459,11 @@ export default function MediaLibrary({ tenant, kind, onPick, pickedUrl }: { tena
                     {/* En el móvil las acciones van en la vista previa (tocar el archivo) */}
                     <td className="hidden px-2 py-2 text-right align-middle @min-[480px]:table-cell">
                       <div className="flex justify-end gap-1">
+                        {isImage && (
+                          <button type="button" onClick={() => setRename({ item: f, name: f.name, error: "" })} title="Renombrar imagen" aria-label={`Renombrar ${f.name}`} className="p-press flex size-8 items-center justify-center rounded-full text-[var(--p-ink)] hover:bg-[var(--p-brand-soft)]">
+                            <Pencil size={16} aria-hidden />
+                          </button>
+                        )}
                         <button type="button" onClick={() => copy(f)} title={copied === f.id ? "Enlace copiado" : "Copiar enlace"} aria-label={`Copiar el enlace de ${f.name}`} className={`p-press flex h-8 w-8 items-center justify-center rounded-full ${copied === f.id ? "bg-emerald-50 text-emerald-700" : "text-[var(--p-muted)] hover:bg-black/[0.05] hover:text-[var(--p-ink)]"}`}>
                           {copied === f.id ? <CheckIcon /> : <LinkIcon />}
                         </button>
@@ -440,14 +483,17 @@ export default function MediaLibrary({ tenant, kind, onPick, pickedUrl }: { tena
               {sorted.length === 0 ? "0" : `${current * PAGE + 1}-${Math.min(sorted.length, (current + 1) * PAGE)}`} de {sorted.length}
             </span>
             {pages > 1 && (
-              <span className="flex gap-1">
-                <button type="button" onClick={() => setPage((p) => Math.max(0, p - 1))} disabled={current === 0} aria-label="Página anterior" className="rounded-full border border-[var(--p-line)] px-2.5 py-1 disabled:opacity-40">
-                  ‹
+              <nav className="flex items-center gap-2" aria-label="Paginación de archivos">
+                <button type="button" onClick={() => setPage(current - 1)} disabled={current === 0} aria-label="Página anterior" className={PAGE_BUTTON}>
+                  <ChevronLeft size={20} aria-hidden />
+                  <span className="hidden @min-[480px]:inline">Anterior</span>
                 </button>
-                <button type="button" onClick={() => setPage((p) => Math.min(pages - 1, p + 1))} disabled={current >= pages - 1} aria-label="Página siguiente" className="rounded-full border border-[var(--p-line)] px-2.5 py-1 disabled:opacity-40">
-                  ›
+                <span className="whitespace-nowrap text-sm font-medium text-[var(--p-ink)]" aria-live="polite">{current + 1} / {pages}</span>
+                <button type="button" onClick={() => setPage(current + 1)} disabled={current >= pages - 1} aria-label="Página siguiente" className={PAGE_BUTTON}>
+                  <span className="hidden @min-[480px]:inline">Siguiente</span>
+                  <ChevronRight size={20} aria-hidden />
                 </button>
-              </span>
+              </nav>
             )}
           </div>
         </div>
@@ -455,6 +501,24 @@ export default function MediaLibrary({ tenant, kind, onPick, pickedUrl }: { tena
       {portal &&
         createPortal(
           <>
+      {rename && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50 p-4" role="dialog" aria-modal="true" aria-labelledby="renombrar-titulo" onKeyDown={(event) => {
+          if (event.key === "Escape" && !renaming) setRename(null);
+        }}>
+          <form onSubmit={saveName} className="w-full max-w-sm space-y-4 rounded-2xl bg-[var(--p-surface)] p-5 text-[var(--p-ink)] shadow-xl">
+            <h2 id="renombrar-titulo" className="text-lg font-semibold">Renombrar imagen</h2>
+            <label className="block text-sm font-medium">
+              Nombre del archivo
+              <input autoFocus required maxLength={120} disabled={renaming} value={rename.name} onChange={(event) => setRename({ ...rename, name: event.target.value, error: "" })} className="mt-1 min-h-11 w-full rounded-lg border border-[var(--p-line)] px-3" />
+            </label>
+            {rename.error && <p role="alert" className="text-sm text-[var(--p-accent)]">{rename.error}</p>}
+            <div className="flex justify-end gap-2">
+              <button type="button" onClick={() => setRename(null)} disabled={renaming} className="rounded-full border border-[var(--p-line)] px-4 py-2 text-sm font-medium disabled:opacity-50">Cancelar</button>
+              <button type="submit" disabled={renaming} className="rounded-full bg-[var(--p-brand)] px-4 py-2 text-sm font-semibold text-[var(--p-on-brand)] disabled:opacity-50">{renaming ? "Guardando…" : "Guardar"}</button>
+            </div>
+          </form>
+        </div>
+      )}
       {/* Ventana «¿Borrar…?»: nombre, en qué productos se usa y que no se puede deshacer */}
       {toDelete && (
         <div className="fixed inset-0 z-[60] flex items-end justify-center bg-black/50 p-4 sm:items-center" role="alertdialog" aria-modal="true" aria-labelledby="borrar-titulo" onClick={() => !deleting && setToDelete(null)}>
@@ -513,6 +577,11 @@ export default function MediaLibrary({ tenant, kind, onPick, pickedUrl }: { tena
               <span className="min-w-0 flex-1 truncate font-medium" title={preview.name}>
                 {preview.name}
               </span>
+              {isImage && (
+                <button type="button" onClick={() => setRename({ item: preview, name: preview.name, error: "" })} className="p-press flex min-h-11 items-center gap-1.5 rounded-full border border-[var(--p-line)] px-3 text-xs font-medium">
+                  <Pencil size={14} aria-hidden /> Renombrar
+                </button>
+              )}
               <button type="button" onClick={() => copy(preview)} className="p-press flex items-center gap-1.5 rounded-full border border-[var(--p-line)] px-2.5 py-1 text-[11px] font-medium whitespace-nowrap">
                 {copied === preview.id ? <CheckIcon /> : <LinkIcon />} {copied === preview.id ? "Copiado" : "Copiar enlace"}
               </button>
