@@ -41,7 +41,6 @@ export default function MediaLibrary({ tenant, kind, onPick, pickedUrl }: { tena
   const [sort, setSort] = useState<{ key: SortKey; dir: "asc" | "desc" }>({ key: "createdAt", dir: "desc" });
   const [page, setPage] = useState(0);
   const [selected, setSelected] = useState<Set<string>>(new Set());
-  const [editing, setEditing] = useState<Item | null>(null);
   const [preview, setPreview] = useState<Item | null>(null);
   const [toDelete, setToDelete] = useState<Item[] | null>(null); // ventana «¿Borrar…?»
   const [deleting, setDeleting] = useState(false);
@@ -581,11 +580,21 @@ export default function MediaLibrary({ tenant, kind, onPick, pickedUrl }: { tena
           <span className="rounded-full bg-[var(--p-ink)] px-4 py-2 text-sm font-medium text-white shadow-lg">{toast}</span>
         </div>
       )}
-      {editing && (
+      {preview && isImage && (
         <ImageEditor
-          key={editing.id}
-          image={editing}
-          onClose={() => setEditing(null)}
+          key={preview.id}
+          image={preview}
+          onClose={() => setPreview(null)}
+          details={`${TYPE_LABEL[preview.mimeType] ?? preview.mimeType} · ${preview.width}×${preview.height} · ${prettySize(preview.size)}`}
+          references={preview.usedBy ?? []}
+          actions={
+            <>
+              <button type="button" onClick={() => setRename({ item: preview, name: preview.name, error: "" })} className="min-h-11 text-left text-sm font-medium">Renombrar</button>
+              <button type="button" onClick={() => copy(preview)} className="min-h-11 text-left text-sm font-medium">{copied === preview.id ? "Copiado" : "Copiar enlace"}</button>
+              <a href={preview.url} download={imageDownloadName(preview)} className="flex min-h-11 items-center gap-2 text-sm font-medium"><Download size={15} aria-hidden /> Descargar</a>
+              <button type="button" onClick={() => remove(preview)} className="min-h-11 text-left text-sm font-medium text-[var(--p-accent)]">Eliminar</button>
+            </>
+          }
           onSave={async (file) => {
             const saved = await uploadOne(file, 0, () => {});
             if (!saved) throw new Error("No se pudo guardar la copia.");
@@ -593,12 +602,11 @@ export default function MediaLibrary({ tenant, kind, onPick, pickedUrl }: { tena
             setPage(0);
             setQuery("");
             setPreview(saved);
-            setEditing(null);
           }}
         />
       )}
       {/* Vista previa a tamaño completo */}
-      {preview && !editing && (
+      {preview && !isImage && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4" role="dialog" aria-modal="true" aria-label={preview.name} onClick={() => setPreview(null)}>
           <div className="grid h-full max-h-[52rem] w-full min-w-0 max-w-4xl grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden rounded-2xl bg-[var(--p-surface)]" onClick={(e) => e.stopPropagation()}>
             <div className="flex justify-end px-2 pt-2">
@@ -607,41 +615,17 @@ export default function MediaLibrary({ tenant, kind, onPick, pickedUrl }: { tena
               </button>
             </div>
             <div className="min-h-0 overflow-hidden bg-neutral-100 p-3 sm:p-5">
-              {isImage ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={preview.url} alt={preview.name} className="block h-full w-full object-contain" />
-              ) : (
-                <video src={preview.url} controls autoPlay className="block h-full w-full object-contain" />
-              )}
+              <video src={preview.url} controls autoPlay className="block h-full w-full object-contain" />
             </div>
             <div className="space-y-2 px-4 py-3 text-sm">
               <span className="block min-w-0 truncate font-medium" title={preview.name}>
                 {preview.name}
               </span>
-              <div className={`grid grid-cols-2 gap-2 ${isImage ? "sm:grid-cols-5" : ""}`}>
-                {isImage && (
-                  <button type="button" onClick={() => setEditing(preview)} className="p-press min-h-11 rounded-full bg-[var(--p-brand-soft)] px-3 text-xs font-semibold text-[var(--p-brand)]">
-                    Editar imagen
-                  </button>
-                )}
-                {isImage && (
-                  <button type="button" onClick={() => setRename({ item: preview, name: preview.name, error: "" })} className="p-press flex min-h-11 items-center justify-center gap-1.5 rounded-full border border-[var(--p-line)] px-3 text-xs font-medium">
-                    <Pencil size={14} aria-hidden /> Renombrar
-                  </button>
-                )}
-                <button type="button" onClick={() => copy(preview)} className="p-press flex min-h-11 items-center justify-center gap-1.5 rounded-full border border-[var(--p-line)] px-3 text-xs font-medium whitespace-nowrap">
+              <div className="grid grid-cols-2 gap-2">
+                <button type="button" onClick={() => copy(preview)} className="p-press flex min-h-11 items-center justify-center gap-1.5 rounded-full border border-[var(--p-line)] px-3 text-xs font-medium">
                   {copied === preview.id ? <CheckIcon /> : <LinkIcon />} {copied === preview.id ? "Copiado" : "Copiar enlace"}
                 </button>
-                {isImage && (
-                  <a
-                    href={preview.url}
-                    download={imageDownloadName(preview)}
-                    className="p-press inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full bg-[var(--p-brand)] px-3 text-xs font-semibold text-[var(--p-on-brand)]"
-                  >
-                    <Download size={15} aria-hidden /> Descargar
-                  </a>
-                )}
-                <button type="button" onClick={() => remove(preview)} className="p-press flex min-h-11 items-center justify-center gap-1.5 rounded-full border border-[var(--p-line)] px-3 text-xs font-medium text-[var(--p-accent)] hover:bg-[var(--p-accent-soft)]">
+                <button type="button" onClick={() => remove(preview)} className="p-press flex min-h-11 items-center justify-center gap-1.5 rounded-full border border-[var(--p-line)] px-3 text-xs font-medium text-[var(--p-accent)]">
                   <TrashIcon /> Eliminar
                 </button>
               </div>
