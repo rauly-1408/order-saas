@@ -80,12 +80,12 @@ export default function MediaLibrary({ tenant, kind, onPick, pickedUrl }: { tena
     };
   }, [api, kind]);
 
-  async function uploadOne(file: File, i: number, setPct: (i: number, pct: number) => void) {
+  async function uploadOne(file: File, i: number, setPct: (i: number, pct: number) => void, altText?: string) {
     if (isImage) {
       const { blob, width, height } = await compressImage(file);
       const res = await fetch(api, {
         method: "POST",
-        headers: { "Content-Type": blob.type, "X-File-Name": encodeURIComponent(file.name), "X-Image-Width": String(width), "X-Image-Height": String(height) },
+        headers: { "Content-Type": blob.type, "X-File-Name": encodeURIComponent(file.name), ...(altText ? { "X-Image-Alt": encodeURIComponent(altText) } : {}), "X-Image-Width": String(width), "X-Image-Height": String(height) },
         body: blob,
       });
       const json = await res.json().catch(() => ({}));
@@ -603,6 +603,13 @@ export default function MediaLibrary({ tenant, kind, onPick, pickedUrl }: { tena
             setFiles(current => current?.map(file => file.id === preview.id ? { ...file, name: result.name, altText: result.altText } : file) ?? null);
             setPreview(current => current?.id === preview.id ? { ...current, name: result.name, altText: result.altText } : current);
             flash("Información guardada");
+          }}
+          onSaveCopy={async (file, altText) => {
+            const saved = await uploadOne(file, 0, () => {}, altText);
+            if (!saved) throw new Error("No se pudo guardar la copia.");
+            setFiles(current => current ? [saved, ...current] : [saved]);
+            setPreview(saved);
+            flash("Imagen nueva guardada");
           }}
           onDelete={() => remove(preview)}
         />

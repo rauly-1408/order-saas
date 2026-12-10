@@ -51,11 +51,15 @@ export async function POST(req: NextRequest) {
   if (count >= 2000) return NextResponse.json({ error: "Has llegado al máximo de 2.000 archivos" }, { status: 400 });
   const dim = (h: string) => Math.min(Math.max(Number(req.headers.get(h)) || 0, 0), 10_000);
   let name = "imagen";
+  let altText: string | null = null;
   try {
     name = decodeURIComponent(req.headers.get("x-file-name") ?? "imagen").slice(0, 120) || "imagen";
   } catch {}
+  try {
+    altText = decodeURIComponent(req.headers.get("x-image-alt") ?? "").trim().slice(0, 500) || null;
+  } catch {}
   const file = await prisma.mediaFile.create({
-    data: { tenantId: c.tenant.id, kind: "IMAGE", name, mimeType, size: bytes.length, width: dim("x-image-width"), height: dim("x-image-height"), data: Buffer.from(bytes) },
+    data: { tenantId: c.tenant.id, kind: "IMAGE", name, altText, mimeType, size: bytes.length, width: dim("x-image-width"), height: dim("x-image-height"), data: Buffer.from(bytes) },
     select,
   });
   return NextResponse.json({ file: toItem(c.tenant.slug, file) });
