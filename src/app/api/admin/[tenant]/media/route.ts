@@ -39,7 +39,7 @@ export async function GET(req: NextRequest) {
 
 // POST → sube una imagen (cuerpo = bytes ya comprimidos en el navegador).
 // Cabeceras: X-File-Name (codificado), X-Image-Width, X-Image-Height.
-export async function POST(req: NextRequest) {
+async function writeImage(req: NextRequest, id?: string) {
   const c = await ctx(req);
   if ("error" in c) return c.error;
   const bytes = new Uint8Array(await req.arrayBuffer());
@@ -47,8 +47,6 @@ export async function POST(req: NextRequest) {
   if (bytes.length > MAX_IMAGE_BYTES) return NextResponse.json({ error: "La imagen pesa demasiado (máx. 1,5 MB)" }, { status: 413 });
   const mimeType = sniffImage(bytes);
   if (!mimeType) return NextResponse.json({ error: "Formato no válido: usa PNG, JPG o WebP" }, { status: 415 });
-  const count = await prisma.mediaFile.count({ where: { tenantId: c.tenant.id } });
-  if (count >= 2000) return NextResponse.json({ error: "Has llegado al máximo de 2.000 archivos" }, { status: 400 });
   const dim = (h: string) => Math.min(Math.max(Number(req.headers.get(h)) || 0, 0), 10_000);
   let name = "imagen";
   let altText: string | null = null;
@@ -58,11 +56,33 @@ export async function POST(req: NextRequest) {
   try {
     altText = decodeURIComponent(req.headers.get("x-image-alt") ?? "").trim().slice(0, 500) || null;
   } catch {}
-  const file = await prisma.mediaFile.create({
-    data: { tenantId: c.tenant.id, kind: "IMAGE", name, altText, mimeType, size: bytes.length, width: dim("x-image-width"), height: dim("x-image-height"), data: Buffer.from(bytes) },
-    select,
-  });
+  const data = { name, altText, mimeType, size: bytes.length, width: dim("x-image-width"), height: dim("x-image-height"), data: Buffer.from(bytes) };
+  if (id) {
+    if (!name.trim() || /[\x00-\x1f\x7f]/.test(name)) {
+      return NextResponse.json({ error: "Introduce un nombre válido" }, { status: 400 });
+    }
+    const [file] = await prisma.mediaFile.updateManyAndReturn({
+      where: { id, tenantId: c.tenant.id, kind: "IMAGE", url: null },
+      data,
+      select,
+    });
+    if (!file) return NextResponse.json({ error: "Imagen no encontrada" }, { status: 404 });
+    return NextResponse.json({ file: toItem(c.tenant.slug, file) });
+  }
+  const count = await prisma.mediaFile.count({ where: { tenantId: c.tenant.id } });
+  if (count >= 2000) return NextResponse.json({ error: "Has llegado al máximo de 2.000 archivos" }, { status: 400 });
+  const file = await prisma.mediaFile.create({ data: { ...data, tenantId: c.tenant.id, kind: "IMAGE" }, select });
   return NextResponse.json({ file: toItem(c.tenant.slug, file) });
+}
+
+export async function POST(req: NextRequest) {
+  return writeImage(req);
+}
+
+export async function PUT(req: NextRequest) {
+  const id = req.nextUrl.searchParams.get("id");
+  if (!id) return NextResponse.json({ error: "Falta el identificador de la imagen" }, { status: 400 });
+  return writeImage(req, id);
 }
 
 // PATCH → cambia el nombre visible de una imagen sin cambiar su URL.

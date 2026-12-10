@@ -26,13 +26,14 @@ function cropGeometry(source: HTMLImageElement, settings: typeof initial) {
 
 const button = "p-press inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-white/15 px-3 text-sm font-medium disabled:opacity-50";
 
-export default function ImageEditor({ image, details, references, actions, onMetadata, onSaveCopy, onDelete, onClose }: {
+export default function ImageEditor({ image, details, references, actions, onMetadata, onSaveImage, onSaveCopy, onDelete, onClose }: {
   image: MediaItem;
   details: string;
   references: string[];
   actions: ReactNode;
   onClose: () => void;
   onMetadata: (name: string, altText: string) => Promise<void>;
+  onSaveImage: (file: File, altText: string) => Promise<void>;
   onSaveCopy: (file: File, altText: string) => Promise<void>;
   onDelete: () => void;
 }) {
@@ -154,7 +155,7 @@ export default function ImageEditor({ image, details, references, actions, onMet
     });
   }
 
-  async function save(asCopy = false) {
+  async function save(action: "download" | "replace" | "copy") {
     const target = canvas.current;
     if (!source || !target || saveInProgress.current) return;
     saveInProgress.current = true;
@@ -164,7 +165,11 @@ export default function ImageEditor({ image, details, references, actions, onMet
       const blob = await new Promise<Blob | null>(resolve => target.toBlob(resolve, "image/png"));
       if (!blob) throw new Error("No se pudo preparar la imagen.");
       const fileName = (name.trim() || image.name).replace(/\.[^.]+$/, "") || "imagen";
-      if (asCopy) {
+      if (action === "replace") {
+        await onSaveImage(new File([blob], name.trim(), { type: blob.type }), altText.trim());
+        return;
+      }
+      if (action === "copy") {
         await onSaveCopy(new File([blob], `${fileName.slice(0, 105)} - copia.png`, { type: blob.type }), altText.trim());
         setSaveMenu(false);
         return;
@@ -176,7 +181,7 @@ export default function ImageEditor({ image, details, references, actions, onMet
       link.click();
       setTimeout(() => URL.revokeObjectURL(url), 10_000);
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "No se pudo guardar la copia.");
+      setError(reason instanceof Error ? reason.message : "No se pudo procesar la imagen.");
     } finally {
       saveInProgress.current = false;
       setSaving(false);
@@ -194,7 +199,7 @@ export default function ImageEditor({ image, details, references, actions, onMet
       <header className="flex flex-wrap items-center gap-2 border-b border-white/15 bg-[#202629] px-4 py-2">
         <button ref={back} type="button" onClick={onClose} disabled={saving} className={button} aria-label="Cerrar editor"><ArrowLeft size={18} aria-hidden /></button>
         <h2 className="min-w-0 flex-1 truncate font-semibold" title={image.name}>{image.name}</h2>
-        <button type="button" onClick={() => void save()} disabled={!source || saving} className={button}>
+        <button type="button" onClick={() => void save("download")} disabled={!source || saving} className={button}>
           <Download size={17} aria-hidden /> {saving ? "Preparando…" : "Descargar"}
         </button>
         {hasChanges && (
@@ -212,16 +217,17 @@ export default function ImageEditor({ image, details, references, actions, onMet
               setError("");
             }}>Descartar</button>
             <div className="relative flex">
-              {metadataChanged && (
-                <button type="submit" form="image-editor-metadata" disabled={saving || metadataBusy || !name.trim()} className={`${button} rounded-r-none bg-white text-slate-900`}>
-                  {metadataBusy ? "Guardando…" : "Guardar"}
-                </button>
-              )}
-              <button type="button" aria-expanded={saveMenu} disabled={saving || metadataBusy || !source} onClick={() => setSaveMenu(open => !open)} className={`${button} bg-white text-slate-900 ${metadataChanged ? "rounded-l-none" : ""}`} aria-label="Opciones de guardado">
-                {!metadataChanged && "Guardar"} <ChevronDown size={16} aria-hidden />
+              <button type={imageChanged ? "button" : "submit"} form="image-editor-metadata"
+                onClick={imageChanged ? () => void save("replace") : undefined}
+                disabled={saving || metadataBusy || !name.trim() || (imageChanged && !source)}
+                className={`${button} rounded-r-none bg-white text-slate-900`}>
+                {saving || metadataBusy ? "Guardando…" : "Guardar"}
+              </button>
+              <button type="button" aria-expanded={saveMenu} disabled={saving || metadataBusy || !source} onClick={() => setSaveMenu(open => !open)} className={`${button} rounded-l-none bg-white px-2 text-slate-900`} aria-label="Opciones de guardado">
+                <ChevronDown size={16} aria-hidden />
               </button>
               {saveMenu && (
-                <button type="button" disabled={saving || metadataBusy || !source} onClick={() => void save(true)} className={`${button} absolute top-full right-0 z-10 mt-2 whitespace-nowrap bg-[#232a2e] shadow-lg`}>
+                <button type="button" disabled={saving || metadataBusy || !source} onClick={() => void save("copy")} className={`${button} absolute top-full right-0 z-10 mt-2 whitespace-nowrap bg-[#232a2e] shadow-lg`}>
                   {saving ? "Guardando…" : "Guardar como nuevo"}
                 </button>
               )}
@@ -261,7 +267,12 @@ export default function ImageEditor({ image, details, references, actions, onMet
             <h3 className="text-sm font-semibold"><CircleAlert size={16} aria-hidden className="mr-2 inline" />Información</h3>
             <form id="image-editor-metadata" className="mt-3 space-y-2" onSubmit={async event => {
               event.preventDefault();
-              if (metadataBusy || !metadataChanged || !name.trim()) return;
+              if (saving || metadataBusy || !name.trim()) return;
+              if (imageChanged) {
+                await save("replace");
+                return;
+              }
+              if (!metadataChanged) return;
               setMetadataBusy(true);
               setError("");
               try {

@@ -4,7 +4,7 @@ import { prisma } from "@/app/lib/prisma";
 export const runtime = "nodejs";
 
 // GET /api/media/[tenant]/[id] → imagen de la biblioteca (pública: fotos de la
-// carta). El id no cambia nunca, así que se puede guardar en caché para siempre.
+// carta). El contenido puede cambiar al editar la imagen desde Archivos.
 // Los vídeos redirigen a su dirección en Vercel Blob.
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ tenant: string; id: string }> }) {
   const { tenant, id } = await params;
@@ -13,6 +13,6 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ ten
   if (file.url) return Response.redirect(file.url, 302);
   if (!file.data) return new Response("No encontrado", { status: 404 });
   return new Response(new Uint8Array(file.data), {
-    headers: { "Content-Type": file.mimeType, "Cache-Control": "public, max-age=31536000, immutable", "X-Content-Type-Options": "nosniff" },
+    headers: { "Content-Type": file.mimeType, "Cache-Control": "public, no-cache", "X-Content-Type-Options": "nosniff" },
   });
 }
