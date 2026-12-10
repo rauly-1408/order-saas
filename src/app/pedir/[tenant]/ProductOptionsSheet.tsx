@@ -64,6 +64,8 @@ export default function ProductOptionsSheet({ product, onClose, onAdd, lang = "e
   const [qty, setQty] = useState(1);
   // Foto grande solo en la tienda online; en Caja y Mesas el personal va rápido.
   const photo = withQty ? product.imageUrl : null;
+  const [photoSize, setPhotoSize] = useState<{ url: string; ratio: number } | null>(null);
+  const photoAspect = photo && photoSize?.url === photo ? photoSize.ratio : null;
   const T = ui(lang);
   const groups = product.modifierGroups;
   const [selection, setSelection] = useState<Record<string, string[]>>(() => initialSelection(groups));
@@ -116,7 +118,7 @@ export default function ProductOptionsSheet({ product, onClose, onAdd, lang = "e
 
       <div ref={setPanel} className="relative flex max-h-[92dvh] w-full max-w-lg flex-col overflow-hidden p-rise rounded-t-[28px] bg-[var(--surface-0)] text-[var(--text-primary)] shadow-2xl will-change-transform sm:rounded-[28px]">
         {/* Foto, descripción y opciones se desplazan juntos: en móviles pequeños queda sitio para elegir */}
-        <div ref={scroller} className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain">
+        <div ref={scroller} className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain [--product-photo-height:min(36dvh,100vw)]">
         <div
           aria-hidden={!compact}
           className={`sticky top-0 z-20 -mb-14 flex h-14 items-center gap-3 border-b border-[var(--border)] bg-[var(--surface-0)] px-5 shadow-[0_6px_16px_-12px_rgba(0,0,0,0.35)] transition-[opacity,transform] duration-200 ${compact ? "translate-y-0 opacity-100" : "pointer-events-none -translate-y-2 opacity-0"}`}
@@ -130,11 +132,14 @@ export default function ProductOptionsSheet({ product, onClose, onAdd, lang = "e
         {/* Foto grande arriba (tienda): se ve entera, con la misma foto desenfocada de fondo.
             El asa superior permite cerrar la hoja deslizando hacia abajo (móvil). */}
         {photo && (
-          <div className="relative h-[min(36dvh,100vw)] overflow-hidden bg-black sm:h-72">
+          <div className="relative h-[var(--product-photo-height)] overflow-hidden bg-black sm:h-72">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={photo} alt="" aria-hidden className="absolute inset-0 h-full w-full scale-110 object-cover opacity-60 blur-2xl" />
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={photo} alt={product.name} className="relative h-full w-full object-contain" />
+            <img src={photo} alt={product.name} className="relative h-full w-full object-contain" onLoad={({ currentTarget }) => {
+              const { naturalWidth, naturalHeight } = currentTarget;
+              if (naturalWidth && naturalHeight) setPhotoSize({ url: photo, ratio: naturalWidth / naturalHeight });
+            }} />
             <div aria-hidden onPointerDown={dragDown} onPointerMove={dragMove} onPointerUp={dragUp} onPointerCancel={dragCancel} className="absolute left-1/2 top-0 flex h-9 w-24 -translate-x-1/2 touch-none justify-center pt-2.5 sm:hidden">
               <span className="h-1.5 w-10 rounded-full bg-white/70" />
             </div>
@@ -156,7 +161,11 @@ export default function ProductOptionsSheet({ product, onClose, onAdd, lang = "e
           <div className="min-w-0 flex-1">
             <div className={withQty ? "flex items-baseline justify-between gap-3 sm:block" : undefined}>
               <h2 ref={titleRef} className="min-w-0 wrap-break-word text-[20px] font-bold leading-tight tracking-[-0.01em] [text-wrap:balance]">{product.name}</h2>
-              <p className={`text-[17px] font-bold tabular-nums text-[var(--brand-secondary)] ${withQty ? "shrink-0 whitespace-nowrap text-right sm:mt-1 sm:text-left" : "mt-1"}`}>{euros(product.basePriceCents)}</p>
+              {/* El margen es el espacio lateral que deja object-contain, descontando el relleno de la ficha. */}
+              <p
+                style={photoAspect ? { "--photo-width": `calc(var(--product-photo-height) * ${photoAspect})` } as React.CSSProperties : undefined}
+                className={`text-[17px] font-bold tabular-nums text-[var(--brand-secondary)] ${withQty ? "shrink-0 whitespace-nowrap text-right sm:mt-1 sm:text-left" : "mt-1"} ${photoAspect ? "max-sm:mr-[max(-1.25rem,calc((100%-var(--photo-width))/2))]" : ""}`}
+              >{euros(product.basePriceCents)}</p>
             </div>
             {product.dietTags && product.dietTags.length > 0 && (
               <p className="mt-2 flex flex-wrap gap-1.5">
