@@ -128,7 +128,7 @@ export default function ProductOptionsSheet({ product, onClose, onAdd, lang = "e
 
       <div ref={setPanel} className="relative flex max-h-[92dvh] w-full max-w-lg flex-col overflow-hidden p-rise rounded-t-[28px] bg-[var(--surface-0)] text-[var(--text-primary)] shadow-2xl will-change-transform sm:rounded-[28px]">
         {/* Foto, descripción y opciones se desplazan juntos: en móviles pequeños queda sitio para elegir */}
-        <div ref={scroller} className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain [--product-photo-height:min(30dvh,100vw)]">
+        <div ref={scroller} className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain [--product-photo-height:min(36dvh,100vw)]">
         <div
           aria-hidden={!compact}
           className={`sticky top-0 z-20 -mb-14 flex h-14 items-center gap-3 border-b border-[var(--border)] bg-[var(--surface-0)] px-5 shadow-[0_6px_16px_-12px_rgba(0,0,0,0.35)] transition-[opacity,transform] duration-200 ${compact ? "translate-y-0 opacity-100" : "pointer-events-none -translate-y-2 opacity-0"}`}
@@ -320,6 +320,11 @@ export default function ProductOptionsSheet({ product, onClose, onAdd, lang = "e
                 </section>
               );
             }
+            const breadGroup = group.code === "BREAD" || /^elige-tu-pan(?:-\d+)?$/.test(group.code);
+            const recommendedBread = withQty && breadGroup ? group.options.find(option => option.id === group.defaultOptionId) : undefined;
+            const options = recommendedBread
+              ? [recommendedBread, ...group.options.filter(option => option.id !== recommendedBread.id)]
+              : group.options;
             return (
               <section key={group.id}>
                 <div className="mb-2 flex items-baseline justify-between gap-2">
@@ -337,7 +342,7 @@ export default function ProductOptionsSheet({ product, onClose, onAdd, lang = "e
                 </div>
                 {invalidGroupId === group.id && error && <p className="mb-2 text-sm text-red-600" role="alert">{error}</p>}
                 <div className={multi ? "flex flex-wrap gap-2" : "space-y-2"}>
-                  {group.options.map((option) => {
+                  {options.map((option) => {
                     const selected = chosen.includes(option.id);
                     const recommended = option.id === group.defaultOptionId;
                     if (multi) {
