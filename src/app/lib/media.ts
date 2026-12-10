@@ -11,6 +11,11 @@ export type MediaItem = { id: string; kind: MediaKind; name: string; altText?: s
 // URL pública de una imagen guardada en la base de datos (inmutable: el id no cambia).
 export const imageUrl = (tenantSlug: string, id: string) => `/api/media/${tenantSlug}/${id}`;
 
+// Solo se optimizan imágenes de la biblioteca, conservando las URLs externas.
+export function storefrontImageSize(url: string, width: 256 | 640 | 960): string {
+  return /^\/api\/media\/[a-z0-9-]+\/[a-z0-9]+\?v=\d+$/i.test(url) ? `${url}&w=${width}` : url;
+}
+
 // Los vídeos van a Vercel Blob: solo si el proyecto tiene el almacén conectado.
 export const videoStorageEnabled = () => !!process.env.BLOB_READ_WRITE_TOKEN;
 

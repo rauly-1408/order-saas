@@ -1,8 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
+import { revalidateTag } from "next/cache";
 import { del } from "@vercel/blob";
 import { prisma } from "@/app/lib/prisma";
 import { denyUnlessTenantAdmin } from "@/app/lib/auth";
 import { sniffImage } from "@/app/lib/brand";
+import { storefrontMediaTag } from "@/app/lib/storefrontMedia";
 import { imageUrl, isBlobUrl, MAX_IMAGE_BYTES, videoStorageEnabled, type MediaItem } from "@/app/lib/media";
 
 export const runtime = "nodejs";
@@ -63,15 +65,17 @@ async function writeImage(req: NextRequest, id?: string) {
     }
     const [file] = await prisma.mediaFile.updateManyAndReturn({
       where: { id, tenantId: c.tenant.id, kind: "IMAGE", url: null },
-      data,
+      data: { ...data, imageVersion: { increment: 1 } },
       select,
     });
     if (!file) return NextResponse.json({ error: "Imagen no encontrada" }, { status: 404 });
+    revalidateTag(storefrontMediaTag(c.tenant.id), { expire: 0 });
     return NextResponse.json({ file: toItem(c.tenant.slug, file) });
   }
   const count = await prisma.mediaFile.count({ where: { tenantId: c.tenant.id } });
   if (count >= 2000) return NextResponse.json({ error: "Has llegado al máximo de 2.000 archivos" }, { status: 400 });
   const file = await prisma.mediaFile.create({ data: { ...data, tenantId: c.tenant.id, kind: "IMAGE" }, select });
+  revalidateTag(storefrontMediaTag(c.tenant.id), { expire: 0 });
   return NextResponse.json({ file: toItem(c.tenant.slug, file) });
 }
 
@@ -125,5 +129,6 @@ export async function DELETE(req: NextRequest) {
     }
   }
   await prisma.mediaFile.delete({ where: { id: file.id } });
+  revalidateTag(storefrontMediaTag(c.tenant.id), { expire: 0 });
   return NextResponse.json({ ok: true });
 }

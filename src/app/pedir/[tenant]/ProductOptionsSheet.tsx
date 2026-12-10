@@ -1,5 +1,7 @@
 "use client";
 
+import { storefrontImageSize } from "@/app/lib/media";
+
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useSheetDrag } from "./useSheetDrag";
 import {
@@ -63,7 +65,7 @@ export default function ProductOptionsSheet({ product, onClose, onAdd, lang = "e
   }, []);
   const [qty, setQty] = useState(1);
   // Foto grande solo en la tienda online; en Caja y Mesas el personal va rápido.
-  const photo = withQty ? product.imageUrl : null;
+  const photo = withQty && product.imageUrl ? storefrontImageSize(product.imageUrl, 960) : null;
   const [photoSize, setPhotoSize] = useState<{ url: string; ratio: number } | null>(null);
   const photoAspect = photo && photoSize?.url === photo ? photoSize.ratio : null;
   const T = ui(lang);
