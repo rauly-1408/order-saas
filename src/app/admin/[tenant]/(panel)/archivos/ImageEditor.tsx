@@ -13,8 +13,7 @@ const ratios = [
   { label: "16:9", value: 16 / 9 },
 ];
 const initial = { ratio: 0, turns: 0, zoom: 1, x: 50, y: 50, portrait: false, flipX: false, flipY: false, freeRatio: 1 };
-type ImageEdit = { settings: typeof initial; resize: { width: number; height: number } | null };
-const originalEdit: ImageEdit = { settings: initial, resize: null };
+type ImageEdit = { settings: typeof initial; resize: { width: number; height: number } | null; name: string; altText: string };
 const button = "p-press inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-white/15 px-3 text-sm font-medium disabled:opacity-50";
 
 export default function ImageEditor({ image, details, references, actions, onMetadata, onSaveCopy, onDelete, onClose }: {
@@ -27,13 +26,12 @@ export default function ImageEditor({ image, details, references, actions, onMet
   onSaveCopy: (file: File, altText: string) => Promise<void>;
   onDelete: () => void;
 }) {
-  const [name, setName] = useState(image.name);
-  const [altText, setAltText] = useState(image.altText ?? "");
+  const originalEdit: ImageEdit = { settings: initial, resize: null, name: image.name, altText: image.altText ?? "" };
   const [metadataBusy, setMetadataBusy] = useState(false);
+  const [history, setHistory] = useState(() => ({ edits: [originalEdit], index: 0 }));
+  const { settings, resize, name, altText } = history.edits[history.index];
   const metadataChanged = name.trim() !== image.name || altText.trim() !== (image.altText ?? "");
-  const [history, setHistory] = useState({ edits: [originalEdit], index: 0 });
-  const { settings, resize } = history.edits[history.index];
-  const imageChanged = JSON.stringify(history.edits[history.index]) !== JSON.stringify(originalEdit);
+  const imageChanged = resize !== null || JSON.stringify(settings) !== JSON.stringify(initial);
   const hasChanges = metadataChanged || imageChanged;
   const [saveMenu, setSaveMenu] = useState(false);
 
@@ -153,10 +151,10 @@ export default function ImageEditor({ image, details, references, actions, onMet
         <button type="button" onClick={() => void save()} disabled={!source || saving} className={button}>
           <Download size={17} aria-hidden /> {saving ? "Preparando…" : "Descargar"}
         </button>
-        {(history.index > 0 || history.index < history.edits.length - 1) && (
+        {(
           <div className="flex gap-1">
-            <button type="button" className={button} disabled={saving || history.index === 0} onClick={() => stepHistory(-1)} aria-label="Deshacer"><Undo2 size={17} aria-hidden /></button>
-            <button type="button" className={button} disabled={saving || history.index === history.edits.length - 1} onClick={() => stepHistory(1)} aria-label="Rehacer"><Redo2 size={17} aria-hidden /></button>
+            <button type="button" className={button} disabled={saving || metadataBusy || history.index === 0} onClick={() => stepHistory(-1)} aria-label="Deshacer"><Undo2 size={17} aria-hidden /></button>
+            <button type="button" className={button} disabled={saving || metadataBusy || history.index === history.edits.length - 1} onClick={() => stepHistory(1)} aria-label="Rehacer"><Redo2 size={17} aria-hidden /></button>
           </div>
         )}
         {hasChanges && (
@@ -165,8 +163,6 @@ export default function ImageEditor({ image, details, references, actions, onMet
               setHistory({ edits: [originalEdit], index: 0 });
               setDraft(null);
               setSaveMenu(false);
-              setName(image.name);
-              setAltText(image.altText ?? "");
               setError("");
             }}>Descartar</button>
             <div className="relative flex">
@@ -202,8 +198,6 @@ export default function ImageEditor({ image, details, references, actions, onMet
               setError("");
               try {
                 await onMetadata(name.trim(), altText.trim());
-                setName(name.trim());
-                setAltText(altText.trim());
               } catch (reason) {
                 setError(reason instanceof Error ? reason.message : "No se pudo guardar la información.");
               } finally {
@@ -211,10 +205,10 @@ export default function ImageEditor({ image, details, references, actions, onMet
               }
             }}>
               <label className="block text-xs font-semibold">Nombre
-                <input required maxLength={120} value={name} onChange={event => setName(event.target.value)} className="mt-1 w-full rounded-lg border border-white/15 bg-[#141719] p-2 text-sm" />
+                <input required maxLength={120} value={name} disabled={metadataBusy || saving} onChange={event => { const name = event.target.value; updateImage(current => ({ ...current, name })); }} className="mt-1 w-full rounded-lg border border-white/15 bg-[#141719] p-2 text-sm" />
               </label>
               <label className="block text-xs font-semibold">Texto alternativo
-                <textarea maxLength={500} value={altText} onChange={event => setAltText(event.target.value)} className="mt-1 w-full rounded-lg border border-slate-300! bg-white! p-2 text-sm text-slate-900! [color-scheme:light]" />
+                <textarea maxLength={500} value={altText} disabled={metadataBusy || saving} onChange={event => { const altText = event.target.value; updateImage(current => ({ ...current, altText })); }} className="mt-1 w-full rounded-lg border border-slate-300! bg-white! p-2 text-sm text-slate-900! [color-scheme:light]" />
               </label>
             </form>
             <p className="mt-3 text-xs font-semibold">Detalles</p>
