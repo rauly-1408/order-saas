@@ -1,5 +1,7 @@
 "use client";
 
+import ImageEditor from "./ImageEditor";
+
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 import { ChevronLeft, ChevronRight, Download, Pencil, Search, Upload, X } from "lucide-react";
 import { createPortal } from "react-dom";
@@ -39,6 +41,7 @@ export default function MediaLibrary({ tenant, kind, onPick, pickedUrl }: { tena
   const [sort, setSort] = useState<{ key: SortKey; dir: "asc" | "desc" }>({ key: "createdAt", dir: "desc" });
   const [page, setPage] = useState(0);
   const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [editing, setEditing] = useState<Item | null>(null);
   const [preview, setPreview] = useState<Item | null>(null);
   const [toDelete, setToDelete] = useState<Item[] | null>(null); // ventana «¿Borrar…?»
   const [deleting, setDeleting] = useState(false);
@@ -578,8 +581,24 @@ export default function MediaLibrary({ tenant, kind, onPick, pickedUrl }: { tena
           <span className="rounded-full bg-[var(--p-ink)] px-4 py-2 text-sm font-medium text-white shadow-lg">{toast}</span>
         </div>
       )}
+      {editing && (
+        <ImageEditor
+          key={editing.id}
+          image={editing}
+          onClose={() => setEditing(null)}
+          onSave={async (file) => {
+            const saved = await uploadOne(file, 0, () => {});
+            if (!saved) throw new Error("No se pudo guardar la copia.");
+            setFiles(current => [saved, ...(current ?? []).filter(item => item.id !== saved.id)]);
+            setPage(0);
+            setQuery("");
+            setPreview(saved);
+            setEditing(null);
+          }}
+        />
+      )}
       {/* Vista previa a tamaño completo */}
-      {preview && (
+      {preview && !editing && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4" role="dialog" aria-modal="true" aria-label={preview.name} onClick={() => setPreview(null)}>
           <div className="grid h-full max-h-[52rem] w-full min-w-0 max-w-4xl grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden rounded-2xl bg-[var(--p-surface)]" onClick={(e) => e.stopPropagation()}>
             <div className="flex justify-end px-2 pt-2">
@@ -599,7 +618,12 @@ export default function MediaLibrary({ tenant, kind, onPick, pickedUrl }: { tena
               <span className="block min-w-0 truncate font-medium" title={preview.name}>
                 {preview.name}
               </span>
-              <div className={`grid grid-cols-2 gap-2 ${isImage ? "sm:grid-cols-4" : ""}`}>
+              <div className={`grid grid-cols-2 gap-2 ${isImage ? "sm:grid-cols-5" : ""}`}>
+                {isImage && (
+                  <button type="button" onClick={() => setEditing(preview)} className="p-press min-h-11 rounded-full bg-[var(--p-brand-soft)] px-3 text-xs font-semibold text-[var(--p-brand)]">
+                    Editar imagen
+                  </button>
+                )}
                 {isImage && (
                   <button type="button" onClick={() => setRename({ item: preview, name: preview.name, error: "" })} className="p-press flex min-h-11 items-center justify-center gap-1.5 rounded-full border border-[var(--p-line)] px-3 text-xs font-medium">
                     <Pencil size={14} aria-hidden /> Renombrar
