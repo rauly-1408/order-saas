@@ -1353,6 +1353,7 @@ model MediaFile {
   size     Int
   width    Int     @default(0)
   height   Int     @default(0)
+  imageVersion Int @default(0)
   data     Bytes? // imágenes
   url      String? // vídeos (Vercel Blob)
 

@@ -1,3 +1,4 @@
+import { storefrontMediaVersions } from "@/app/lib/storefrontMedia";
 import { prisma } from "@/app/lib/prisma";
 import { parseDietTags } from "./diet";
 import { cachedMenuCategories } from "@/app/lib/menuCache";
@@ -56,9 +57,13 @@ export async function loadMenu(tenantSlug: string, lang: Lang = "es", storeId?: 
   const deliveryImages = (deliveryList?.images ?? {}) as Record<string, unknown>;
 
   // Categorías, productos y opciones: en caché por restaurante (ver menuCache.ts).
-  const categories = await cachedMenuCategories(tenant.id);
-  // «Lo más pedido» de cada categoría (ventas de los últimos 30 días).
-  const bestSellers = pickBestSellers(categories, await cachedUnitsSold(tenant.id).catch(() => ({})));
+  const [categories, unitsSold, mediaVersions] = await Promise.all([
+    cachedMenuCategories(tenant.id),
+    cachedUnitsSold(tenant.id).catch(() => ({})),
+    opts.online ? storefrontMediaVersions(tenant.id, tenant.slug) : null,
+  ]);
+  const bestSellers = pickBestSellers(categories, unitsSold);
+  const versionImage = (url: string | null) => url && mediaVersions && Object.hasOwn(mediaVersions, url) ? `${url}?v=${mediaVersions[url]}` : url;
 
   // Aplana ProductModifierGroup -> MenuModifierGroup (con la opción por defecto del
   // producto) y pone cada texto en el idioma del cliente (o el original si falta).
@@ -74,7 +79,7 @@ export async function loadMenu(tenantSlug: string, lang: Lang = "es", storeId?: 
       basePriceCents: opts.delivery
         ? Number.isInteger(deliveryPrices[product.id]) ? deliveryPrices[product.id] as number : product.basePriceCents
         : opts.online && onlinePriceCents != null ? onlinePriceCents : product.basePriceCents,
-      imageUrl: opts.delivery && typeof deliveryImages[product.id] === "string" ? deliveryImages[product.id] as string : product.imageUrl,
+      imageUrl: versionImage(opts.delivery && typeof deliveryImages[product.id] === "string" ? deliveryImages[product.id] as string : product.imageUrl),
       name: tr(pTr, lang, "name", product.name),
       description: opts.delivery && typeof deliveryDescriptions[product.id] === "string" ? deliveryDescriptions[product.id] as string : tr(pTr, lang, "description", product.description ?? ""),
       // Los del escandallo más los declarados en Carta; las claves (en español) son para los iconos.

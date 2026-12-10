@@ -1,5 +1,6 @@
 "use client";
 
+import { storefrontImageSize } from "@/app/lib/media";
 import { mixBg } from "@/app/lib/cssCompat";
 import type { CSSProperties } from "react";
 import DietBadges from "./DietBadges";
@@ -84,7 +85,7 @@ export function ComboCard({
       {imageUrl && (
         <div className="relative -mx-6 -mt-6 mb-5 overflow-hidden sm:-mx-7 sm:-mt-7 @max-[420px]:-mx-4 @max-[420px]:-mt-4 @max-[420px]:mb-3">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={imageUrl} alt={name} className="aspect-[16/9] w-full object-cover transition-transform duration-700 group-hover:scale-105" />
+          <img src={storefrontImageSize(imageUrl, 640)} alt={name} loading="lazy" decoding="async" className="aspect-[16/9] w-full object-cover transition-transform duration-700 group-hover:scale-105" />
         </div>
       )}
       <span aria-hidden className="absolute -right-16 -top-16 h-56 w-56 rounded-full opacity-10" style={{ backgroundColor: "var(--bg-base)" }} />
@@ -177,7 +178,13 @@ export function ProductCard({
         <div className="relative m-3 ml-0 w-28 shrink-0 overflow-hidden rounded-xl sm:m-0 sm:w-full sm:rounded-none">
           {/* Cuadrada: las fotos de producto suelen serlo y así se ven enteras, sin recortar el bocadillo. */}
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={imageUrl} alt={name} loading="lazy" className="aspect-square w-full object-cover transition-transform duration-700 group-hover:scale-105" />
+          <img
+            src={storefrontImageSize(imageUrl, 256)}
+            srcSet={storefrontImageSize(imageUrl, 256) !== imageUrl
+              ? `${storefrontImageSize(imageUrl, 256)} 256w, ${storefrontImageSize(imageUrl, 640)} 640w`
+              : undefined}
+            sizes="(max-width: 639px) 112px, 320px"
+            alt={name} loading="lazy" decoding="async" className="aspect-square w-full object-cover transition-transform duration-700 group-hover:scale-105" />
           {/* Sellos de dieta sobre la foto: arriba a la izquierda en el móvil;
               desde tableta, abajo, porque arriba va «Recomendado» */}
           <DietBadges tags={dietTags} lang={lang} size={24} className="absolute top-1.5 left-1.5 sm:top-auto sm:bottom-2 sm:left-2" />
