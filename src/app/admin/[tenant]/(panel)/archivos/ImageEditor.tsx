@@ -13,13 +13,15 @@ const ratios = [
   { label: "16:9", value: 16 / 9 },
 ];
 const initial = { ratio: 0, turns: 0, zoom: 1, x: 50, y: 50, portrait: false, flipX: false, flipY: false, freeRatio: 1 };
-type ImageEdit = { settings: typeof initial; resize: { width: number; height: number } | null; name: string; altText: string };
-function cropGeometry(source: HTMLImageElement, settings: typeof initial) {
+type ImageSize = { width: number; height: number };
+type ImageEdit = { settings: typeof initial; resize: ImageSize | null; name: string; altText: string };
+function cropGeometry(source: HTMLImageElement, settings: typeof initial, resize: ImageSize | null) {
   const sideways = settings.turns % 2 !== 0;
   const width = sideways ? source.naturalHeight : source.naturalWidth;
   const height = sideways ? source.naturalWidth : source.naturalHeight;
   const { ratio, freeRatio, portrait, zoom } = settings;
-  const aspect = ratio === -1 ? freeRatio : ratio ? (portrait ? 1 / ratio : ratio) : width / height;
+  const presetAspect = ratio === -1 ? freeRatio : ratio ? (portrait ? 1 / ratio : ratio) : width / height;
+  const aspect = resize ? resize.width / resize.height : presetAspect;
   const cropWidth = Math.min(width, height * aspect) / zoom;
   return { width, height, cropWidth, cropHeight: cropWidth / aspect };
 }
@@ -72,7 +74,7 @@ export default function ImageEditor({ image, details, references, actions, onMet
   const [locked, setLocked] = useState(true);
   const [pan, setPan] = useState<{ x: number; y: number } | null>(null);
   const drag = useRef<{ id: number; clientX: number; clientY: number; x: number; y: number; scaleX: number; scaleY: number } | null>(null);
-  const geometry = source ? cropGeometry(source, settings) : null;
+  const geometry = source ? cropGeometry(source, settings, resize) : null;
   const canPan = !!geometry && (geometry.width - geometry.cropWidth > 0.01 || geometry.height - geometry.cropHeight > 0.01);
   const canvas = useRef<HTMLCanvasElement>(null);
   const back = useRef<HTMLButtonElement>(null);
@@ -98,11 +100,13 @@ export default function ImageEditor({ image, details, references, actions, onMet
     const { naturalWidth, naturalHeight } = source;
     const { turns, flipX, flipY } = settings;
     const { x, y } = pan ?? settings;
-    const { width, height, cropWidth, cropHeight } = cropGeometry(source, settings);
+    const { width, height, cropWidth, cropHeight } = cropGeometry(source, settings, resize);
     const scale = Math.min(1, MAX_IMAGE_SIDE / Math.max(cropWidth, cropHeight));
     target.width = resize?.width ?? Math.max(1, Math.round(cropWidth * scale));
     target.height = resize?.height ?? Math.max(1, Math.round(cropHeight * scale));
-    context.scale(target.width / cropWidth, target.height / cropHeight);
+    const outputScale = Math.max(target.width / cropWidth, target.height / cropHeight);
+    context.translate((target.width - cropWidth * outputScale) / 2, (target.height - cropHeight * outputScale) / 2);
+    context.scale(outputScale, outputScale);
     context.translate(width / 2 - (width - cropWidth) * x / 100, height / 2 - (height - cropHeight) * y / 100);
     context.scale(flipX ? -1 : 1, flipY ? -1 : 1);
     context.rotate(turns * Math.PI / 2);
@@ -306,15 +310,15 @@ export default function ImageEditor({ image, details, references, actions, onMet
             <div>
               <p className="mb-2 text-sm font-semibold">Orientación</p>
               <div className="mb-3 grid grid-cols-2 gap-2">
-                {[false, true].map(portrait => <button key={String(portrait)} type="button" aria-pressed={settings.portrait === portrait} onClick={() => setSettings(current => ({ ...current, portrait }))} className={`${button} aria-pressed:bg-white/20`}>{portrait ? "Vertical" : "Horizontal"}</button>)}
+                {[false, true].map(portrait => <button key={String(portrait)} type="button" aria-pressed={settings.portrait === portrait} onClick={() => updateImage(current => ({ ...current, resize: null, settings: { ...current.settings, portrait } }))} className={`${button} aria-pressed:bg-white/20`}>{portrait ? "Vertical" : "Horizontal"}</button>)}
               </div>
               <div className="grid gap-1">
                 {[...ratios, { label: "Forma libre", value: -1 }].map(({ label, value }) => (
-                  <button key={label} type="button" aria-pressed={settings.ratio === value} onClick={() => setSettings(current => ({ ...current, ratio: value }))} className={`${button} aria-pressed:bg-white/20`}>{label}</button>
+                  <button key={label} type="button" aria-pressed={!resize && settings.ratio === value} onClick={() => updateImage(current => ({ ...current, resize: null, settings: { ...current.settings, ratio: value } }))} className={`${button} aria-pressed:bg-white/20`}>{label}</button>
                 ))}
               </div>
             </div>
-            {settings.ratio === -1 && <label className="block text-sm">Proporción libre
+            {!resize && settings.ratio === -1 && <label className="block text-sm">Proporción libre
               <input type="range" min={0.25} max={4} step={0.01} value={settings.freeRatio} onChange={event => setSettings(current => ({ ...current, freeRatio: Number(event.target.value) }))} className="block w-full accent-[#9ad7b5]" />
             </label>}
             <div className="flex flex-wrap gap-2">
@@ -322,7 +326,7 @@ export default function ImageEditor({ image, details, references, actions, onMet
               <button type="button" onClick={() => setSettings(current => ({ ...current, flipY: !current.flipY }))} className={button} aria-label="Voltear verticalmente" aria-pressed={settings.flipY}><FlipVertical size={17} aria-hidden /></button>
               <button type="button" onClick={() => setSettings(current => ({ ...current, turns: (current.turns + 3) % 4 }))} className={button} aria-label="Girar a la izquierda"><RotateCcw size={17} aria-hidden /></button>
               <button type="button" onClick={() => setSettings(current => ({ ...current, turns: (current.turns + 1) % 4 }))} className={button} aria-label="Girar a la derecha"><RotateCw size={17} aria-hidden /></button>
-              <button type="button" onClick={() => setSettings(initial)} className={button}>Restablecer</button>
+              <button type="button" onClick={() => { setDraft(null); updateImage(current => ({ ...current, resize: null, settings: initial })); }} className={button}>Restablecer</button>
             </div>
             {([
               ["zoom", "Acercar", 1, 3, 0.05],
@@ -345,6 +349,7 @@ export default function ImageEditor({ image, details, references, actions, onMet
               <Maximize2 size={16} aria-hidden /> Cambiar tamaño <ChevronDown size={16} aria-hidden className="ml-auto group-open:rotate-180" />
             </summary>
             <div className="space-y-3 border-t border-white/15 p-4">
+              <p className="text-xs text-white/70">Desbloquea la proporción para cambiar el encuadre. Después de aplicar, arrastra la foto para ajustarlo.</p>
               <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-end gap-2">
                 <label className="text-xs">Ancho (px)<input type="number" min={1} max={MAX_IMAGE_SIDE} value={widthInput} onChange={event => changeDimension("width", event.target.value)} className="mt-1 w-full rounded-lg border border-[var(--p-line)]! bg-[var(--p-bg)]! p-2 text-base font-normal text-[var(--p-ink)]! [color-scheme:light]" /></label>
                 <button type="button" className={button} aria-label="Bloquear proporción" aria-pressed={locked} onClick={() => setLocked(value => !value)}>{locked ? <Lock size={15} /> : <LockOpen size={15} />}</button>
