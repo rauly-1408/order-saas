@@ -41,6 +41,7 @@ export default function MediaLibrary({ tenant, kind, onPick, pickedUrl }: { tena
   const [sort, setSort] = useState<{ key: SortKey; dir: "asc" | "desc" }>({ key: "createdAt", dir: "desc" });
   const [page, setPage] = useState(0);
   const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [imageRevision, setImageRevision] = useState(0);
   const [preview, setPreview] = useState<Item | null>(null);
   const [toDelete, setToDelete] = useState<Item[] | null>(null); // ventana «¿Borrar…?»
   const [deleting, setDeleting] = useState(false);
@@ -80,11 +81,11 @@ export default function MediaLibrary({ tenant, kind, onPick, pickedUrl }: { tena
     };
   }, [api, kind]);
 
-  async function uploadOne(file: File, i: number, setPct: (i: number, pct: number) => void, altText?: string) {
+  async function uploadOne(file: File, i: number, setPct: (i: number, pct: number) => void, altText?: string, replaceId?: string) {
     if (isImage) {
       const { blob, width, height } = await compressImage(file);
-      const res = await fetch(api, {
-        method: "POST",
+      const res = await fetch(replaceId ? `${api}?id=${encodeURIComponent(replaceId)}` : api, {
+        method: replaceId ? "PUT" : "POST",
         headers: { "Content-Type": blob.type, "X-File-Name": encodeURIComponent(file.name), ...(altText ? { "X-Image-Alt": encodeURIComponent(altText) } : {}), "X-Image-Width": String(width), "X-Image-Height": String(height) },
         body: blob,
       });
@@ -340,7 +341,7 @@ export default function MediaLibrary({ tenant, kind, onPick, pickedUrl }: { tena
                 <button type="button" onClick={() => onPick?.(f)} className="block aspect-square w-full bg-black/[0.04]" aria-label={`Elegir ${f.name}`}>
                   {isImage ? (
                     // eslint-disable-next-line @next/next/no-img-element
-                    <img src={f.url} alt={f.name} loading="lazy" className="h-full w-full object-cover" />
+                    <img src={`${f.url}?archivos=${imageRevision}`} alt={f.name} loading="lazy" className="h-full w-full object-cover" />
                   ) : (
                     <video src={f.url} preload="metadata" muted playsInline className="h-full w-full object-cover" />
                   )}
@@ -446,7 +447,7 @@ export default function MediaLibrary({ tenant, kind, onPick, pickedUrl }: { tena
                         <span className="size-10 shrink-0 overflow-hidden rounded-lg @md:size-12 bg-black/[0.05]">
                           {isImage ? (
                             // eslint-disable-next-line @next/next/no-img-element
-                            <img src={f.url} alt="" loading="lazy" className="h-full w-full object-cover" />
+                            <img src={`${f.url}?archivos=${imageRevision}`} alt="" loading="lazy" className="h-full w-full object-cover" />
                           ) : (
                             <video src={f.url} preload="metadata" muted playsInline className="h-full w-full object-cover" />
                           )}
@@ -582,8 +583,8 @@ export default function MediaLibrary({ tenant, kind, onPick, pickedUrl }: { tena
       )}
       {preview && isImage && (
         <ImageEditor
-          key={preview.id}
-          image={preview}
+          key={`${preview.id}:${imageRevision}`}
+          image={{ ...preview, url: `${preview.url}?archivos=${imageRevision}` }}
           onClose={() => setPreview(null)}
           details={`${TYPE_LABEL[preview.mimeType] ?? preview.mimeType} · ${preview.width}×${preview.height} · ${prettySize(preview.size)}`}
           references={preview.usedBy ?? []}
@@ -603,6 +604,15 @@ export default function MediaLibrary({ tenant, kind, onPick, pickedUrl }: { tena
             setFiles(current => current?.map(file => file.id === preview.id ? { ...file, name: result.name, altText: result.altText } : file) ?? null);
             setPreview(current => current?.id === preview.id ? { ...current, name: result.name, altText: result.altText } : current);
             flash("Información guardada");
+          }}
+          onSaveImage={async (file, altText) => {
+            const saved = await uploadOne(file, 0, () => {}, altText, preview.id);
+            if (!saved) throw new Error("No se pudo guardar la imagen.");
+            const updated = { ...saved, usedBy: preview.usedBy };
+            setFiles(current => current?.map(item => item.id === saved.id ? updated : item) ?? null);
+            setPreview(updated);
+            setImageRevision(revision => revision + 1);
+            flash("Imagen guardada");
           }}
           onSaveCopy={async (file, altText) => {
             const saved = await uploadOne(file, 0, () => {}, altText);
