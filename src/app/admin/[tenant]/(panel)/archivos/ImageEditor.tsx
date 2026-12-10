@@ -1,30 +1,40 @@
 "use client";
 
-import { ArrowLeft, ChevronDown, Crop, Maximize2, RotateCcw, RotateCw } from "lucide-react";
+import { ArrowLeft, ChevronDown, CircleAlert, Crop, Download, FlipHorizontal, FlipVertical, Lock, LockOpen, Maximize2, RotateCcw, RotateCw } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { MAX_IMAGE_SIDE, type MediaItem } from "@/app/lib/media";
 
 const ratios = [
   { label: "Original", value: 0 },
-  { label: "1:1", value: 1 },
-  { label: "4:5", value: 4 / 5 },
+  { label: "Cuadrado", value: 1 },
+  { label: "3:2", value: 3 / 2 },
+  { label: "5:4", value: 5 / 4 },
+  { label: "7:5", value: 7 / 5 },
   { label: "16:9", value: 16 / 9 },
 ];
-const initial = { ratio: 0, turns: 0, zoom: 1, x: 50, y: 50, size: 0 };
+const initial = { ratio: 0, turns: 0, zoom: 1, x: 50, y: 50, portrait: false, flipX: false, flipY: false, freeRatio: 1 };
 const button = "p-press inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-white/15 px-3 text-sm font-medium disabled:opacity-50";
 
-export default function ImageEditor({ image, details, references, actions, onClose, onSave }: {
+export default function ImageEditor({ image, details, references, actions, onMetadata, onDelete, onClose }: {
   image: MediaItem;
   details: string;
   references: string[];
   actions: ReactNode;
   onClose: () => void;
-  onSave: (file: File) => Promise<void>;
+  onMetadata: (name: string, altText: string) => Promise<void>;
+  onDelete: () => void;
 }) {
+  const [name, setName] = useState(image.name);
+  const [altText, setAltText] = useState(image.altText ?? "");
+  const [metadataBusy, setMetadataBusy] = useState(false);
   const [settings, setSettings] = useState(initial);
   const [source, setSource] = useState<HTMLImageElement | null>(null);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
+  const [dimensions, setDimensions] = useState({ width: 0, height: 0 });
+  const [resize, setResize] = useState<{ width: number; height: number } | null>(null);
+  const [draft, setDraft] = useState<{ width: string; height: string } | null>(null);
+  const [locked, setLocked] = useState(true);
   const canvas = useRef<HTMLCanvasElement>(null);
   const back = useRef<HTMLButtonElement>(null);
   const saveInProgress = useRef(false);
@@ -47,21 +57,36 @@ export default function ImageEditor({ image, details, references, actions, onClo
     if (!source || !target || !context) return;
 
     const { naturalWidth, naturalHeight } = source;
-    const { turns, ratio, zoom, x, y, size } = settings;
+    const { turns, ratio, zoom, x, y, portrait, flipX, flipY, freeRatio } = settings;
     const sideways = turns % 2 !== 0;
     const width = sideways ? naturalHeight : naturalWidth;
     const height = sideways ? naturalWidth : naturalHeight;
-    const aspect = ratio || width / height;
+    const aspect = ratio === -1 ? freeRatio : ratio ? (portrait ? 1 / ratio : ratio) : width / height;
     const cropWidth = Math.min(width, height * aspect) / zoom;
     const cropHeight = cropWidth / aspect;
-    const scale = (size || Math.min(MAX_IMAGE_SIDE, Math.round(Math.max(cropWidth, cropHeight)))) / Math.max(cropWidth, cropHeight);
-    target.width = Math.max(1, Math.round(cropWidth * scale));
-    target.height = Math.max(1, Math.round(cropHeight * scale));
+    const scale = Math.min(1, MAX_IMAGE_SIDE / Math.max(cropWidth, cropHeight));
+    target.width = resize?.width ?? Math.max(1, Math.round(cropWidth * scale));
+    target.height = resize?.height ?? Math.max(1, Math.round(cropHeight * scale));
     context.scale(target.width / cropWidth, target.height / cropHeight);
     context.translate(width / 2 - (width - cropWidth) * x / 100, height / 2 - (height - cropHeight) * y / 100);
+    context.scale(flipX ? -1 : 1, flipY ? -1 : 1);
     context.rotate(turns * Math.PI / 2);
     context.drawImage(source, -naturalWidth / 2, -naturalHeight / 2);
-  }, [settings, source]);
+    setDimensions({ width: target.width, height: target.height });
+  }, [settings, source, resize]);
+
+  const widthInput = draft?.width ?? String(dimensions.width);
+  const heightInput = draft?.height ?? String(dimensions.height);
+  const validSize = [widthInput, heightInput].every(value => /^\d+$/.test(value) && Number(value) >= 1 && Number(value) <= MAX_IMAGE_SIDE);
+  function changeDimension(field: "width" | "height", value: string) {
+    const other = field === "width" ? "height" : "width";
+    setDraft({
+      width: widthInput,
+      height: heightInput,
+      [field]: value,
+      ...(locked && value && dimensions[field] ? { [other]: String(Math.max(1, Math.round(Number(value) * dimensions[other] / dimensions[field]))) } : {}),
+    });
+  }
 
   async function save() {
     const target = canvas.current;
@@ -73,7 +98,12 @@ export default function ImageEditor({ image, details, references, actions, onClo
       const blob = await new Promise<Blob | null>(resolve => target.toBlob(resolve, "image/png"));
       if (!blob) throw new Error("No se pudo preparar la imagen.");
       const name = image.name.replace(/\.[^.]+$/, "");
-      await onSave(new File([blob], `${name} - editada.png`, { type: blob.type }));
+      const link = document.createElement("a");
+      const url = URL.createObjectURL(blob);
+      link.href = url;
+      link.download = `${name}.png`;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 10_000);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "No se pudo guardar la copia.");
     } finally {
@@ -88,41 +118,71 @@ export default function ImageEditor({ image, details, references, actions, onClo
     }} className="fixed inset-0 z-50 grid grid-rows-[auto_minmax(0,1fr)] bg-[#141719] text-white [color-scheme:dark]">
       <header className="flex items-center gap-3 border-b border-white/15 bg-[#202629] px-4 py-2">
         <button ref={back} type="button" onClick={onClose} disabled={saving} className={button} aria-label="Cerrar editor"><ArrowLeft size={18} aria-hidden /></button>
-        <div className="min-w-0 flex-1">
-          <h2 className="font-semibold">Editar imagen</h2>
-          <p className="truncate text-xs text-white/65">{image.name}</p>
-        </div>
-        <button type="button" onClick={() => void save()} disabled={!source || saving} className="p-press min-h-11 rounded-xl bg-[var(--p-brand)] px-4 text-sm font-semibold text-[var(--p-on-brand)] disabled:opacity-50">
-          {saving ? "Guardando…" : "Guardar copia"}
+        <h2 className="min-w-0 flex-1 truncate font-semibold" title={image.name}>{image.name}</h2>
+        <button type="button" onClick={() => void save()} disabled={!source || saving} className={button}>
+          <Download size={17} aria-hidden /> {saving ? "Preparando…" : "Descargar"}
         </button>
       </header>
       <div className="grid min-h-0 grid-rows-[minmax(0,1fr)_auto] md:grid-cols-[minmax(0,1fr)_21rem] md:grid-rows-1">
         <div className="grid min-h-0 min-w-0 place-items-center overflow-hidden bg-[#141719] bg-[linear-gradient(#ffffff08_1px,transparent_1px),linear-gradient(90deg,#ffffff08_1px,transparent_1px)] bg-size-[32px_32px] p-4 md:p-10">
-          {source ? <canvas ref={canvas} aria-label="Vista previa de la imagen editada" className="block h-full min-h-0 w-full min-w-0 object-contain" /> :
+          {source ? <canvas ref={canvas} role="img" aria-label={image.altText || image.name} className="block h-full min-h-0 w-full min-w-0 object-contain" /> :
             <p role="status" className="text-sm text-white/80">{error || "Cargando imagen…"}</p>}
         </div>
         <aside className="max-h-[45dvh] space-y-3 overflow-y-auto border-t border-white/15 bg-[#1a1f22] p-3 md:p-5 md:max-h-full md:border-t-0 md:border-l" aria-label="Herramientas de imagen">
           <section aria-label="Información del archivo" className="rounded-xl border border-white/15 bg-[#232a2e] px-4 py-3">
-            <h3 className="text-sm font-semibold">Información del archivo</h3>
-            <p className="mt-2 break-words text-sm">{image.name}</p>
+            <h3 className="text-sm font-semibold"><CircleAlert size={16} aria-hidden className="mr-2 inline" />Información</h3>
+            <form className="mt-3 space-y-2" onSubmit={async event => {
+              event.preventDefault();
+              if (metadataBusy || !name.trim()) return;
+              setMetadataBusy(true);
+              setError("");
+              try {
+                await onMetadata(name.trim(), altText.trim());
+                setName(name.trim());
+                setAltText(altText.trim());
+              } catch (reason) {
+                setError(reason instanceof Error ? reason.message : "No se pudo guardar la información.");
+              } finally {
+                setMetadataBusy(false);
+              }
+            }}>
+              <label className="block text-xs font-semibold">Nombre
+                <input required maxLength={120} value={name} onChange={event => setName(event.target.value)} className="mt-1 w-full rounded-lg border border-white/15 bg-[#141719] p-2 text-sm" />
+              </label>
+              <label className="block text-xs font-semibold">Texto alternativo
+                <textarea maxLength={500} value={altText} onChange={event => setAltText(event.target.value)} className="mt-1 w-full rounded-lg border border-white/15 bg-[#141719] p-2 text-sm" />
+              </label>
+              <button type="submit" className={button} disabled={metadataBusy || !name.trim() || (name.trim() === image.name && altText.trim() === (image.altText ?? ""))}>Guardar información</button>
+            </form>
+            <p className="mt-3 text-xs font-semibold">Detalles</p>
             <p className="mt-1 text-xs text-white/65">{details}</p>
-            <p className="mt-1 break-words text-xs text-white/65">{references.length ? `Usado en ${references.join(", ")}` : "Sin productos vinculados"}</p>
+            <p className="mt-1 text-xs text-white/65">Agregado el {new Date(image.createdAt).toLocaleDateString("es-ES", { day: "numeric", month: "short", year: "numeric" })}</p>
+            <p className="mt-3 text-xs font-semibold">Usado en</p>
+            <p className="mt-1 break-words text-xs text-white/65">{references.length ? `Productos (${references.length})` : "Productos (0)"}</p>
             <fieldset disabled={saving} className="mt-2 grid grid-cols-2 gap-x-3 border-t border-white/15">{actions}</fieldset>
           </section>
           <details name="herramienta-imagen" className="group rounded-xl border border-white/15 bg-[#232a2e]">
             <summary className="flex min-h-12 cursor-pointer list-none items-center gap-2 px-4 text-sm font-semibold [&::-webkit-details-marker]:hidden">
-              <Crop size={16} aria-hidden /> Recortar y girar <ChevronDown size={16} aria-hidden className="ml-auto group-open:rotate-180" />
+              <Crop size={16} aria-hidden /> Recortar y transformar <ChevronDown size={16} aria-hidden className="ml-auto group-open:rotate-180" />
             </summary>
             <fieldset disabled={saving || !source} className="space-y-4 border-t border-white/15 p-4">
             <div>
-              <p className="mb-2 text-sm font-semibold">Formato</p>
-              <div className="grid grid-cols-2 gap-2">
-                {ratios.map(({ label, value }) => (
+              <p className="mb-2 text-sm font-semibold">Orientación</p>
+              <div className="mb-3 grid grid-cols-2 gap-2">
+                {[false, true].map(portrait => <button key={String(portrait)} type="button" aria-pressed={settings.portrait === portrait} onClick={() => setSettings(current => ({ ...current, portrait }))} className={`${button} aria-pressed:bg-white/20`}>{portrait ? "Vertical" : "Horizontal"}</button>)}
+              </div>
+              <div className="grid gap-1">
+                {[...ratios, { label: "Forma libre", value: -1 }].map(({ label, value }) => (
                   <button key={label} type="button" aria-pressed={settings.ratio === value} onClick={() => setSettings(current => ({ ...current, ratio: value }))} className={`${button} aria-pressed:bg-white/20`}>{label}</button>
                 ))}
               </div>
             </div>
+            {settings.ratio === -1 && <label className="block text-sm">Proporción libre
+              <input type="range" min={0.25} max={4} step={0.01} value={settings.freeRatio} onChange={event => setSettings(current => ({ ...current, freeRatio: Number(event.target.value) }))} className="block w-full accent-[#9ad7b5]" />
+            </label>}
             <div className="flex flex-wrap gap-2">
+              <button type="button" onClick={() => setSettings(current => ({ ...current, flipX: !current.flipX }))} className={button} aria-label="Voltear horizontalmente" aria-pressed={settings.flipX}><FlipHorizontal size={17} aria-hidden /></button>
+              <button type="button" onClick={() => setSettings(current => ({ ...current, flipY: !current.flipY }))} className={button} aria-label="Voltear verticalmente" aria-pressed={settings.flipY}><FlipVertical size={17} aria-hidden /></button>
               <button type="button" onClick={() => setSettings(current => ({ ...current, turns: (current.turns + 3) % 4 }))} className={button} aria-label="Girar a la izquierda"><RotateCcw size={17} aria-hidden /></button>
               <button type="button" onClick={() => setSettings(current => ({ ...current, turns: (current.turns + 1) % 4 }))} className={button} aria-label="Girar a la derecha"><RotateCw size={17} aria-hidden /></button>
               <button type="button" onClick={() => setSettings(initial)} className={button}>Restablecer</button>
@@ -137,21 +197,27 @@ export default function ImageEditor({ image, details, references, actions, onClo
                 <input type="range" min={min} max={max} step={step} value={settings[field]} onChange={event => setSettings(current => ({ ...current, [field]: Number(event.target.value) }))} className="block w-full accent-[#9ad7b5]" />
               </label>
             ))}
+              <button type="button" className={`${button} w-full`} onClick={event => {
+                const panel = event.currentTarget.closest("details");
+                if (panel) panel.open = false;
+              }}>Aplicar encuadre</button>
             </fieldset>
           </details>
           <details name="herramienta-imagen" className="group rounded-xl border border-white/15 bg-[#232a2e]">
             <summary className="flex min-h-12 cursor-pointer list-none items-center gap-2 px-4 text-sm font-semibold [&::-webkit-details-marker]:hidden">
               <Maximize2 size={16} aria-hidden /> Cambiar tamaño <ChevronDown size={16} aria-hidden className="ml-auto group-open:rotate-180" />
             </summary>
-            <label className="block border-t border-white/15 p-4 text-sm">
-              Tamaño de salida (lado mayor)
-              <select disabled={saving || !source} value={settings.size} onChange={event => setSettings(current => ({ ...current, size: Number(event.target.value) }))} className="mt-1 block min-h-11 w-full rounded-xl border border-white/15 bg-[#141719] px-2">
-                <option value={0}>Automático</option>
-                {[800, 1000, 1254, MAX_IMAGE_SIDE].map(size => <option key={size} value={size}>{size} px</option>)}
-              </select>
-            </label>
+            <div className="space-y-3 border-t border-white/15 p-4">
+              <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-end gap-2">
+                <label className="text-xs">Ancho (px)<input type="number" min={1} max={MAX_IMAGE_SIDE} value={widthInput} onChange={event => changeDimension("width", event.target.value)} className="mt-1 w-full rounded-lg border border-white/15 bg-[#141719] p-2" /></label>
+                <button type="button" className={button} aria-label="Bloquear proporción" aria-pressed={locked} onClick={() => setLocked(value => !value)}>{locked ? <Lock size={15} /> : <LockOpen size={15} />}</button>
+                <label className="text-xs">Alto (px)<input type="number" min={1} max={MAX_IMAGE_SIDE} value={heightInput} onChange={event => changeDimension("height", event.target.value)} className="mt-1 w-full rounded-lg border border-white/15 bg-[#141719] p-2" /></label>
+              </div>
+              <button type="button" disabled={!draft || !validSize || saving || !source} className={`${button} w-full`} onClick={() => { setResize({ width: Number(widthInput), height: Number(heightInput) }); setDraft(null); }}>Aplicar</button>
+            </div>
           </details>
           {source && error && <p role="alert" className="mt-3 text-sm text-[var(--p-accent)]">{error}</p>}
+          <button type="button" onClick={onDelete} className={`${button} w-full text-red-300`}>Eliminar</button>
         </aside>
       </div>
     </div>

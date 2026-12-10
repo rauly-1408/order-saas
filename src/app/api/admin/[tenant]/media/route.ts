@@ -19,8 +19,8 @@ async function ctx(req: NextRequest) {
   return { tenant };
 }
 
-const select = { id: true, kind: true, name: true, mimeType: true, size: true, width: true, height: true, url: true, createdAt: true } as const;
-type Row = { id: string; kind: string; name: string; mimeType: string; size: number; width: number; height: number; url: string | null; createdAt: Date };
+const select = { id: true, kind: true, name: true, altText: true, mimeType: true, size: true, width: true, height: true, url: true, createdAt: true } as const;
+type Row = { id: string; kind: string; name: string; altText: string | null; mimeType: string; size: number; width: number; height: number; url: string | null; createdAt: Date };
 const toItem = (slug: string, f: Row): MediaItem => ({ ...f, kind: f.kind as MediaItem["kind"], url: f.url ?? imageUrl(slug, f.id), createdAt: f.createdAt.toISOString() });
 
 // GET ?kind=IMAGE|VIDEO → archivos (sin el contenido).
@@ -73,12 +73,17 @@ export async function PATCH(req: NextRequest) {
     return NextResponse.json({ error: "Introduce un nombre válido de hasta 120 caracteres" }, { status: 400 });
   }
 
+  if (body.altText !== undefined && (typeof body.altText !== "string" || body.altText.trim().length > 500)) {
+    return NextResponse.json({ error: "El texto alternativo admite hasta 500 caracteres" }, { status: 400 });
+  }
+  const altText = typeof body.altText === "string" ? body.altText.trim() || null : undefined;
+
   const result = await prisma.mediaFile.updateMany({
     where: { id, tenantId: c.tenant.id, kind: "IMAGE" },
-    data: { name },
+    data: { name, altText },
   });
   if (!result.count) return NextResponse.json({ error: "Imagen no encontrada" }, { status: 404 });
-  return NextResponse.json({ name });
+  return NextResponse.json({ name, altText });
 }
 
 // DELETE ?id= → borra el archivo (el vídeo también del almacén de Vercel).
