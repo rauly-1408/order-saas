@@ -111,10 +111,10 @@ export default function ProductOptionsSheet({ product, onClose, onAdd, lang = "e
   }
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-end justify-center sm:items-center" role="dialog" aria-modal="true" aria-label={product.name}>
+    <div className="fixed inset-x-0 top-0 z-[100] flex h-[100dvh] items-end justify-center sm:items-center" role="dialog" aria-modal="true" aria-label={product.name}>
       <button ref={setBackdrop} aria-label={T.close} onClick={onClose} className="absolute inset-0 bg-black/40 backdrop-blur-[2px]" />
 
-      <div ref={setPanel} className="relative flex max-h-[92vh] w-full max-w-lg flex-col overflow-hidden p-rise rounded-t-[28px] bg-[var(--surface-0)] text-[var(--text-primary)] shadow-2xl will-change-transform sm:rounded-[28px]">
+      <div ref={setPanel} className="relative flex max-h-[92dvh] w-full max-w-lg flex-col overflow-hidden p-rise rounded-t-[28px] bg-[var(--surface-0)] text-[var(--text-primary)] shadow-2xl will-change-transform sm:rounded-[28px]">
         {/* Foto, descripción y opciones se desplazan juntos: en móviles pequeños queda sitio para elegir */}
         <div ref={scroller} className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain">
         <div
@@ -130,7 +130,7 @@ export default function ProductOptionsSheet({ product, onClose, onAdd, lang = "e
         {/* Foto grande arriba (tienda): se ve entera, con la misma foto desenfocada de fondo.
             El asa superior permite cerrar la hoja deslizando hacia abajo (móvil). */}
         {photo && (
-          <div className="relative h-[min(36vh,100vw)] overflow-hidden bg-black sm:h-72">
+          <div className="relative h-[min(36dvh,100vw)] overflow-hidden bg-black sm:h-72">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={photo} alt="" aria-hidden className="absolute inset-0 h-full w-full scale-110 object-cover opacity-60 blur-2xl" />
             {/* eslint-disable-next-line @next/next/no-img-element */}
