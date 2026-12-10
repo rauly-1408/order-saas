@@ -19,6 +19,7 @@ const PAGE = 50;
 const PAGE_BUTTON = "p-press inline-flex min-h-11 min-w-11 items-center justify-center gap-1 rounded-full bg-[var(--p-brand)] px-3 text-sm font-semibold text-[var(--p-on-brand)] hover:brightness-110 disabled:bg-[var(--p-brand-soft)] disabled:text-[var(--p-muted)] disabled:hover:brightness-100";
 const TYPE_LABEL: Record<string, string> = { "image/png": "PNG", "image/jpeg": "JPG", "image/webp": "WebP", "video/mp4": "MP4", "video/webm": "WebM", "video/quicktime": "MOV" };
 const imageExtension = (m: string) => (m === "image/webp" ? ".webp" : m === "image/png" ? ".png" : m === "image/jpeg" ? ".jpg" : "");
+const imageDownloadName = (item: Item) => (item.name.replace(/\.(?:jpe?g|png|webp)$/i, "").trim() || "imagen") + imageExtension(item.mimeType);
 const dateLabel = (iso: string) => {
   const d = new Date(iso);
   const sameYear = d.getFullYear() === new Date().getFullYear();
@@ -135,8 +136,17 @@ export default function MediaLibrary({ tenant, kind, onPick, pickedUrl }: { tena
   // choca con el límite de tamaño de las respuestas del servidor. Cada foto se
   // llama como el producto que la usa; las que no usa nadie van a «Sin usar».
   const [zipping, setZipping] = useState<string | null>(null);
-  async function downloadZip(items: Item[]) {
+  async function downloadImages(items: Item[]) {
     if (!items.length || zipping) return;
+    if (items.length === 1) {
+      const [item] = items;
+      const link = document.createElement("a");
+      link.href = item.url;
+      link.download = imageDownloadName(item);
+      link.click();
+      return;
+    }
+
     const base = (f: Item) => {
       const products = f.usedBy ?? [];
       if (!products.length) return `Sin usar/${f.name.replace(/\.[a-z0-9]+$/i, "")}`;
@@ -285,7 +295,7 @@ export default function MediaLibrary({ tenant, kind, onPick, pickedUrl }: { tena
             <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={isImage ? "Buscar imágenes…" : "Buscar vídeos…"} aria-label="Buscar archivos" className="min-h-11 w-full rounded-xl pr-3 pl-10 text-base @md:text-sm" />
           </div>
           {isImage && !onPick && (files?.length ?? 0) > 0 && (
-            <button type="button" onClick={() => downloadZip(files ?? [])} disabled={!!zipping} className="p-press inline-flex min-h-11 items-center gap-2 whitespace-nowrap rounded-full border border-[var(--p-line)] px-3 text-xs font-semibold disabled:opacity-60 @md:px-4 @md:text-sm">
+            <button type="button" onClick={() => downloadImages(files ?? [])} disabled={!!zipping} className="p-press inline-flex min-h-11 items-center gap-2 whitespace-nowrap rounded-full border border-[var(--p-line)] px-3 text-xs font-semibold disabled:opacity-60 @md:px-4 @md:text-sm">
               <Download aria-hidden size={16} className="shrink-0" />
               {zipping ?? "Descargar todas"}
             </button>
@@ -354,7 +364,7 @@ export default function MediaLibrary({ tenant, kind, onPick, pickedUrl }: { tena
             <div className="flex flex-wrap items-center gap-3 border-b border-[var(--p-line)] bg-[var(--p-brand-soft)] px-4 py-2 text-sm">
               <span className="font-semibold">{selected.size} {selected.size === 1 ? "seleccionado" : "seleccionados"}</span>
               {isImage && (
-                <button type="button" onClick={() => downloadZip((files ?? []).filter((f) => selected.has(f.id)))} disabled={!!zipping} className="p-press rounded-full bg-[var(--p-surface)] px-3 py-1 text-xs font-semibold ring-1 ring-[var(--p-line)] disabled:opacity-60">
+                <button type="button" onClick={() => downloadImages((files ?? []).filter((f) => selected.has(f.id)))} disabled={!!zipping} className="p-press rounded-full bg-[var(--p-surface)] px-3 py-1 text-xs font-semibold ring-1 ring-[var(--p-line)] disabled:opacity-60">
                   {zipping ?? "⬇ Descargar"}
                 </button>
               )}
@@ -402,7 +412,7 @@ export default function MediaLibrary({ tenant, kind, onPick, pickedUrl }: { tena
                 <th scope="col" className={`${th} hidden w-28 @min-[820px]:table-cell`}>
                   Referencias
                 </th>
-                <th scope="col" className={`hidden px-2 py-2.5 @min-[480px]:table-cell ${isImage ? "w-34" : "w-28"}`}>
+                <th scope="col" className={`px-2 py-2.5 ${isImage ? "w-16 @min-[480px]:w-40" : "hidden w-28 @min-[480px]:table-cell"}`}>
                   <span className="sr-only">Acciones</span>
                 </th>
               </tr>
@@ -457,8 +467,13 @@ export default function MediaLibrary({ tenant, kind, onPick, pickedUrl }: { tena
                     <td className="hidden px-3 py-2 text-right align-middle tabular-nums text-[var(--p-muted)] @min-[720px]:table-cell">{prettySize(f.size)}</td>
                     <td className="hidden px-3 py-2 align-middle text-[var(--p-muted)] @min-[820px]:table-cell">{refs > 0 ? `${refs} ${refs === 1 ? "producto" : "productos"}` : "—"}</td>
                     {/* En el móvil las acciones van en la vista previa (tocar el archivo) */}
-                    <td className="hidden px-2 py-2 text-right align-middle @min-[480px]:table-cell">
-                      <div className="flex justify-end gap-1 [&>button]:shrink-0">
+                    <td className={`px-2 py-2 align-middle ${isImage ? "" : "hidden @min-[480px]:table-cell"}`}>
+                      <div className="flex items-center justify-end gap-1 [&>button]:shrink-0 @max-[480px]:[&>button]:hidden">
+                        {isImage && (
+                          <a href={f.url} download={imageDownloadName(f)} title="Descargar" aria-label={`Descargar ${f.name}`} className="p-press grid size-11 shrink-0 place-items-center rounded-full text-[var(--p-muted)] hover:bg-black/[0.05] @min-[480px]:size-8">
+                            <Download size={16} aria-hidden />
+                          </a>
+                        )}
                         {isImage && (
                           <button type="button" onClick={() => setRename({ item: f, name: f.name, error: "" })} title="Renombrar imagen" aria-label={`Renombrar ${f.name}`} className="p-press flex size-8 items-center justify-center rounded-full text-[var(--p-ink)] hover:bg-[var(--p-brand-soft)]">
                             <Pencil size={16} aria-hidden />
@@ -566,22 +581,22 @@ export default function MediaLibrary({ tenant, kind, onPick, pickedUrl }: { tena
       {/* Vista previa a tamaño completo */}
       {preview && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4" role="dialog" aria-modal="true" aria-label={preview.name} onClick={() => setPreview(null)}>
-          <div className="max-h-full min-w-0 max-w-4xl overflow-y-auto rounded-2xl bg-[var(--p-surface)]" onClick={(e) => e.stopPropagation()}>
-            <div className="sticky top-0 z-10 flex justify-end px-2 pt-2">
+          <div className="grid h-full max-h-[52rem] w-full min-w-0 max-w-4xl grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden rounded-2xl bg-[var(--p-surface)]" onClick={(e) => e.stopPropagation()}>
+            <div className="flex justify-end px-2 pt-2">
               <button type="button" onClick={() => setPreview(null)} aria-label="Cerrar vista previa" className="p-press grid size-11 place-items-center rounded-full border border-[var(--p-line)] bg-[var(--p-surface)] text-[var(--p-ink)] shadow-sm hover:bg-[var(--p-brand-soft)]">
                 <X size={22} aria-hidden />
               </button>
             </div>
-            <div className="bg-neutral-100 p-3 sm:p-5">
+            <div className="min-h-0 overflow-hidden bg-neutral-100 p-3 sm:p-5">
               {isImage ? (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={preview.url} alt={preview.name} className="mx-auto block max-h-[80vh] w-auto max-w-full object-contain ring-1 ring-black/15" />
+                <img src={preview.url} alt={preview.name} className="block h-full w-full object-contain" />
               ) : (
-                <video src={preview.url} controls autoPlay className="mx-auto block max-h-[80vh] w-auto max-w-full" />
+                <video src={preview.url} controls autoPlay className="block h-full w-full object-contain" />
               )}
             </div>
             <div className="space-y-2 px-4 py-3 text-sm">
-              <span className="block min-w-0 break-all font-medium sm:truncate" title={preview.name}>
+              <span className="block min-w-0 truncate font-medium" title={preview.name}>
                 {preview.name}
               </span>
               <div className={`grid grid-cols-2 gap-2 ${isImage ? "sm:grid-cols-4" : ""}`}>
@@ -596,7 +611,7 @@ export default function MediaLibrary({ tenant, kind, onPick, pickedUrl }: { tena
                 {isImage && (
                   <a
                     href={preview.url}
-                    download={preview.name.replace(/\.(?:jpe?g|png|webp)$/i, "") + imageExtension(preview.mimeType)}
+                    download={imageDownloadName(preview)}
                     className="p-press inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full bg-[var(--p-brand)] px-3 text-xs font-semibold text-[var(--p-on-brand)]"
                   >
                     <Download size={15} aria-hidden /> Descargar
