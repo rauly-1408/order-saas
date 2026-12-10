@@ -200,43 +200,46 @@ export default function ImageEditor({ image, details, references, actions, onMet
         stepHistory(event.shiftKey ? 1 : -1);
       }
     }} className="fixed inset-0 z-50 grid grid-rows-[auto_minmax(0,1fr)] bg-[#141719] text-white [color-scheme:dark]">
-      <header className="flex flex-wrap items-center gap-2 border-b border-white/15 bg-[#202629] px-4 py-2">
-        <button ref={back} type="button" onClick={onClose} disabled={saving} className={button} aria-label="Cerrar editor"><ArrowLeft size={18} aria-hidden /></button>
-        <h2 className="min-w-0 flex-1 truncate font-semibold" title={image.name}>{image.name}</h2>
+      <header className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-2 border-b border-white/15 bg-[#202629] px-3 py-2 sm:grid-cols-[minmax(0,1fr)_auto_auto] sm:px-4">
+        <div className="flex min-w-0 items-center gap-2">
+          <button ref={back} type="button" onClick={onClose} disabled={saving} className={`${button} min-w-11 shrink-0`} aria-label="Cerrar editor"><ArrowLeft size={18} aria-hidden /></button>
+          <h2 className="min-w-0 flex-1 truncate font-semibold" title={image.name}>{image.name}</h2>
+        </div>
         <button type="button" onClick={() => void save("download")} disabled={!source || saving} className={button}>
           <Download size={17} aria-hidden /> {saving ? "Preparando…" : "Descargar"}
         </button>
         {hasChanges && (
-          <div className="flex gap-1">
-            <button type="button" className={button} disabled={saving || metadataBusy || history.index === 0} onClick={() => stepHistory(-1)} aria-label="Deshacer"><Undo2 size={17} aria-hidden /></button>
-            <button type="button" className={button} disabled={saving || metadataBusy || history.index === history.edits.length - 1} onClick={() => stepHistory(1)} aria-label="Rehacer"><Redo2 size={17} aria-hidden /></button>
-          </div>
-        )}
-        {hasChanges && (
-          <>
-            <button type="button" disabled={metadataBusy || saving} className={button} onClick={() => {
-              setHistory({ edits: [originalEdit], index: 0 });
-              setDraft(null);
-              setSaveMenu(false);
-              setError("");
-            }}>Descartar</button>
-            <div className="relative flex">
-              <button type={imageChanged ? "button" : "submit"} form="image-editor-metadata"
-                onClick={imageChanged ? () => void save("replace") : undefined}
-                disabled={saving || metadataBusy || !name.trim() || (imageChanged && !source)}
-                className={`${button} rounded-r-none bg-white text-slate-900`}>
-                {saving || metadataBusy ? "Guardando…" : "Guardar"}
-              </button>
-              <button type="button" aria-expanded={saveMenu} disabled={saving || metadataBusy || !source} onClick={() => setSaveMenu(open => !open)} className={`${button} rounded-l-none bg-white px-2 text-slate-900`} aria-label="Opciones de guardado">
-                <ChevronDown size={16} aria-hidden />
-              </button>
-              {saveMenu && (
-                <button type="button" disabled={saving || metadataBusy || !source} onClick={() => void save("copy")} className={`${button} absolute top-full right-0 z-10 mt-2 whitespace-nowrap bg-[#232a2e] shadow-lg`}>
-                  {saving ? "Guardando…" : "Guardar como nuevo"}
-                </button>
-              )}
+          <div className="col-span-2 flex items-center justify-between gap-2 border-t border-white/10 pt-2 sm:col-span-1 sm:justify-end sm:border-0 sm:pt-0">
+            <div className="flex gap-1">
+              <button type="button" className={`${button} min-w-11`} disabled={saving || metadataBusy || history.index === 0} onClick={() => stepHistory(-1)} aria-label="Deshacer"><Undo2 size={17} aria-hidden /></button>
+              <button type="button" className={`${button} min-w-11`} disabled={saving || metadataBusy || history.index === history.edits.length - 1} onClick={() => stepHistory(1)} aria-label="Rehacer"><Redo2 size={17} aria-hidden /></button>
             </div>
-          </>
+            <div className="flex items-center gap-1.5 sm:gap-2">
+              <button type="button" disabled={metadataBusy || saving} className={`${button} px-2 sm:px-3`} onClick={() => {
+                setHistory({ edits: [originalEdit], index: 0 });
+                setDraft(null);
+                setSaveMenu(false);
+                setError("");
+              }}>Descartar</button>
+              <div className="relative flex">
+                <button type={imageChanged ? "button" : "submit"} form="image-editor-metadata"
+                  onClick={imageChanged ? () => void save("replace") : undefined}
+                  disabled={saving || metadataBusy || !name.trim() || (imageChanged && !source)}
+                  aria-busy={saving || metadataBusy}
+                  className={`${button} rounded-r-none bg-white text-slate-900`}>
+                  Guardar
+                </button>
+                <button type="button" aria-expanded={saveMenu} disabled={saving || metadataBusy || !source} onClick={() => setSaveMenu(open => !open)} className={`${button} min-w-11 rounded-l-none bg-white px-2 text-slate-900`} aria-label="Opciones de guardado">
+                  <ChevronDown size={16} aria-hidden />
+                </button>
+                {saveMenu && (
+                  <button type="button" disabled={saving || metadataBusy || !source} onClick={() => void save("copy")} className={`${button} absolute top-full right-0 z-10 mt-2 whitespace-nowrap bg-[#232a2e] shadow-lg`}>
+                    {saving ? "Guardando…" : "Guardar como nuevo"}
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
         )}
       </header>
       <div className="grid min-h-0 grid-rows-[minmax(0,1fr)_auto] md:grid-cols-[minmax(0,1fr)_21rem] md:grid-rows-1">
