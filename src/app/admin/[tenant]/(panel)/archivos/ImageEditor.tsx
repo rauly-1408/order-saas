@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, ChevronDown, CircleAlert, Crop, Download, FlipHorizontal, FlipVertical, Lock, LockOpen, Maximize2, RotateCcw, RotateCw } from "lucide-react";
+import { ArrowLeft, ChevronDown, CircleAlert, Crop, Download, FlipHorizontal, FlipVertical, Lock, LockOpen, Maximize2, Redo2, Undo2, RotateCcw, RotateCw } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { MAX_IMAGE_SIDE, type MediaItem } from "@/app/lib/media";
 
@@ -13,26 +13,52 @@ const ratios = [
   { label: "16:9", value: 16 / 9 },
 ];
 const initial = { ratio: 0, turns: 0, zoom: 1, x: 50, y: 50, portrait: false, flipX: false, flipY: false, freeRatio: 1 };
+type ImageEdit = { settings: typeof initial; resize: { width: number; height: number } | null };
+const originalEdit: ImageEdit = { settings: initial, resize: null };
 const button = "p-press inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-white/15 px-3 text-sm font-medium disabled:opacity-50";
 
-export default function ImageEditor({ image, details, references, actions, onMetadata, onDelete, onClose }: {
+export default function ImageEditor({ image, details, references, actions, onMetadata, onSaveCopy, onDelete, onClose }: {
   image: MediaItem;
   details: string;
   references: string[];
   actions: ReactNode;
   onClose: () => void;
   onMetadata: (name: string, altText: string) => Promise<void>;
+  onSaveCopy: (file: File, altText: string) => Promise<void>;
   onDelete: () => void;
 }) {
   const [name, setName] = useState(image.name);
   const [altText, setAltText] = useState(image.altText ?? "");
   const [metadataBusy, setMetadataBusy] = useState(false);
-  const [settings, setSettings] = useState(initial);
+  const metadataChanged = name.trim() !== image.name || altText.trim() !== (image.altText ?? "");
+  const [history, setHistory] = useState({ edits: [originalEdit], index: 0 });
+  const { settings, resize } = history.edits[history.index];
+  const imageChanged = JSON.stringify(history.edits[history.index]) !== JSON.stringify(originalEdit);
+  const hasChanges = metadataChanged || imageChanged;
+  const [saveMenu, setSaveMenu] = useState(false);
+
+  function updateImage(update: (edit: ImageEdit) => ImageEdit) {
+    setHistory(current => {
+      const previous = current.edits[current.index];
+      const next = update(previous);
+      if (JSON.stringify(previous) === JSON.stringify(next)) return current;
+      const edits = [...current.edits.slice(0, current.index + 1), next].slice(-100);
+      return { edits, index: edits.length - 1 };
+    });
+  }
+
+  function setSettings(update: typeof initial | ((settings: typeof initial) => typeof initial)) {
+    updateImage(current => ({ ...current, settings: typeof update === "function" ? update(current.settings) : update }));
+  }
+
+  function stepHistory(direction: -1 | 1) {
+    setDraft(null);
+    setHistory(current => ({ ...current, index: Math.min(current.edits.length - 1, Math.max(0, current.index + direction)) }));
+  }
   const [source, setSource] = useState<HTMLImageElement | null>(null);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
   const [dimensions, setDimensions] = useState({ width: 0, height: 0 });
-  const [resize, setResize] = useState<{ width: number; height: number } | null>(null);
   const [draft, setDraft] = useState<{ width: string; height: string } | null>(null);
   const [locked, setLocked] = useState(true);
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -88,7 +114,7 @@ export default function ImageEditor({ image, details, references, actions, onMet
     });
   }
 
-  async function save() {
+  async function save(asCopy = false) {
     const target = canvas.current;
     if (!source || !target || saveInProgress.current) return;
     saveInProgress.current = true;
@@ -97,11 +123,16 @@ export default function ImageEditor({ image, details, references, actions, onMet
     try {
       const blob = await new Promise<Blob | null>(resolve => target.toBlob(resolve, "image/png"));
       if (!blob) throw new Error("No se pudo preparar la imagen.");
-      const name = image.name.replace(/\.[^.]+$/, "");
+      const fileName = (name.trim() || image.name).replace(/\.[^.]+$/, "") || "imagen";
+      if (asCopy) {
+        await onSaveCopy(new File([blob], `${fileName.slice(0, 105)} - copia.png`, { type: blob.type }), altText.trim());
+        setSaveMenu(false);
+        return;
+      }
       const link = document.createElement("a");
       const url = URL.createObjectURL(blob);
       link.href = url;
-      link.download = `${name}.png`;
+      link.download = `${fileName}.png`;
       link.click();
       setTimeout(() => URL.revokeObjectURL(url), 10_000);
     } catch (reason) {
@@ -116,12 +147,45 @@ export default function ImageEditor({ image, details, references, actions, onMet
     <div role="dialog" aria-modal="true" aria-label="Editar imagen" onKeyDown={(event) => {
       if (event.key === "Escape" && !saving) onClose();
     }} className="fixed inset-0 z-50 grid grid-rows-[auto_minmax(0,1fr)] bg-[#141719] text-white [color-scheme:dark]">
-      <header className="flex items-center gap-3 border-b border-white/15 bg-[#202629] px-4 py-2">
+      <header className="flex flex-wrap items-center gap-2 border-b border-white/15 bg-[#202629] px-4 py-2">
         <button ref={back} type="button" onClick={onClose} disabled={saving} className={button} aria-label="Cerrar editor"><ArrowLeft size={18} aria-hidden /></button>
         <h2 className="min-w-0 flex-1 truncate font-semibold" title={image.name}>{image.name}</h2>
         <button type="button" onClick={() => void save()} disabled={!source || saving} className={button}>
           <Download size={17} aria-hidden /> {saving ? "Preparando…" : "Descargar"}
         </button>
+        {(history.index > 0 || history.index < history.edits.length - 1) && (
+          <div className="flex gap-1">
+            <button type="button" className={button} disabled={saving || history.index === 0} onClick={() => stepHistory(-1)} aria-label="Deshacer"><Undo2 size={17} aria-hidden /></button>
+            <button type="button" className={button} disabled={saving || history.index === history.edits.length - 1} onClick={() => stepHistory(1)} aria-label="Rehacer"><Redo2 size={17} aria-hidden /></button>
+          </div>
+        )}
+        {hasChanges && (
+          <>
+            <button type="button" disabled={metadataBusy || saving} className={button} onClick={() => {
+              setHistory({ edits: [originalEdit], index: 0 });
+              setDraft(null);
+              setSaveMenu(false);
+              setName(image.name);
+              setAltText(image.altText ?? "");
+              setError("");
+            }}>Descartar</button>
+            <div className="relative flex">
+              {metadataChanged && (
+                <button type="submit" form="image-editor-metadata" disabled={saving || metadataBusy || !name.trim()} className={`${button} rounded-r-none bg-white text-slate-900`}>
+                  {metadataBusy ? "Guardando…" : "Guardar"}
+                </button>
+              )}
+              <button type="button" aria-expanded={saveMenu} disabled={saving || metadataBusy || !source} onClick={() => setSaveMenu(open => !open)} className={`${button} bg-white text-slate-900 ${metadataChanged ? "rounded-l-none" : ""}`} aria-label="Opciones de guardado">
+                {!metadataChanged && "Guardar"} <ChevronDown size={16} aria-hidden />
+              </button>
+              {saveMenu && (
+                <button type="button" disabled={saving || metadataBusy || !source} onClick={() => void save(true)} className={`${button} absolute top-full right-0 z-10 mt-2 whitespace-nowrap bg-[#232a2e] shadow-lg`}>
+                  {saving ? "Guardando…" : "Guardar como nuevo"}
+                </button>
+              )}
+            </div>
+          </>
+        )}
       </header>
       <div className="grid min-h-0 grid-rows-[minmax(0,1fr)_auto] md:grid-cols-[minmax(0,1fr)_21rem] md:grid-rows-1">
         <div className="grid min-h-0 min-w-0 place-items-center overflow-hidden bg-[#141719] bg-[linear-gradient(#ffffff08_1px,transparent_1px),linear-gradient(90deg,#ffffff08_1px,transparent_1px)] bg-size-[32px_32px] p-4 md:p-10">
@@ -131,9 +195,9 @@ export default function ImageEditor({ image, details, references, actions, onMet
         <aside className="max-h-[45dvh] space-y-3 overflow-y-auto border-t border-white/15 bg-[#1a1f22] p-3 md:p-5 md:max-h-full md:border-t-0 md:border-l" aria-label="Herramientas de imagen">
           <section aria-label="Información del archivo" className="rounded-xl border border-white/15 bg-[#232a2e] px-4 py-3">
             <h3 className="text-sm font-semibold"><CircleAlert size={16} aria-hidden className="mr-2 inline" />Información</h3>
-            <form className="mt-3 space-y-2" onSubmit={async event => {
+            <form id="image-editor-metadata" className="mt-3 space-y-2" onSubmit={async event => {
               event.preventDefault();
-              if (metadataBusy || !name.trim()) return;
+              if (metadataBusy || !metadataChanged || !name.trim()) return;
               setMetadataBusy(true);
               setError("");
               try {
@@ -150,9 +214,8 @@ export default function ImageEditor({ image, details, references, actions, onMet
                 <input required maxLength={120} value={name} onChange={event => setName(event.target.value)} className="mt-1 w-full rounded-lg border border-white/15 bg-[#141719] p-2 text-sm" />
               </label>
               <label className="block text-xs font-semibold">Texto alternativo
-                <textarea maxLength={500} value={altText} onChange={event => setAltText(event.target.value)} className="mt-1 w-full rounded-lg border border-white/15 bg-[#141719] p-2 text-sm" />
+                <textarea maxLength={500} value={altText} onChange={event => setAltText(event.target.value)} className="mt-1 w-full rounded-lg border border-slate-300! bg-white! p-2 text-sm text-slate-900! [color-scheme:light]" />
               </label>
-              <button type="submit" className={button} disabled={metadataBusy || !name.trim() || (name.trim() === image.name && altText.trim() === (image.altText ?? ""))}>Guardar información</button>
             </form>
             <p className="mt-3 text-xs font-semibold">Detalles</p>
             <p className="mt-1 text-xs text-white/65">{details}</p>
@@ -213,7 +276,7 @@ export default function ImageEditor({ image, details, references, actions, onMet
                 <button type="button" className={button} aria-label="Bloquear proporción" aria-pressed={locked} onClick={() => setLocked(value => !value)}>{locked ? <Lock size={15} /> : <LockOpen size={15} />}</button>
                 <label className="text-xs">Alto (px)<input type="number" min={1} max={MAX_IMAGE_SIDE} value={heightInput} onChange={event => changeDimension("height", event.target.value)} className="mt-1 w-full rounded-lg border border-white/15 bg-[#141719] p-2" /></label>
               </div>
-              <button type="button" disabled={!draft || !validSize || saving || !source} className={`${button} w-full`} onClick={() => { setResize({ width: Number(widthInput), height: Number(heightInput) }); setDraft(null); }}>Aplicar</button>
+              <button type="button" disabled={!draft || !validSize || saving || !source} className={`${button} w-full`} onClick={() => { updateImage(current => ({ ...current, resize: { width: Number(widthInput), height: Number(heightInput) } })); setDraft(null); }}>Aplicar</button>
             </div>
           </details>
           {source && error && <p role="alert" className="mt-3 text-sm text-[var(--p-accent)]">{error}</p>}
