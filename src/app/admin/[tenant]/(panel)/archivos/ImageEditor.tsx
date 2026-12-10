@@ -1,7 +1,7 @@
 "use client";
 
 import { RotateCcw, RotateCw, X } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { MAX_IMAGE_SIDE, type MediaItem } from "@/app/lib/media";
 
 const ratios = [
@@ -13,8 +13,11 @@ const ratios = [
 const initial = { ratio: 0, turns: 0, zoom: 1, x: 50, y: 50, size: 0 };
 const button = "p-press inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-[var(--p-line)] px-3 text-sm font-medium disabled:opacity-50";
 
-export default function ImageEditor({ image, onClose, onSave }: {
+export default function ImageEditor({ image, details, references, actions, onClose, onSave }: {
   image: MediaItem;
+  details: string;
+  references: string[];
+  actions: ReactNode;
   onClose: () => void;
   onSave: (file: File) => Promise<void>;
 }) {
@@ -82,7 +85,7 @@ export default function ImageEditor({ image, onClose, onSave }: {
   return (
     <div role="dialog" aria-modal="true" aria-label="Editar imagen" onKeyDown={(event) => {
       if (event.key === "Escape" && !saving) onClose();
-    }} className="fixed inset-0 z-[65] grid grid-rows-[auto_minmax(0,1fr)] bg-[var(--p-surface)] text-[var(--p-ink)]">
+    }} className="fixed inset-0 z-50 grid grid-rows-[auto_minmax(0,1fr)] bg-[var(--p-surface)] text-[var(--p-ink)]">
       <header className="flex items-center gap-3 border-b border-[var(--p-line)] px-4 py-2">
         <button ref={back} type="button" onClick={onClose} disabled={saving} className={button} aria-label="Cerrar editor"><X size={18} aria-hidden /></button>
         <div className="min-w-0 flex-1">
@@ -94,11 +97,17 @@ export default function ImageEditor({ image, onClose, onSave }: {
         </button>
       </header>
       <div className="grid min-h-0 grid-rows-[minmax(0,1fr)_auto] md:grid-cols-[minmax(0,1fr)_19rem] md:grid-rows-1">
-        <div className="grid min-h-0 min-w-0 place-items-center overflow-hidden bg-[var(--p-bg)] p-3 md:p-8">
+        <div className="grid min-h-0 min-w-0 place-items-center overflow-hidden bg-[#182620] p-3 md:p-8">
           {source ? <canvas ref={canvas} aria-label="Vista previa de la imagen editada" className="block h-auto max-h-full w-auto max-w-full object-contain" /> :
-            <p role="status" className="text-sm text-[var(--p-muted)]">{error || "Cargando imagen…"}</p>}
+            <p role="status" className="text-sm text-white/80">{error || "Cargando imagen…"}</p>}
         </div>
         <aside className="max-h-[45dvh] overflow-y-auto border-t border-[var(--p-line)] p-4 md:max-h-full md:border-t-0 md:border-l" aria-label="Herramientas de imagen">
+          <section aria-label="Información del archivo" className="mb-4 rounded-xl border border-[var(--p-line)] px-3 py-2">
+            <h3 className="break-words text-sm font-semibold">{image.name}</h3>
+            <p className="mt-1 text-xs text-[var(--p-muted)]">{details}</p>
+            <p className="mt-1 break-words text-xs text-[var(--p-muted)]">{references.length ? `Usado en ${references.join(", ")}` : "Sin productos vinculados"}</p>
+            <fieldset disabled={saving} className="mt-2 grid grid-cols-2 gap-x-3 border-t border-[var(--p-line)]">{actions}</fieldset>
+          </section>
           <fieldset disabled={saving || !source} className="space-y-4">
             <div>
               <p className="mb-2 text-sm font-semibold">Formato</p>
