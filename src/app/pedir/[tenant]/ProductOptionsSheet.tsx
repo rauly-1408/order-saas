@@ -154,8 +154,10 @@ export default function ProductOptionsSheet({ product, onClose, onAdd, lang = "e
         >
           {!photo && <span aria-hidden className="absolute left-1/2 top-2.5 h-1.5 w-10 -translate-x-1/2 rounded-full bg-[var(--text-secondary)] opacity-30 sm:hidden" />}
           <div className="min-w-0 flex-1">
-            <h2 ref={titleRef} className="text-[20px] font-bold leading-tight tracking-[-0.01em] [text-wrap:balance]">{product.name}</h2>
-            <p className="mt-1 text-[17px] font-bold tabular-nums text-[var(--brand-secondary)]">{euros(product.basePriceCents)}</p>
+            <div className={withQty ? "flex items-baseline justify-between gap-3 sm:block" : undefined}>
+              <h2 ref={titleRef} className="min-w-0 wrap-break-word text-[20px] font-bold leading-tight tracking-[-0.01em] [text-wrap:balance]">{product.name}</h2>
+              <p className={`text-[17px] font-bold tabular-nums text-[var(--brand-secondary)] ${withQty ? "shrink-0 whitespace-nowrap text-right sm:mt-1 sm:text-left" : "mt-1"}`}>{euros(product.basePriceCents)}</p>
+            </div>
             {product.dietTags && product.dietTags.length > 0 && (
               <p className="mt-2 flex flex-wrap gap-1.5">
                 {product.dietTags.map((tag) => (
