@@ -589,20 +589,22 @@ export default function MediaLibrary({ tenant, kind, onPick, pickedUrl }: { tena
           references={preview.usedBy ?? []}
           actions={
             <>
-              <button type="button" onClick={() => setRename({ item: preview, name: preview.name, error: "" })} className="min-h-11 text-left text-sm font-medium">Renombrar</button>
               <button type="button" onClick={() => copy(preview)} className="min-h-11 text-left text-sm font-medium">{copied === preview.id ? "Copiado" : "Copiar enlace"}</button>
-              <a href={preview.url} download={imageDownloadName(preview)} className="flex min-h-11 items-center gap-2 text-sm font-medium"><Download size={15} aria-hidden /> Descargar</a>
-              <button type="button" onClick={() => remove(preview)} className="min-h-11 text-left text-sm font-medium text-[var(--p-accent)]">Eliminar</button>
             </>
           }
-          onSave={async (file) => {
-            const saved = await uploadOne(file, 0, () => {});
-            if (!saved) throw new Error("No se pudo guardar la copia.");
-            setFiles(current => [saved, ...(current ?? []).filter(item => item.id !== saved.id)]);
-            setPage(0);
-            setQuery("");
-            setPreview(saved);
+          onMetadata={async (name, altText) => {
+            const response = await fetch(`${api}?id=${encodeURIComponent(preview.id)}`, {
+              method: "PATCH",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ name, altText }),
+            });
+            const result = await response.json();
+            if (!response.ok) throw new Error(result.error ?? "No se pudo guardar la información.");
+            setFiles(current => current?.map(file => file.id === preview.id ? { ...file, name: result.name, altText: result.altText } : file) ?? null);
+            setPreview(current => current?.id === preview.id ? { ...current, name: result.name, altText: result.altText } : current);
+            flash("Información guardada");
           }}
+          onDelete={() => remove(preview)}
         />
       )}
       {/* Vista previa a tamaño completo */}

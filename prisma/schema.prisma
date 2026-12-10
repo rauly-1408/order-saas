@@ -1348,6 +1348,7 @@ model MediaFile {
 
   kind     String // IMAGE | VIDEO
   name     String
+  altText  String?
   mimeType String
   size     Int
   width    Int     @default(0)

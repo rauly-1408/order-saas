@@ -6,7 +6,7 @@ export const MAX_VIDEO_BYTES = 200 * 1024 * 1024; // 200 MB
 export const VIDEO_TYPES = ["video/mp4", "video/webm", "video/quicktime"];
 
 export type MediaKind = "IMAGE" | "VIDEO";
-export type MediaItem = { id: string; kind: MediaKind; name: string; mimeType: string; size: number; width: number; height: number; url: string; createdAt: string };
+export type MediaItem = { id: string; kind: MediaKind; name: string; altText?: string | null; mimeType: string; size: number; width: number; height: number; url: string; createdAt: string };
 
 // URL pública de una imagen guardada en la base de datos (inmutable: el id no cambia).
 export const imageUrl = (tenantSlug: string, id: string) => `/api/media/${tenantSlug}/${id}`;
