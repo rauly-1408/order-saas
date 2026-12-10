@@ -70,6 +70,8 @@ export default function ProductOptionsSheet({ product, onClose, onAdd, lang = "e
   const groups = product.modifierGroups;
   const [selection, setSelection] = useState<Record<string, string[]>>(() => initialSelection(groups));
   const [error, setError] = useState("");
+  const [invalidGroupId, setInvalidGroupId] = useState<string | null>(null);
+  const requiredHeadings = useRef(new Map<string, HTMLHeadingElement>());
   // Grupos plegables (extras opcionales) que el cliente ha desplegado.
   const [open, setOpen] = useState<Record<string, boolean>>({});
 
@@ -92,6 +94,7 @@ export default function ProductOptionsSheet({ product, onClose, onAdd, lang = "e
 
   function toggle(group: MenuModifierGroup, optionId: string) {
     setError("");
+    setInvalidGroupId(null);
     setSelection((prev) => {
       const current = prev[group.id] ?? [];
       // Elección única obligatoria (pan, guarnición): se comporta como radio.
@@ -106,7 +109,14 @@ export default function ProductOptionsSheet({ product, onClose, onAdd, lang = "e
   function handleAdd() {
     const err = validateSelection(groups, selection);
     if (err) {
+      const invalid = groups.find(group => validateSelection([group], selection));
+      const heading = withQty && invalid ? requiredHeadings.current.get(invalid.id) : undefined;
       setError(optionError(err, lang));
+      setInvalidGroupId(heading && invalid ? invalid.id : null);
+      if (heading) {
+        heading.focus({ preventScroll: true });
+        heading.scrollIntoView({ block: "start" });
+      }
       return;
     }
     onAdd({ optionIds: Object.values(selection).flat(), modifiers, unitPriceCents, quantity: withQty ? qty : 1, ...(withNote && note.trim() && { note: note.trim().slice(0, 120) }) });
@@ -118,7 +128,7 @@ export default function ProductOptionsSheet({ product, onClose, onAdd, lang = "e
 
       <div ref={setPanel} className="relative flex max-h-[92dvh] w-full max-w-lg flex-col overflow-hidden p-rise rounded-t-[28px] bg-[var(--surface-0)] text-[var(--text-primary)] shadow-2xl will-change-transform sm:rounded-[28px]">
         {/* Foto, descripción y opciones se desplazan juntos: en móviles pequeños queda sitio para elegir */}
-        <div ref={scroller} className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain [--product-photo-height:min(36dvh,100vw)]">
+        <div ref={scroller} className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain [--product-photo-height:min(30dvh,100vw)]">
         <div
           aria-hidden={!compact}
           className={`sticky top-0 z-20 -mb-14 flex h-14 items-center gap-3 border-b border-[var(--border)] bg-[var(--surface-0)] px-5 shadow-[0_6px_16px_-12px_rgba(0,0,0,0.35)] transition-[opacity,transform] duration-200 ${compact ? "translate-y-0 opacity-100" : "pointer-events-none -translate-y-2 opacity-0"}`}
@@ -155,7 +165,7 @@ export default function ProductOptionsSheet({ product, onClose, onAdd, lang = "e
           onPointerMove={photo ? undefined : dragMove}
           onPointerUp={photo ? undefined : dragUp}
           onPointerCancel={photo ? undefined : dragCancel}
-          className={`relative flex items-start gap-3 border-b border-[var(--border)] p-5 ${photo ? "pt-4" : "touch-none pt-7 sm:touch-auto sm:pt-5"}`}
+          className={`relative flex items-start gap-3 border-b border-[var(--border)] p-5 ${photo ? "py-3 sm:pb-5 sm:pt-4" : "touch-none pt-7 sm:touch-auto sm:pt-5"}`}
         >
           {!photo && <span aria-hidden className="absolute left-1/2 top-2.5 h-1.5 w-10 -translate-x-1/2 rounded-full bg-[var(--text-secondary)] opacity-30 sm:hidden" />}
           <div className="min-w-0 flex-1">
@@ -180,10 +190,10 @@ export default function ProductOptionsSheet({ product, onClose, onAdd, lang = "e
             {product.description && (
               <p className="mt-2 text-[14px] leading-relaxed text-[var(--text-secondary)] [text-wrap:pretty]">{product.description}</p>
             )}
-            {/* «Puede contener»: cada alérgeno con su icono y su nombre */}
+            {/* La lista incluye alérgenos declarados y de los ingredientes. */}
             {product.allergenKeys && product.allergenKeys.length > 0 ? (
               <div className="mt-3">
-                <p className="text-[12px] font-semibold uppercase tracking-[0.06em] text-[var(--text-secondary)]">{T.mayContain}</p>
+                <p className="text-[12px] font-semibold uppercase tracking-[0.06em] text-[var(--text-secondary)]">{T.allergens}</p>
                 <ul className="mt-1.5 grid grid-cols-2 gap-x-3 gap-y-1.5">
                   {product.allergenKeys.map((a) => (
                     <li key={a} className="flex min-w-0 items-center gap-2 text-[13px]">
@@ -215,7 +225,7 @@ export default function ProductOptionsSheet({ product, onClose, onAdd, lang = "e
             </button>
           )}
         </header>
-        <div className={groups.length ? "space-y-6 p-5" : "hidden"}>
+        <div className={groups.length ? `space-y-6 p-5 ${withQty ? "max-sm:pt-3" : ""}` : "hidden"}>
           {groups.map((group) => {
             const chosen = selection[group.id] ?? [];
             const multi = group.maxSelect > 1;
@@ -313,11 +323,19 @@ export default function ProductOptionsSheet({ product, onClose, onAdd, lang = "e
             return (
               <section key={group.id}>
                 <div className="mb-2 flex items-baseline justify-between gap-2">
-                  <h3 className="text-[15px] font-bold">{group.name}</h3>
+                  <h3
+                    ref={node => {
+                      if (node) requiredHeadings.current.set(group.id, node);
+                      else requiredHeadings.current.delete(group.id);
+                    }}
+                    tabIndex={-1}
+                    className="scroll-mt-16 text-[15px] font-bold"
+                  >{group.name}</h3>
                   <span className="text-xs text-[var(--text-secondary)]">
                     {group.isRequired ? T.required : multi ? T.optionalMulti : T.optional}
                   </span>
                 </div>
+                {invalidGroupId === group.id && error && <p className="mb-2 text-sm text-red-600" role="alert">{error}</p>}
                 <div className={multi ? "flex flex-wrap gap-2" : "space-y-2"}>
                   {group.options.map((option) => {
                     const selected = chosen.includes(option.id);
@@ -387,7 +405,7 @@ export default function ProductOptionsSheet({ product, onClose, onAdd, lang = "e
         </div>
 
         <footer className="border-t border-[var(--border)] p-4 pb-[max(16px,env(safe-area-inset-bottom))]">
-          {error && <p className="mb-2 text-sm text-red-600" role="alert">{error}</p>}
+          {error && !invalidGroupId && <p className="mb-2 text-sm text-red-600" role="alert">{error}</p>}
           <div className="flex items-center gap-3">
             {withQty && (
               <div className="flex shrink-0 items-center rounded-full border border-[var(--border)]" role="group" aria-label={T.quantity}>
