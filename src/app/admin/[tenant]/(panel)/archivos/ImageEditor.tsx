@@ -270,9 +270,9 @@ export default function ImageEditor({ image, details, references, actions, onMet
             </summary>
             <div className="space-y-3 border-t border-white/15 p-4">
               <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-end gap-2">
-                <label className="text-xs">Ancho (px)<input type="number" min={1} max={MAX_IMAGE_SIDE} value={widthInput} onChange={event => changeDimension("width", event.target.value)} className="mt-1 w-full rounded-lg border border-white/15 bg-[#141719] p-2" /></label>
+                <label className="text-xs">Ancho (px)<input type="number" min={1} max={MAX_IMAGE_SIDE} value={widthInput} onChange={event => changeDimension("width", event.target.value)} className="mt-1 w-full rounded-lg border border-[var(--p-line)]! bg-[var(--p-bg)]! p-2 text-base font-normal text-[var(--p-ink)]! [color-scheme:light]" /></label>
                 <button type="button" className={button} aria-label="Bloquear proporción" aria-pressed={locked} onClick={() => setLocked(value => !value)}>{locked ? <Lock size={15} /> : <LockOpen size={15} />}</button>
-                <label className="text-xs">Alto (px)<input type="number" min={1} max={MAX_IMAGE_SIDE} value={heightInput} onChange={event => changeDimension("height", event.target.value)} className="mt-1 w-full rounded-lg border border-white/15 bg-[#141719] p-2" /></label>
+                <label className="text-xs">Alto (px)<input type="number" min={1} max={MAX_IMAGE_SIDE} value={heightInput} onChange={event => changeDimension("height", event.target.value)} className="mt-1 w-full rounded-lg border border-[var(--p-line)]! bg-[var(--p-bg)]! p-2 text-base font-normal text-[var(--p-ink)]! [color-scheme:light]" /></label>
               </div>
               <button type="button" disabled={!draft || !validSize || saving || !source} className={`${button} w-full`} onClick={() => { updateImage(current => ({ ...current, resize: { width: Number(widthInput), height: Number(heightInput) } })); setDraft(null); }}>Aplicar</button>
             </div>
