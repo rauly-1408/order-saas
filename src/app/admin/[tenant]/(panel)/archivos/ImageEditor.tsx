@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, ChevronDown, CircleAlert, Crop, Download, FlipHorizontal, FlipVertical, Lock, LockOpen, Maximize2, Redo2, Undo2, RotateCcw, RotateCw } from "lucide-react";
+import { ArrowLeft, ChevronDown, CircleAlert, Crop, Download, FlipHorizontal, FlipVertical, Lock, LockOpen, Maximize2, Redo2, Undo2, RotateCcw, RotateCw, Save } from "lucide-react";
 import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
 import { MAX_IMAGE_SIDE, type MediaItem } from "@/app/lib/media";
 
@@ -205,8 +205,8 @@ export default function ImageEditor({ image, details, references, actions, onMet
           <button ref={back} type="button" onClick={onClose} disabled={saving} className={`${button} min-w-11 shrink-0`} aria-label="Cerrar editor"><ArrowLeft size={18} aria-hidden /></button>
           <h2 className="min-w-0 flex-1 truncate font-semibold" title={image.name}>{image.name}</h2>
         </div>
-        <button type="button" onClick={() => void save("download")} disabled={!source || saving} className={button}>
-          <Download size={17} aria-hidden /> {saving ? "Preparando…" : "Descargar"}
+        <button type="button" onClick={() => void save("download")} disabled={!source || saving} className={`${button} min-w-11`} aria-label="Descargar" title="Descargar">
+          <Download size={17} aria-hidden /> <span className="hidden sm:inline">{saving ? "Preparando…" : "Descargar"}</span>
         </button>
         {hasChanges && (
           <div className="col-span-2 flex items-center justify-between gap-2 border-t border-white/10 pt-2 sm:col-span-1 sm:justify-end sm:border-0 sm:pt-0">
@@ -226,8 +226,10 @@ export default function ImageEditor({ image, details, references, actions, onMet
                   onClick={imageChanged ? () => void save("replace") : undefined}
                   disabled={saving || metadataBusy || !name.trim() || (imageChanged && !source)}
                   aria-busy={saving || metadataBusy}
-                  className={`${button} rounded-r-none bg-white text-slate-900`}>
-                  Guardar
+                  aria-label="Guardar" title="Guardar"
+                  className={`${button} min-w-11 rounded-r-none bg-white text-slate-900`}>
+                  <Save size={17} aria-hidden className="sm:hidden" />
+                  <span className="hidden sm:inline">Guardar</span>
                 </button>
                 <button type="button" aria-expanded={saveMenu} disabled={saving || metadataBusy || !source} onClick={() => setSaveMenu(open => !open)} className={`${button} min-w-11 rounded-l-none bg-white px-2 text-slate-900`} aria-label="Opciones de guardado">
                   <ChevronDown size={16} aria-hidden />
