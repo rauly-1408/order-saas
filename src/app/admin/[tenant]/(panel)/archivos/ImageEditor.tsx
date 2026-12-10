@@ -144,6 +144,10 @@ export default function ImageEditor({ image, details, references, actions, onMet
   return (
     <div role="dialog" aria-modal="true" aria-label="Editar imagen" onKeyDown={(event) => {
       if (event.key === "Escape" && !saving) onClose();
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "z" && !saving && !metadataBusy) {
+        event.preventDefault();
+        stepHistory(event.shiftKey ? 1 : -1);
+      }
     }} className="fixed inset-0 z-50 grid grid-rows-[auto_minmax(0,1fr)] bg-[#141719] text-white [color-scheme:dark]">
       <header className="flex flex-wrap items-center gap-2 border-b border-white/15 bg-[#202629] px-4 py-2">
         <button ref={back} type="button" onClick={onClose} disabled={saving} className={button} aria-label="Cerrar editor"><ArrowLeft size={18} aria-hidden /></button>
@@ -151,7 +155,7 @@ export default function ImageEditor({ image, details, references, actions, onMet
         <button type="button" onClick={() => void save()} disabled={!source || saving} className={button}>
           <Download size={17} aria-hidden /> {saving ? "Preparando…" : "Descargar"}
         </button>
-        {(
+        {hasChanges && (
           <div className="flex gap-1">
             <button type="button" className={button} disabled={saving || metadataBusy || history.index === 0} onClick={() => stepHistory(-1)} aria-label="Deshacer"><Undo2 size={17} aria-hidden /></button>
             <button type="button" className={button} disabled={saving || metadataBusy || history.index === history.edits.length - 1} onClick={() => stepHistory(1)} aria-label="Rehacer"><Redo2 size={17} aria-hidden /></button>
@@ -208,7 +212,7 @@ export default function ImageEditor({ image, details, references, actions, onMet
                 <input required maxLength={120} value={name} disabled={metadataBusy || saving} onChange={event => { const name = event.target.value; updateImage(current => ({ ...current, name })); }} className="mt-1 w-full rounded-lg border border-white/15 bg-[#141719] p-2 text-sm" />
               </label>
               <label className="block text-xs font-semibold">Texto alternativo
-                <textarea maxLength={500} value={altText} disabled={metadataBusy || saving} onChange={event => { const altText = event.target.value; updateImage(current => ({ ...current, altText })); }} className="mt-1 w-full rounded-lg border border-slate-300! bg-white! p-2 text-sm text-slate-900! [color-scheme:light]" />
+                <textarea maxLength={500} value={altText} disabled={metadataBusy || saving} onChange={event => { const altText = event.target.value; updateImage(current => ({ ...current, altText })); }} className="mt-1 w-full rounded-lg border border-[var(--p-line)]! bg-[var(--p-bg)]! p-2 text-sm font-normal text-[var(--p-ink)]! [color-scheme:light]" />
               </label>
             </form>
             <p className="mt-3 text-xs font-semibold">Detalles</p>
