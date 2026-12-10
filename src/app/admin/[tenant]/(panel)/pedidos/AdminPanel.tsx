@@ -510,7 +510,7 @@ export default function AdminPanel({ tenant, perms = ALL_PERMS, newOrder = null 
                   <div className="mt-3 space-y-1 border-t border-black/10 pt-3"><p>Pedido: Sala · Mesa {r.tableName}</p><p>Servido: {new Date(r.servedAt ?? r.createdAt).toLocaleString("es-ES")}</p><p>Pago: {r.paymentStatus === "PAID" ? "Pagado" : "Cuenta abierta · consultar en Mesas"}</p><p className="pt-2 font-semibold">Subtotal de ronda {toEuros(r.totalCents)}</p></div>
                 </div>
               </details></li>)}</ul></details>}
-          <details className="mt-8 rounded-2xl bg-[var(--p-surface)] shadow-[0_1px_2px_rgba(0,0,0,0.04)] [&[open]]:pb-3 sm:[&[open]]:pb-4">
+          <details open className="mt-8 rounded-2xl bg-[var(--p-surface)] shadow-[0_1px_2px_rgba(0,0,0,0.04)] [&[open]]:pb-3 sm:[&[open]]:pb-4">
             <summary className="cursor-pointer px-5 py-4 text-[15px] font-semibold">
               Últimas 24 h · {delivered} entregados · {cancelled} cancelados
             </summary>
