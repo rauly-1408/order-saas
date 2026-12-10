@@ -1,7 +1,7 @@
 "use client";
 
 import { ArrowLeft, ChevronDown, CircleAlert, Crop, Download, FlipHorizontal, FlipVertical, Lock, LockOpen, Maximize2, Redo2, Undo2, RotateCcw, RotateCw } from "lucide-react";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
 import { MAX_IMAGE_SIDE, type MediaItem } from "@/app/lib/media";
 
 const ratios = [
@@ -14,6 +14,16 @@ const ratios = [
 ];
 const initial = { ratio: 0, turns: 0, zoom: 1, x: 50, y: 50, portrait: false, flipX: false, flipY: false, freeRatio: 1 };
 type ImageEdit = { settings: typeof initial; resize: { width: number; height: number } | null; name: string; altText: string };
+function cropGeometry(source: HTMLImageElement, settings: typeof initial) {
+  const sideways = settings.turns % 2 !== 0;
+  const width = sideways ? source.naturalHeight : source.naturalWidth;
+  const height = sideways ? source.naturalWidth : source.naturalHeight;
+  const { ratio, freeRatio, portrait, zoom } = settings;
+  const aspect = ratio === -1 ? freeRatio : ratio ? (portrait ? 1 / ratio : ratio) : width / height;
+  const cropWidth = Math.min(width, height * aspect) / zoom;
+  return { width, height, cropWidth, cropHeight: cropWidth / aspect };
+}
+
 const button = "p-press inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-white/15 px-3 text-sm font-medium disabled:opacity-50";
 
 export default function ImageEditor({ image, details, references, actions, onMetadata, onSaveCopy, onDelete, onClose }: {
@@ -59,6 +69,10 @@ export default function ImageEditor({ image, details, references, actions, onMet
   const [dimensions, setDimensions] = useState({ width: 0, height: 0 });
   const [draft, setDraft] = useState<{ width: string; height: string } | null>(null);
   const [locked, setLocked] = useState(true);
+  const [pan, setPan] = useState<{ x: number; y: number } | null>(null);
+  const drag = useRef<{ id: number; clientX: number; clientY: number; x: number; y: number; scaleX: number; scaleY: number } | null>(null);
+  const geometry = source ? cropGeometry(source, settings) : null;
+  const canPan = !!geometry && (geometry.width - geometry.cropWidth > 0.01 || geometry.height - geometry.cropHeight > 0.01);
   const canvas = useRef<HTMLCanvasElement>(null);
   const back = useRef<HTMLButtonElement>(null);
   const saveInProgress = useRef(false);
@@ -81,13 +95,9 @@ export default function ImageEditor({ image, details, references, actions, onMet
     if (!source || !target || !context) return;
 
     const { naturalWidth, naturalHeight } = source;
-    const { turns, ratio, zoom, x, y, portrait, flipX, flipY, freeRatio } = settings;
-    const sideways = turns % 2 !== 0;
-    const width = sideways ? naturalHeight : naturalWidth;
-    const height = sideways ? naturalWidth : naturalHeight;
-    const aspect = ratio === -1 ? freeRatio : ratio ? (portrait ? 1 / ratio : ratio) : width / height;
-    const cropWidth = Math.min(width, height * aspect) / zoom;
-    const cropHeight = cropWidth / aspect;
+    const { turns, flipX, flipY } = settings;
+    const { x, y } = pan ?? settings;
+    const { width, height, cropWidth, cropHeight } = cropGeometry(source, settings);
     const scale = Math.min(1, MAX_IMAGE_SIDE / Math.max(cropWidth, cropHeight));
     target.width = resize?.width ?? Math.max(1, Math.round(cropWidth * scale));
     target.height = resize?.height ?? Math.max(1, Math.round(cropHeight * scale));
@@ -97,7 +107,39 @@ export default function ImageEditor({ image, details, references, actions, onMet
     context.rotate(turns * Math.PI / 2);
     context.drawImage(source, -naturalWidth / 2, -naturalHeight / 2);
     setDimensions({ width: target.width, height: target.height });
-  }, [settings, source, resize]);
+  }, [settings, source, resize, pan]);
+
+  function beginPan(event: PointerEvent<HTMLDivElement>) {
+    if (!geometry || !canPan || saving || drag.current || event.button !== 0) return;
+    const frame = event.currentTarget.getBoundingClientRect();
+    const { width, height, cropWidth, cropHeight } = geometry;
+    drag.current = {
+      id: event.pointerId, clientX: event.clientX, clientY: event.clientY,
+      x: settings.x, y: settings.y,
+      scaleX: width - cropWidth > 0.01 ? 100 * cropWidth / (frame.width * (width - cropWidth)) : 0,
+      scaleY: height - cropHeight > 0.01 ? 100 * cropHeight / (frame.height * (height - cropHeight)) : 0,
+    };
+    event.currentTarget.setPointerCapture(event.pointerId);
+    setPan({ x: settings.x, y: settings.y });
+  }
+
+  function panPosition(event: PointerEvent<HTMLDivElement>) {
+    const start = drag.current;
+    if (!start || start.id !== event.pointerId) return null;
+    const clamp = (value: number) => Math.min(100, Math.max(0, value));
+    return {
+      x: clamp(start.x - (event.clientX - start.clientX) * start.scaleX),
+      y: clamp(start.y - (event.clientY - start.clientY) * start.scaleY),
+    };
+  }
+
+  function finishPan(event: PointerEvent<HTMLDivElement>, apply: boolean) {
+    const position = panPosition(event);
+    if (!position) return;
+    drag.current = null;
+    setPan(null);
+    if (apply) setSettings(current => ({ ...current, ...position }));
+  }
 
   const widthInput = draft?.width ?? String(dimensions.width);
   const heightInput = draft?.height ?? String(dimensions.height);
@@ -189,8 +231,30 @@ export default function ImageEditor({ image, details, references, actions, onMet
       </header>
       <div className="grid min-h-0 grid-rows-[minmax(0,1fr)_auto] md:grid-cols-[minmax(0,1fr)_21rem] md:grid-rows-1">
         <div className="grid min-h-0 min-w-0 place-items-center overflow-hidden bg-[#141719] bg-[linear-gradient(#ffffff08_1px,transparent_1px),linear-gradient(90deg,#ffffff08_1px,transparent_1px)] bg-size-[32px_32px] p-4 md:p-10">
-          {source ? <canvas ref={canvas} role="img" aria-label={image.altText || image.name} className="block h-full min-h-0 w-full min-w-0 object-contain" /> :
-            <p role="status" className="text-sm text-white/80">{error || "Cargando imagen…"}</p>}
+          <div className="grid size-full min-h-0 min-w-0 place-items-center [container-type:size]">
+            {source ? (
+              <div
+                className={`relative select-none ${canPan ? "touch-none cursor-grab active:cursor-grabbing" : ""}`}
+                style={{ aspectRatio: `${dimensions.width || 1} / ${dimensions.height || 1}`, width: `min(100cqw, ${100 * (dimensions.width || 1) / (dimensions.height || 1)}cqh)` }}
+                onPointerDown={beginPan}
+                onPointerMove={event => {
+                  const position = panPosition(event);
+                  if (position) setPan(position);
+                }}
+                onPointerUp={event => finishPan(event, true)}
+                onPointerCancel={event => finishPan(event, false)}
+                onLostPointerCapture={event => finishPan(event, false)}
+              >
+                <canvas ref={canvas} role="img" aria-label={image.altText || image.name} className="pointer-events-none absolute inset-0 block size-full" />
+                {pan && (
+                  <div aria-hidden className="pointer-events-none absolute inset-0 grid grid-cols-3 grid-rows-3 border border-white/80">
+                    {Array.from({ length: 9 }, (_, index) => <span key={index} className="border border-white/40" />)}
+                    <span className="absolute top-1/2 left-1/2 size-4 -translate-1/2 rounded-full border-2 border-white bg-[#182620] shadow" />
+                  </div>
+                )}
+              </div>
+            ) : <p role="status" className="text-sm text-white/80">{error || "Cargando imagen…"}</p>}
+          </div>
         </div>
         <aside className="max-h-[45dvh] space-y-3 overflow-y-auto border-t border-white/15 bg-[#1a1f22] p-3 md:p-5 md:max-h-full md:border-t-0 md:border-l" aria-label="Herramientas de imagen">
           <section aria-label="Información del archivo" className="rounded-xl border border-white/15 bg-[#232a2e] px-4 py-3">
@@ -227,6 +291,7 @@ export default function ImageEditor({ image, details, references, actions, onMet
               <Crop size={16} aria-hidden /> Recortar y transformar <ChevronDown size={16} aria-hidden className="ml-auto group-open:rotate-180" />
             </summary>
             <fieldset disabled={saving || !source} className="space-y-4 border-t border-white/15 p-4">
+              <p className="text-xs text-white/70">{canPan ? "Arrastra la imagen para ajustar el encuadre." : "Acerca la imagen para tener margen y moverla."}</p>
             <div>
               <p className="mb-2 text-sm font-semibold">Orientación</p>
               <div className="mb-3 grid grid-cols-2 gap-2">
