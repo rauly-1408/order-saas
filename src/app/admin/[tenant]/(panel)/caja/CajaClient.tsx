@@ -1066,7 +1066,7 @@ export default function CajaClient({
       {portal &&
         createPortal(
           <div style={STORE_VARS}>
-            <div className="fixed inset-x-0 bottom-0 z-30 lg:hidden">
+            <div data-panel-bottom-bar className="fixed inset-x-0 bottom-0 z-30 lg:hidden">
               {mobileSheet ? (
                 <div className="fixed inset-0 z-40 flex items-end" role="dialog" aria-modal="true" aria-label="Pedido">
                   <button type="button" aria-label="Cerrar" onClick={() => (step === "done" ? newOrder() : setSheetOpen(false))} className="absolute inset-0 bg-black/40" />

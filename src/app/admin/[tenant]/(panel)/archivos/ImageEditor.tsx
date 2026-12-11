@@ -1,5 +1,6 @@
 "use client";
 
+import AnchoredMenu from "@/app/components/AnchoredMenu";
 import { ArrowLeft, ChevronDown, CircleAlert, Crop, Download, FlipHorizontal, FlipVertical, Lock, LockOpen, Maximize2, Redo2, Undo2, RotateCcw, RotateCw, Save } from "lucide-react";
 import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
 import { MAX_IMAGE_SIDE, type MediaItem } from "@/app/lib/media";
@@ -77,6 +78,7 @@ export default function ImageEditor({ image, details, references, actions, onMet
   const geometry = source ? cropGeometry(source, settings, resize) : null;
   const canPan = !!geometry && (geometry.width - geometry.cropWidth > 0.01 || geometry.height - geometry.cropHeight > 0.01);
   const canvas = useRef<HTMLCanvasElement>(null);
+  const saveTrigger = useRef<HTMLButtonElement>(null);
   const back = useRef<HTMLButtonElement>(null);
   const saveInProgress = useRef(false);
 
@@ -194,7 +196,7 @@ export default function ImageEditor({ image, details, references, actions, onMet
 
   return (
     <div role="dialog" aria-modal="true" aria-label="Editar imagen" onKeyDown={(event) => {
-      if (event.key === "Escape" && !saving) onClose();
+      if (event.key === "Escape" && !saving && !saveMenu) onClose();
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "z" && !saving && !metadataBusy) {
         event.preventDefault();
         stepHistory(event.shiftKey ? 1 : -1);
@@ -231,13 +233,15 @@ export default function ImageEditor({ image, details, references, actions, onMet
                   <Save size={17} aria-hidden className="sm:hidden" />
                   <span className="hidden sm:inline">Guardar</span>
                 </button>
-                <button type="button" aria-expanded={saveMenu} disabled={saving || metadataBusy || !source} onClick={() => setSaveMenu(open => !open)} className={`${button} min-w-11 rounded-l-none bg-white px-2 text-slate-900`} aria-label="Opciones de guardado">
+                <button ref={saveTrigger} type="button" aria-expanded={saveMenu} disabled={saving || metadataBusy || !source} onClick={() => setSaveMenu(open => !open)} className={`${button} min-w-11 rounded-l-none bg-white px-2 text-slate-900`} aria-label="Opciones de guardado">
                   <ChevronDown size={16} aria-hidden />
                 </button>
                 {saveMenu && (
-                  <button type="button" disabled={saving || metadataBusy || !source} onClick={() => void save("copy")} className={`${button} absolute top-full right-0 z-10 mt-2 whitespace-nowrap bg-[#232a2e] shadow-lg`}>
-                    {saving ? "Guardando…" : "Guardar como nuevo"}
-                  </button>
+                  <AnchoredMenu anchor={saveTrigger} width={176} align="end" onClose={() => setSaveMenu(false)} className="!border-white/15 !bg-[#232a2e] !text-white">
+                    <button type="button" disabled={saving || metadataBusy || !source} onClick={() => void save("copy")} className={`${button} min-h-11 w-full justify-start`}>
+                      {saving ? "Guardando…" : "Guardar como nuevo"}
+                    </button>
+                  </AnchoredMenu>
                 )}
               </div>
             </div>

@@ -1,5 +1,6 @@
 "use client";
 
+import { ChevronDown } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { shortfall, sumForecasts, type Forecast } from "@/app/lib/forecast";
 import { formatQty, type Ingredient, type Overview } from "./types";
@@ -54,6 +55,7 @@ export default function Prevision({ data, api, onOrder }: Props) {
 
   const open = res.days.filter((d) => !d.closed);
   const day = sel === "week" ? null : res.days[sel];
+  const extraDay = typeof sel === "number" && sel >= 2 ? day : null;
   const view = day ? (day.closed ? null : day) : sumForecasts(open);
 
   if (res.historyDays === 0) {
@@ -67,7 +69,7 @@ export default function Prevision({ data, api, onOrder }: Props) {
 
   return (
     <div className="space-y-6">
-      <section className={CARD} aria-labelledby="prev-title">
+      <section className={CARD + " @container"} aria-labelledby="prev-title">
         <div className="px-5 pt-4">
           <h2 id="prev-title" className="text-[17px] font-semibold">Previsión de ventas</h2>
           <p className="mt-0.5 text-xs text-[var(--p-muted)]">
@@ -75,11 +77,29 @@ export default function Prevision({ data, api, onOrder }: Props) {
           </p>
         </div>
 
-        <div className="mt-3 flex flex-wrap gap-1.5 px-4 pb-1" role="group" aria-label="Día">
+        <div className="mt-3 grid grid-cols-4 gap-1 px-4 pb-1 @min-[40rem]:flex @min-[40rem]:gap-1.5" role="group" aria-label="Día de la previsión">
           {res.days.map((d, i) => (
-            <DayChip key={d.ymd} active={sel === i} onClick={() => setSel(i)} top={i === 0 ? "Hoy" : i === 1 ? "Mañana" : cap(dateLabel(d.ymd, { weekday: "short" }))} bottom={d.closed ? "Cerrado" : dateLabel(d.ymd, { day: "numeric", month: "short" })} muted={d.closed} />
+            <div key={d.ymd} className={i < 2 ? "contents" : "hidden @min-[40rem]:contents"}>
+              <DayChip active={sel === i} onClick={() => setSel(i)} top={i === 0 ? "Hoy" : i === 1 ? "Mañana" : cap(dateLabel(d.ymd, { weekday: "short" }))} bottom={d.closed ? "Cerrado" : dateLabel(d.ymd, { day: "numeric", month: "short" })} muted={d.closed} />
+            </div>
           ))}
           <DayChip active={sel === "week"} onClick={() => setSel("week")} top="7 días" bottom="Para pedir" />
+          {res.days.length > 2 && (
+            <label className={`relative flex min-h-12 min-w-0 cursor-pointer flex-col items-center justify-center rounded-xl border px-0.5 py-1.5 text-center focus-within:ring-2 focus-within:ring-[var(--p-brand)] @min-[40rem]:hidden ${extraDay ? "border-[var(--p-brand)] bg-[var(--p-brand-soft)] text-[var(--p-brand)]" : "border-[var(--p-line)] text-[var(--p-ink)]"}`}>
+              <span aria-hidden className="flex items-center justify-center gap-0.5 whitespace-nowrap text-[11px] font-semibold">
+                {extraDay ? cap(dateLabel(extraDay.ymd, { weekday: "short" })) : "Más días"}
+                <ChevronDown size={11} className="shrink-0" />
+              </span>
+              {extraDay && <span aria-hidden className="text-[11px] text-[var(--p-muted)]">{dateLabel(extraDay.ymd, { day: "numeric", month: "short" })}</span>}
+              <select aria-label="Más días de previsión" value={extraDay ? String(sel) : ""} onChange={(event) => setSel(Number(event.target.value))}
+                className="absolute inset-0 w-full cursor-pointer opacity-0">
+                <option value="" disabled>Elegir día</option>
+                {res.days.slice(2).map((d, index) => <option key={d.ymd} value={index + 2}>
+                  {cap(dateLabel(d.ymd, { weekday: "long", day: "numeric", month: "short" }))}{d.closed ? " · Cerrado" : ""}
+                </option>)}
+              </select>
+            </label>
+          )}
         </div>
 
         {res.yesterday && res.yesterday.accuracy != null && (
@@ -267,11 +287,11 @@ function DayChip({ active, onClick, top, bottom, muted }: { active: boolean; onC
       type="button"
       aria-pressed={active}
       onClick={onClick}
-      className={`p-press flex min-h-12 shrink-0 flex-col items-center justify-center rounded-2xl border px-3 py-1.5 text-center ${
+      className={`p-press flex min-h-12 min-w-0 shrink-0 flex-col items-center justify-center rounded-xl border px-1 py-1.5 text-center @min-[40rem]:rounded-2xl @min-[40rem]:px-3 ${
         active ? "border-[var(--p-brand)] bg-[var(--p-brand-soft)] text-[var(--p-brand)]" : "border-[var(--p-line)] text-[var(--p-ink)]"
       } ${muted && !active ? "opacity-50" : ""}`}
     >
-      <span className="text-sm font-semibold">{top}</span>
+      <span className="whitespace-nowrap text-xs font-semibold @min-[40rem]:text-sm">{top}</span>
       <span className="text-[11px] text-[var(--p-muted)]">{bottom}</span>
     </button>
   );

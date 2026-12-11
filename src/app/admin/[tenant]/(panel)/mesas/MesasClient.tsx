@@ -29,7 +29,8 @@ function autoPlace(tables: Table[], taken: Pos): Pos {
   return out;
 }
 
-export default function MesasClient({ tenant }: { tenant: string }) {
+export default function MesasClient({ tenant, userId }: { tenant: string; userId?: string }) {
+  const compact = tenant === "estafeten";
   const api = `/api/admin/${tenant}/mesas`;
   const [raw, setRaw] = useState<MapData | null>(null); // lo último que dijo el servidor
   const [offline, setOffline] = useState(false);
@@ -144,7 +145,7 @@ export default function MesasClient({ tenant }: { tenant: string }) {
   return (
     <div className="text-[var(--p-ink)]">
       <div className="flex flex-wrap items-center gap-3">
-        <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Mesas</h1>
+        <h1 className={compact && !editing ? "text-2xl font-semibold tracking-tight sm:text-3xl" : "text-3xl font-semibold tracking-tight sm:text-4xl"}>Mesas</h1>
         {data && data.tables.length > 0 && (
           <span className="text-sm text-[var(--p-muted)]">
             {busyCount} de {data.tables.length} ocupadas
@@ -185,7 +186,7 @@ export default function MesasClient({ tenant }: { tenant: string }) {
         <>
           {/* Zonas siempre a la vista; el gerente añade más con «+ Nueva zona» */}
           {(zones.length > 0 || data.canManage) && (
-            <div className="mt-5 flex flex-wrap items-center gap-2">
+            <div className={compact && !editing ? "mt-2 flex flex-wrap items-center gap-2" : "mt-5 flex flex-wrap items-center gap-2"}>
               <nav className="flex w-fit max-w-full flex-wrap gap-1 rounded-[22px] bg-black/[0.05] p-1" aria-label="Zonas">
                 {zones.map((z) => {
                   const n = (data.tables ?? []).filter((t) => t.zone === z && t.open).length;
@@ -250,6 +251,10 @@ export default function MesasClient({ tenant }: { tenant: string }) {
             />
           ) : (
             <SalaView
+              key={compact ? data.storeId ?? "default" : undefined}
+              compact={compact}
+              preferenceKey={compact && userId ? JSON.stringify(["mesas-vista", tenant, userId, data.storeId]) : undefined}
+              zone={currentZone}
               tables={inZone}
               allTables={data.tables}
               fixtures={data.fixtures?.[currentZone] ?? []}

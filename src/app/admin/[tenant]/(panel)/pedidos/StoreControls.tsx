@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import AnchoredMenu from "@/app/components/AnchoredMenu";
+import { useRef, useState } from "react";
 import type { StoreStatus } from "@/app/lib/storeStatus";
 
 // Controles en directo de la tienda online (cabecera de Pedidos): estado,
@@ -17,6 +18,7 @@ const PAUSES: { label: string; value: number | "indefinite" }[] = [
 const EXTRAS = [0, 10, 20, 30];
 
 export default function StoreControls({ tenant, live, onChange, store = null }: { tenant: string; live: StoreLive; onChange: () => Promise<void>; store?: string | null }) {
+  const trigger = useRef<HTMLButtonElement>(null);
   const [menu, setMenu] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -80,6 +82,7 @@ export default function StoreControls({ tenant, live, onChange, store = null }: 
         ) : (
           <div className="relative">
             <button
+              ref={trigger}
               disabled={busy}
               onClick={() => setMenu(!menu)}
               aria-expanded={menu}
@@ -88,13 +91,13 @@ export default function StoreControls({ tenant, live, onChange, store = null }: 
               Pausar pedidos
             </button>
             {menu && (
-              <div className="absolute left-0 z-30 mt-2 w-52 overflow-hidden sm:left-auto sm:right-0 rounded-2xl bg-[var(--p-surface)] shadow-[0_18px_40px_-12px_rgba(0,0,0,0.35)]">
+              <AnchoredMenu anchor={trigger} width={208} align="end" onClose={() => setMenu(false)}>
                 {PAUSES.map((p) => (
                   <button key={p.label} onClick={() => patch({ pauseMinutes: p.value })} className="block w-full px-4 py-2.5 text-left text-sm hover:bg-black/[0.04]">
                     {p.label}
                   </button>
                 ))}
-              </div>
+              </AnchoredMenu>
             )}
           </div>
         )}

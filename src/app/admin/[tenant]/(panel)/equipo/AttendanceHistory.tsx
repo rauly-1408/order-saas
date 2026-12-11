@@ -1,4 +1,5 @@
 "use client";
+import { ActionMenu } from "@/app/components/AnchoredMenu";
 import NoraSelect from "@/app/components/NoraSelect";
 import { CalendarDays, ChevronDown, Download, Printer, SlidersHorizontal } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -224,13 +225,14 @@ export default function AttendanceHistory({ tenant, personal = false }: { tenant
   return <section className="min-w-0 space-y-4 rounded-3xl border border-[var(--p-line)] bg-[var(--workspace-wash,var(--p-bg))] p-3 sm:p-5" style={{ "--p-bg": "var(--workspace-tint, #eef2ef)", "--p-surface": "var(--workspace-paper, #fff)", "--p-line": "var(--workspace-line, #cdd8d2)" } as React.CSSProperties}>
     <div className="flex items-center justify-between gap-2">
       <h2 className="text-base font-semibold tracking-tight sm:text-lg">{personal ? "Mis fichajes" : "Registro de jornadas"}</h2>
-      <details className="group relative">
-        <summary className={disclosure + " rounded-lg border border-[var(--p-line)] bg-[var(--p-surface)] px-2.5 text-[var(--p-ink)]"}><Download size={16} aria-hidden /> Exportar <ChevronDown size={14} aria-hidden /></summary>
-        <div className="absolute right-0 z-10 mt-1 grid w-48 rounded-xl border border-[var(--p-line)] bg-[var(--p-surface)] p-1 shadow-lg">
-          <a href={`${url}&format=csv`} className="flex min-h-11 items-center gap-2 rounded-lg px-3 text-sm hover:bg-[var(--p-bg)]"><Download size={16} aria-hidden /> Descargar CSV</a>
-          <button type="button" className="flex min-h-11 items-center gap-2 rounded-lg px-3 text-left text-sm hover:bg-[var(--p-bg)] disabled:opacity-40" disabled={printing} onClick={() => void print()}><Printer size={16} aria-hidden /> Imprimir / PDF</button>
-        </div>
-      </details>
+      <ActionMenu label="Exportar" width={192}
+        className="flex min-h-11 items-center gap-2 rounded-lg border border-[var(--p-line)] bg-[var(--p-surface)] px-2.5 text-sm font-semibold text-[var(--p-ink)]"
+        button={<><Download size={16} aria-hidden /> Exportar <ChevronDown size={14} aria-hidden /></>}>
+        {close => <>
+          <a href={`${url}&format=csv`} onClick={close} className="flex min-h-11 items-center gap-2 rounded-lg px-3 text-sm hover:bg-[var(--p-bg)]"><Download size={16} aria-hidden /> Descargar CSV</a>
+          <button type="button" className="flex min-h-11 w-full items-center gap-2 rounded-lg px-3 text-left text-sm hover:bg-[var(--p-bg)] disabled:opacity-40" disabled={printing} onClick={() => { close(); void print(); }}><Printer size={16} aria-hidden /> Imprimir / PDF</button>
+        </>}
+      </ActionMenu>
     </div>
     <div className="space-y-3 rounded-2xl border border-[var(--p-line)] bg-[var(--p-surface)] p-3 sm:p-4">
       <div className="flex flex-wrap gap-1.5" aria-label="Periodos rápidos">{presets.map(([label, period]) => {

@@ -1,5 +1,6 @@
 "use client";
 
+import AnchoredMenu from "@/app/components/AnchoredMenu";
 import { playOrderChime, soundEnabled } from "./sound";
 import Link from "next/link";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
@@ -254,13 +255,11 @@ export default function AdminSidebar({
   const [open, setOpen] = useState(false);
   const [menu, setMenu] = useState(false);
   const mini = useSyncExternalStore(subscribeMini, readMini, () => false);
-  // Menú plegado: al pasar el cursor (o el foco) por un icono sale al momento su
-  // nombre en una etiqueta pegada a él, a la derecha, en el color de la marca
-  // (--p-brand) y con la letra de todo el panel.
+  // En el menú plegado, la etiqueta acompaña al foco de teclado.
   const [tip, setTip] = useState<{ text: string; y: number } | null>(null);
   const showTip = (target: EventTarget | null) => {
     const el = (target as HTMLElement | null)?.closest?.("[data-tip]") as HTMLElement | null;
-    if (!mini || !el || !window.matchMedia("(min-width: 1024px)").matches) return setTip(null);
+    if (!mini || !el?.matches(":focus-visible") || !window.matchMedia("(min-width: 1024px)").matches) return setTip(null);
     const r = el.getBoundingClientRect();
     setTip({ text: el.dataset.tip ?? "", y: r.top + r.height / 2 });
   };
@@ -304,20 +303,7 @@ export default function AdminSidebar({
   }, [tenant, pathname]);
   const badgeOf = (href: string) => (href.endsWith("/pedidos") ? counts.pedidos : href.endsWith("/reservas") ? counts.reservas : 0);
   const anyBadge = counts.pedidos + counts.reservas > 0;
-  const menuRef = useRef<HTMLDivElement>(null);
-
-  // El menú del restaurante se cierra al tocar fuera o con Escape.
-  useEffect(() => {
-    if (!menu) return;
-    const out = (e: PointerEvent) => !menuRef.current?.contains(e.target as Node) && setMenu(false);
-    const esc = (e: KeyboardEvent) => e.key === "Escape" && setMenu(false);
-    document.addEventListener("pointerdown", out);
-    document.addEventListener("keydown", esc);
-    return () => {
-      document.removeEventListener("pointerdown", out);
-      document.removeEventListener("keydown", esc);
-    };
-  }, [menu]);
+  const menuRef = useRef<HTMLButtonElement>(null);
 
   async function handleLogout() {
     await fetch("/api/auth/logout", { method: "POST" }).catch(() => null);
@@ -382,8 +368,6 @@ export default function AdminSidebar({
         className={`panel-navigation p-glass fixed inset-y-0 left-0 z-50 flex h-screen w-64 min-w-64 flex-col border-r border-[var(--p-line)] transition-[transform,width,min-width] duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] lg:sticky lg:top-0 lg:z-auto lg:translate-x-0 ${
           open ? "translate-x-0" : "-translate-x-full"
         } ${mini ? "side-mini" : ""}`}
-        onPointerOver={(e) => showTip(e.target)}
-        onPointerLeave={() => setTip(null)}
         onFocus={(e) => showTip(e.target)}
         onBlur={() => setTip(null)}
         onClick={() => setTip(null)}
@@ -504,13 +488,9 @@ export default function AdminSidebar({
               </button>
             </>
           ) : (
-            <div ref={menuRef} className="relative mt-1">
+            <div className="relative mt-1">
               {menu && (
-                <div
-                  role="menu"
-                  aria-label={tenantName}
-                  className="side-pop p-rise absolute inset-x-0 bottom-full mb-2 rounded-2xl border border-[var(--p-line)] bg-[var(--p-surface)] p-1.5 shadow-[0_18px_48px_-18px_rgba(0,0,0,0.35)]"
-                >
+                <AnchoredMenu role="menu" aria-label={tenantName} anchor={menuRef} width={232} onClose={() => setMenu(false)} className="p-1.5">
                   <Link
                     role="menuitem"
                     href={`/pedir/${tenant}`}
@@ -581,9 +561,10 @@ export default function AdminSidebar({
                     </span>
                     Cerrar sesión
                   </button>
-                </div>
+                </AnchoredMenu>
               )}
               <button
+                ref={menuRef}
                 type="button"
                 onClick={() => setMenu((m) => !m)}
                 aria-expanded={menu}

@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useId, useLayoutEffect, useRef, useState, type SelectHTMLAttributes } from "react";
+import { menuPosition } from "./AnchoredMenu";
 import { createPortal } from "react-dom";
 
 export default function NoraSelect(props: SelectHTMLAttributes<HTMLSelectElement>) {
@@ -25,28 +26,7 @@ export default function NoraSelect(props: SelectHTMLAttributes<HTMLSelectElement
     const menu = popup.current;
     if (!open || !button || !menu) return;
 
-    const bounds = button.getBoundingClientRect();
-    const viewport = window.visualViewport;
-    const viewportTop = viewport?.offsetTop ?? 0;
-    const viewportLeft = viewport?.offsetLeft ?? 0;
-    const viewportBottom = viewportTop + (viewport?.height ?? window.innerHeight);
-    const viewportRight = viewportLeft + (viewport?.width ?? window.innerWidth);
-    const margin = 8;
-    const gap = 4;
-    const spaceBelow = viewportBottom - bounds.bottom - gap - margin;
-    const spaceAbove = bounds.top - viewportTop - gap - margin;
-    const width = Math.min(Math.max(bounds.width, 180), viewportRight - viewportLeft - 2 * margin);
-    menu.style.width = `${width}px`;
-    const desiredHeight = Math.min(320, menu.scrollHeight + 2);
-    const above = spaceBelow < desiredHeight && spaceAbove > spaceBelow;
-
-    setPosition({
-      left: Math.max(viewportLeft + margin, Math.min(bounds.left, viewportRight - width - margin)),
-      top: above ? bounds.top - gap : bounds.bottom + gap,
-      width,
-      maxHeight: Math.max(0, Math.min(320, above ? spaceAbove : spaceBelow)),
-      above,
-    });
+    setPosition(menuPosition(button, menu, Math.max(button.getBoundingClientRect().width, 180)));
   }, [open, options]);
   useEffect(()=>{
     if(!open)return;
