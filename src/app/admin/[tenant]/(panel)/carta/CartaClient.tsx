@@ -1,4 +1,5 @@
 "use client";
+import { ActionMenu } from "@/app/components/AnchoredMenu";
 import NoraSelect from "@/app/components/NoraSelect";
 
 import { ask } from "@/app/lib/dialog";
@@ -411,35 +412,26 @@ export default function CartaClient({ tenant }: { tenant: string; embedded?: boo
                 )}
                 {!q && renaming?.id !== g.id && (
                   <>
-                    <details name="carta-category-actions" className="relative shrink-0 sm:hidden"
-                      onKeyDown={event => {
-                        if (event.key === "Escape" && event.currentTarget.open) {
-                          event.currentTarget.open = false;
-                          event.currentTarget.querySelector("summary")?.focus();
-                        }
-                      }}
-                      onBlur={event => {
-                        if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false;
-                      }}>
-                      <summary className="grid size-11 cursor-pointer list-none place-items-center rounded-full text-xl leading-none text-[var(--p-ink)] hover:bg-black/[0.05] [&::-webkit-details-marker]:hidden" aria-label={`Acciones de ${g.name}`}>
-                        <span aria-hidden>⋯</span>
-                      </summary>
-                      <div className="absolute right-0 top-full z-30 mt-1 w-44 rounded-xl border border-[var(--p-line)] bg-[var(--p-surface)] p-1 shadow-lg">
-                        <button type="button" className="block min-h-11 w-full rounded-lg px-3 text-left text-sm font-medium hover:bg-black/[0.05]" onClick={event => {
-                          event.currentTarget.closest("details")?.removeAttribute("open");
-                          openNew(g.id);
-                        }}>Añadir producto</button>
-                        <button type="button" className="block min-h-11 w-full rounded-lg px-3 text-left text-sm font-medium hover:bg-black/[0.05]" onClick={event => {
-                          event.currentTarget.closest("details")?.removeAttribute("open");
-                          setRenaming({ id: g.id, name: g.name });
-                        }}>Renombrar</button>
-                        <button type="button" disabled={busy === `category:${g.id}`} className="block min-h-11 w-full rounded-lg px-3 text-left text-sm font-medium text-[var(--p-accent)] hover:bg-[var(--p-accent-soft)] disabled:opacity-40" onClick={event => {
-                          event.currentTarget.closest("details")?.removeAttribute("open");
-                          setCategoryToDelete(categories.find(c => c.id === g.id)!);
-                          setDeleteConfirmation("");
-                        }}>Eliminar categoría</button>
-                      </div>
-                    </details>
+                    <div className="shrink-0 sm:hidden">
+                      <ActionMenu label={`Acciones de ${g.name}`} width={176} button={<span aria-hidden>⋯</span>}
+                        className="grid size-11 place-items-center rounded-full text-xl text-[var(--p-ink)] hover:bg-black/[0.05]">
+                        {close => <>
+                          <button type="button" className="block min-h-11 w-full rounded-lg px-3 text-left text-sm font-medium hover:bg-black/[0.05]" onClick={() => {
+                            close();
+                            openNew(g.id);
+                          }}>Añadir producto</button>
+                          <button type="button" className="block min-h-11 w-full rounded-lg px-3 text-left text-sm font-medium hover:bg-black/[0.05]" onClick={() => {
+                            close();
+                            setRenaming({ id: g.id, name: g.name });
+                          }}>Renombrar</button>
+                          <button type="button" disabled={busy === `category:${g.id}`} className="block min-h-11 w-full rounded-lg px-3 text-left text-sm font-medium text-[var(--p-accent)] hover:bg-[var(--p-accent-soft)] disabled:opacity-40" onClick={() => {
+                            close();
+                            setCategoryToDelete(categories.find(c => c.id === g.id)!);
+                            setDeleteConfirmation("");
+                          }}>Eliminar categoría</button>
+                        </>}
+                      </ActionMenu>
+                    </div>
                     <div className="hidden shrink-0 items-center gap-2 sm:flex">
                       <button type="button" onClick={() => setRenaming({ id: g.id, name: g.name })} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-sm text-[var(--p-muted)] transition-opacity hover:bg-black/[0.05] hover:text-[var(--p-ink)] focus:opacity-100 sm:h-8 sm:w-8 sm:opacity-0 sm:group-hover/cat:opacity-100" title="Cambiar el nombre de la categoría" aria-label={`Renombrar ${g.name}`}>
                         ✎
@@ -551,7 +543,7 @@ export default function CartaClient({ tenant }: { tenant: string; embedded?: boo
         createPortal(
           <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center" role="dialog" aria-modal="true" aria-label={editing.product ? `Editar ${editing.product.name}` : "Nuevo producto"}>
             <button type="button" aria-label="Cerrar" onClick={() => !saving && setEditing(null)} className="absolute inset-0 bg-black/40" />
-            <div className="relative flex max-h-[92vh] w-full flex-col overflow-hidden rounded-t-[24px] bg-[var(--p-surface)] text-[var(--p-ink)] sm:max-w-xl sm:rounded-[24px]">
+            <div className="relative flex max-h-[92vh] w-full flex-col overflow-hidden rounded-t-[24px] bg-[var(--p-surface)] text-[var(--p-ink)] sm:max-w-lg sm:rounded-[24px]">
               <div className="flex items-center justify-between border-b border-[var(--p-line)] px-5 py-4">
                 <h2 className="truncate text-lg font-semibold">{editing.product ? editing.product.name : "Nuevo producto"}</h2>
                 <button type="button" onClick={() => setEditing(null)} disabled={saving} className="rounded-full px-3 py-1 text-sm text-[var(--p-muted)] hover:bg-black/[0.05]">
@@ -563,26 +555,6 @@ export default function CartaClient({ tenant }: { tenant: string; embedded?: boo
                   Nombre
                   <input value={f.name} onChange={(e) => setF({ name: e.target.value })} placeholder="Por ejemplo: Mollete de jamón" className={input} />
                 </label>
-                <label className="block text-sm font-medium">
-                  Categoría
-                  <NoraSelect value={f.categoryId} onChange={(e) => setF({ categoryId: e.target.value })} className={input}>
-                    {categories.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.name}
-                      </option>
-                    ))}
-                  </NoraSelect>
-                </label>
-                <label className="block text-sm font-medium">
-                  Descripción
-                  <textarea rows={2} value={f.description} onChange={(e) => setF({ description: e.target.value })} placeholder="Qué lleva, en una frase" className={`${input} resize-y`} />
-                </label>
-                <div className="text-sm font-medium">
-                  Foto
-                  <div className="mt-1">
-                    <ImagePicker tenant={tenant} value={f.imageUrl} onChange={(url) => setF({ imageUrl: url })} />
-                  </div>
-                </div>
                 <div className="grid gap-4 sm:grid-cols-2">
                   <label className="block text-sm font-medium">
                     Precio
@@ -599,6 +571,26 @@ export default function CartaClient({ tenant }: { tenant: string; embedded?: boo
                     </div>
                     <span className="mt-1 block text-xs font-normal text-[var(--p-muted)]">Lo que se cobra en la tienda online. Vacío = el mismo precio.</span>
                   </label>
+                  <label className="block text-sm font-medium sm:col-span-2">
+                    Categoría
+                    <NoraSelect value={f.categoryId} onChange={(e) => setF({ categoryId: e.target.value })} className={input}>
+                      {categories.map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {c.name}
+                        </option>
+                      ))}
+                    </NoraSelect>
+                  </label>
+                </div>
+                <label className="block text-sm font-medium">
+                  Descripción
+                  <textarea rows={2} value={f.description} onChange={(e) => setF({ description: e.target.value })} placeholder="Qué lleva, en una frase" className={`${input} resize-y`} />
+                </label>
+                <div className="text-sm font-medium">
+                  Foto
+                  <div className="mt-1">
+                    <ImagePicker tenant={tenant} value={f.imageUrl} onChange={(url) => setF({ imageUrl: url })} />
+                  </div>
                 </div>
                 {/* ¿Dónde se vende? Local y web (con «En la carta») y cada carta delivery */}
                 <section aria-labelledby="donde">

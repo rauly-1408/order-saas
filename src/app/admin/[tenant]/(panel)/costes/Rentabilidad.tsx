@@ -159,12 +159,15 @@ export default function Rentabilidad({ data, api, onSaved, onGoToRecipes }: Prop
         <>
         <div className="mt-3 grid grid-cols-3 gap-1 rounded-2xl bg-black/[0.05] p-1 sm:w-fit sm:rounded-full">
           {MODES.map((m) => (
-            <button key={m.key} type="button" onClick={() => set({ priceMode: m.key })} className={`p-press rounded-xl px-2 py-1.5 text-[13px] font-medium sm:rounded-full sm:px-3 sm:text-sm ${form.priceMode === m.key ? "bg-[var(--p-surface)] text-[var(--p-ink)] shadow-[0_1px_3px_rgba(0,0,0,0.12)]" : "text-[var(--p-muted)]"}`}>
+            <button key={m.key} type="button" aria-pressed={form.priceMode === m.key} onClick={() => set({ priceMode: m.key })} className={`p-press rounded-xl focus-visible:outline-[var(--p-brand)] px-2 py-1.5 text-[13px] font-medium sm:rounded-full sm:px-3 sm:text-sm ${form.priceMode === m.key ? "bg-[var(--p-surface)] text-[var(--p-ink)] shadow-[0_1px_3px_rgba(0,0,0,0.12)]" : "text-[var(--p-muted)]"}`}>
               {m.label}
             </button>
           ))}
         </div>
-        <p className="mt-2 text-sm text-[var(--p-muted)]">{mode.hint}</p>
+        <div className="mt-2 grid text-sm text-[var(--p-muted)]">
+          {MODES.map(item => <p key={item.key} aria-hidden={item.key !== mode.key}
+            className={`col-start-1 row-start-1 ${item.key === mode.key ? "" : "invisible"}`}>{item.hint}</p>)}
+        </div>
         <div className="mt-4 grid gap-4 sm:grid-cols-2">
           <div>
             {form.priceMode === "MARKUP" ? (
@@ -174,12 +177,13 @@ export default function Rentabilidad({ data, api, onSaved, onGoToRecipes }: Prop
             ) : (
               <PctField label="Food cost máximo" value={form.targetFoodCostPct} min={5} max={80} onChange={(v) => set({ targetFoodCostPct: v })} />
             )}
-            {form.priceMode === "MARKUP" && (
-              <label className="mt-2 flex items-center gap-2 text-sm">
+            <div className="mt-2 grid">
+              <label className={`col-start-1 row-start-1 flex items-center gap-2 text-sm ${form.priceMode === "MARKUP" ? "" : "invisible"}`}>
                 <input type="checkbox" checked={form.markupIncludesVat} onChange={(e) => set({ markupIncludesVat: e.target.checked })} className="h-4 w-4 accent-[var(--p-brand)]" />
                 El precio que sale ya lleva el IVA
               </label>
-            )}
+              <p className={`col-start-1 row-start-1 text-sm text-[var(--p-muted)] ${form.priceMode === "MARKUP" ? "invisible" : ""}`}>El objetivo se calcula sin IVA.</p>
+            </div>
             <p className="mt-2 rounded-lg bg-[var(--p-bg)] px-3 py-2 text-xs text-[var(--p-muted)]">
               Ejemplo: un plato que te cuesta <span className="font-semibold text-[var(--p-ink)]">3,00 €</span> lo venderías a <span className="font-semibold text-[var(--p-ink)]">{euros(example)}</span> en carta (con IVA).
             </p>

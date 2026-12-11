@@ -1,6 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { ChevronDown, Maximize, Minus, Plus, ZoomIn } from "lucide-react";
+import { loadLocal, saveLocal } from "../outbox";
 import { Sheet, euros, hhmm, minutesSince, type Fixture, type Table } from "./shared";
 
 // La sala en servicio: resumen arriba, filtros, el plano con las mesas dibujadas
@@ -10,6 +12,8 @@ import { Sheet, euros, hhmm, minutesSince, type Fixture, type Table } from "./sh
 
 export type QuickAction = "view" | "round" | "pay" | "bill";
 type Filter = "all" | "free" | "busy" | "bill" | "reserved";
+
+const compactFilterLabels: Partial<Record<Filter, string>> = { reserved: "Reservadas", bill: "Piden cuenta" };
 
 const mins = (iso: string, now: number) => Math.max(0, Math.round((now - new Date(iso).getTime()) / 60000));
 // Tiempo de la mesa: verde hasta 45 min, ámbar hasta 90, rojo después.
@@ -68,7 +72,7 @@ export function FixtureView({ f }: { f: Fixture }) {
 }
 
 // Una mesa del plano: tablero con sus sillas, o taburete redondo.
-function TableTile({ t, now, selected, dimmed, onTap }: { t: Table; now: number; selected: boolean; dimmed: boolean; onTap: () => void }) {
+function TableTile({ t, now, selected, dimmed, compact = false, onTap }: { t: Table; compact?: boolean; now: number; selected: boolean; dimmed: boolean; onTap: () => void }) {
   const o = t.open;
   const m = o ? mins(o.openedAt, now) : 0;
   const round = t.shape === "ROUND";
@@ -81,7 +85,7 @@ function TableTile({ t, now, selected, dimmed, onTap }: { t: Table; now: number;
       aria-pressed={selected}
       aria-label={`Mesa ${t.name}${o?.label ? ` (${o.label})` : ""}${o?.joinedTo ? `, junta con la mesa ${o.joinedTo}` : ""}: ${o ? `${o.billRequested ? "pide la cuenta" : "ocupada"}, ${o.guests ?? "?"} comensales, ${m} minutos, ${euros(o.totalCents)}` : `libre, ${t.seats} plazas${t.reservation ? `, reservada a las ${hhmm(t.reservation.at)} para ${t.reservation.name}` : ""}`}`}
       style={{ left: `${t.posX}%`, top: `${t.posY}%` }}
-      className={`p-press absolute aspect-square -translate-x-1/2 -translate-y-1/2 transition-opacity ${round ? "w-[7%] min-w-[44px] max-w-[80px]" : "w-[10%] min-w-[56px] max-w-[120px]"} ${dimmed ? "opacity-30" : ""}`}
+      className={`p-press absolute aspect-square -translate-x-1/2 -translate-y-1/2 transition-opacity ${compact ? (round ? "w-[7%] min-w-7 max-w-[80px]" : "w-[10%] min-w-8 max-w-[120px]") : round ? "w-[7%] min-w-[44px] max-w-[80px]" : "w-[10%] min-w-[56px] max-w-[120px]"} ${dimmed ? "opacity-30" : ""}`}
     >
       {!round && chairSlots(t.seats).map((c, i) => <Chair key={i} side={c.side} at={c.at} busy={Boolean(o)} />)}
       <span
@@ -135,6 +139,9 @@ function PersonIcon() {
 }
 
 export default function SalaView({
+  compact = false,
+  preferenceKey,
+  zone,
   tables,
   allTables,
   fixtures,
@@ -144,6 +151,9 @@ export default function SalaView({
   onOpenFree,
   onAction,
 }: {
+  compact?: boolean;
+  preferenceKey?: string;
+  zone?: string;
   tables: Table[];
   allTables: Table[];
   fixtures: Fixture[];
@@ -154,7 +164,44 @@ export default function SalaView({
   onAction: (t: Table, a: QuickAction) => void;
 }) {
   const [filter, setFilter] = useState<Filter>("all");
-  const [layout, setLayout] = useState<"plan" | "list">("plan");
+  const [mode, setMode] = useState<"plan" | "list">(() =>
+    preferenceKey && loadLocal(preferenceKey) === "list" ? "list" : "plan");
+  const [magnification, setMagnification] = useState<{ zone?: string; factor: number }>();
+  const [fittedWidth, setFittedWidth] = useState<number>();
+  const viewport = useRef<HTMLDivElement>(null);
+  const hasPlan = fixtures.length > 0 || tables.some(t => t.posX != null && t.posY != null);
+  const zoom = magnification?.zone === zone ? magnification?.factor ?? 1 : 1;
+
+  useEffect(() => {
+    const element = viewport.current;
+    if (!compact || !element) return;
+    const measure = () => {
+      if (!element.clientWidth) return;
+      const panel = element.closest("main");
+      const top = element.getBoundingClientRect().top + (panel?.scrollTop ?? 0) + window.scrollY;
+      const availableHeight = Math.max(100, window.innerHeight - top - 16);
+      setFittedWidth(Math.floor(Math.min(element.clientWidth, availableHeight * 4 / 3)));
+    };
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    if (element.parentElement) observer.observe(element.parentElement);
+    window.addEventListener("resize", measure);
+    measure();
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", measure);
+    };
+  }, [compact, hasPlan, mode, zone]);
+
+  function chooseLayout(next: "plan" | "list") {
+    setMode(next);
+    if (preferenceKey) saveLocal(preferenceKey, next);
+  }
+
+  function adjustZoom(factor: number) {
+    setMagnification({ zone, factor });
+    if (factor === 1) viewport.current?.scrollTo(0, 0);
+  }
   const [fit, setFit] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [sheetFor, setSheetFor] = useState<string | null>(null); // ficha en el móvil
@@ -178,7 +225,7 @@ export default function SalaView({
     if (!t.open) return onOpenFree(t);
     setSelectedId(t.id);
     // En pantallas pequeñas no hay panel lateral: la ficha sale desde abajo.
-    if (typeof window !== "undefined" && window.matchMedia("(max-width: 1279px)").matches) setSheetFor(t.id);
+    if (typeof window !== "undefined" && window.matchMedia(compact ? "(max-width: 1023px)" : "(max-width: 1279px)").matches) setSheetFor(t.id);
   }
 
   const kpis: { label: string; value: string; tone?: string }[] = [
@@ -196,10 +243,28 @@ export default function SalaView({
     ["bill", "Piden la cuenta", tables.filter((t) => t.open?.billRequested).length],
   ];
 
+  const tableList = (
+    <div>
+      <div className={compact ? "grid max-h-[50dvh] grid-cols-2 gap-2 overflow-auto p-1" : "grid grid-cols-2 gap-2 sm:grid-cols-3"}>
+        {tables.filter(matches).map(t => (
+          <button key={t.id} type="button" onClick={() => tap(t)} className={`min-h-24 rounded-2xl p-3 text-left ${t.open?.billRequested ? "bg-amber-100 text-amber-950" : t.open ? "bg-[var(--p-brand)] text-white" : t.reservation ? "bg-blue-50 text-blue-900 ring-1 ring-blue-300" : "bg-[var(--p-surface)]"}`}>
+            <span className="block text-lg font-bold">Mesa {t.name}</span>
+            <span className="block text-sm">{t.open?.billRequested ? "Pide la cuenta" : t.open ? "Ocupada" : t.reservation ? "Con reserva" : "Libre"}</span>
+            <span className="block text-xs opacity-80">{t.open ? `${t.open.guests ?? "?"} pax · ${minutesSince(t.open.openedAt, now)}` : `${t.seats} plazas`}</span>
+            {!t.open && t.reservation && <span className="block text-xs">Reserva · {hhmm(t.reservation.at)}</span>}
+            {preparation(t) && <span className="mt-1 block text-xs font-semibold">{preparation(t)}</span>}
+            {t.open && <span className="mt-1 block truncate text-xs">{[t.open.waiter, sees ? euros(t.open.totalCents) : null].filter(Boolean).join(" · ")}</span>}
+          </button>
+        ))}
+      </div>
+      {!tables.some(matches) && <p className="rounded-2xl bg-[var(--p-surface)] p-5 text-center text-sm text-[var(--p-muted)]">No hay mesas con este estado.</p>}
+    </div>
+  );
+
   return (
-    <div className="mt-4">
+    <div className={compact ? "@container mt-2" : "mt-4"}>
       {/* Resumen de la sala */}
-      <div className={`grid grid-cols-2 gap-2 sm:gap-3 ${sees ? "lg:grid-cols-5" : "lg:grid-cols-4"}`}>
+      <div className={`${compact ? "hidden" : "grid"} grid-cols-2 gap-2 sm:gap-3 ${sees ? "lg:grid-cols-5" : "lg:grid-cols-4"}`}>
         {kpis.map((k) => (
           <div key={k.label} className={`min-w-0 rounded-2xl bg-[var(--p-surface)] p-3 sm:p-4 ${k.label === "En mesas" ? "col-span-2 lg:col-span-1" : ""}`}>
             <p className="text-xs font-medium text-[var(--p-muted)]">{k.label === "En mesas" ? "Importe en mesas abiertas" : k.label}</p>
@@ -208,57 +273,67 @@ export default function SalaView({
         ))}
       </div>
 
-      {/* Filtros */}
-      <div className="mt-4 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap" role="radiogroup" aria-label="Mostrar">
-        {FILTERS.map(([k, label, n]) => (
-          <button key={k} type="button" role="radio" aria-checked={filter === k} onClick={() => setFilter(k)} className={`p-press min-h-11 rounded-full px-3 text-sm font-semibold ${filter === k ? "bg-[var(--p-brand)] text-white" : "bg-black/[0.05] text-[var(--p-ink)]"}`}>
-            {label} <span className="tabular-nums opacity-70">{n}</span>
-          </button>
-        ))}
-      </div>
-
-      <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
-        <h2 className="font-semibold">Mesas de la zona</h2>
-        <div role="group" aria-label="Vista de mesas" className="inline-flex shrink-0 items-center gap-1 rounded-full bg-black/[0.05] p-1">
-          {(["plan", "list"] as const).map(mode => (
-            <button key={mode} type="button" onClick={() => setLayout(mode)} aria-pressed={layout === mode} className={`p-press inline-flex h-10 min-w-[92px] items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-3 text-sm font-medium leading-none ${layout === mode ? "bg-[var(--p-surface)] text-[var(--p-ink)] shadow-sm" : "text-[var(--p-muted)]"}`}>
-              <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="h-4 w-4 shrink-0">
-                {mode === "plan" ? <path d="M3 5l6-2 6 2 6-2v16l-6 2-6-2-6 2V5zM9 3v16M15 5v16" /> : <path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01" />}
-              </svg>
-              <span>{mode === "plan" ? "Plano" : "Listado"}</span>
+      <div className={compact ? "flex min-w-0 items-center justify-between gap-1.5 @min-[28rem]:gap-3" : ""}>
+        {compact && (
+          <label className="relative min-w-0 flex-1 @min-[28rem]:max-w-56 @min-[58rem]:hidden">
+            <span className="sr-only">Estado de las mesas</span>
+            <select value={filter} onChange={(event) => setFilter(event.target.value as Filter)}
+              className="h-11 w-full min-w-0 appearance-none truncate rounded-xl border border-[var(--p-line)] bg-[var(--p-surface)] pl-2.5 pr-7 text-sm font-semibold text-[var(--p-ink)]">
+              {FILTERS.map(([key, label, count]) => <option key={key} value={key}>{compactFilterLabels[key] ?? label} · {count}</option>)}
+            </select>
+            <ChevronDown size={16} aria-hidden className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-[var(--p-brand)]" />
+          </label>
+        )}
+        <div className={compact ? "hidden min-w-0 gap-1 @min-[58rem]:flex" : "mt-4 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap"} role="radiogroup" aria-label="Mostrar">
+          {FILTERS.map(([k, label, n]) => (
+            <button key={k} type="button" role="radio" aria-checked={filter === k} onClick={() => setFilter(k)} className={`p-press min-h-11 rounded-full px-3 text-sm font-semibold ${compact ? "shrink-0 whitespace-nowrap" : ""} ${filter === k ? "bg-[var(--p-brand)] text-white" : "bg-black/[0.05] text-[var(--p-ink)]"}`}>
+              {label} <span className="tabular-nums opacity-70">{n}</span>
             </button>
           ))}
         </div>
+
+        <div className={compact ? "flex shrink-0 items-center gap-1.5 @min-[28rem]:gap-3" : "mt-4 flex flex-wrap items-center justify-between gap-2"}>
+          {!compact && <h2 className="font-semibold">Mesas de la zona</h2>}
+          <div role="group" aria-label="Vista de mesas" className={compact ? "inline-flex shrink-0 items-center rounded-xl bg-[var(--p-surface)] p-0.5 ring-1 ring-[var(--p-line)]" : "inline-flex shrink-0 items-center gap-1 rounded-full bg-black/[0.05] p-1"}>
+            {(["plan", "list"] as const).map(option => (
+              <button key={option} type="button" onClick={() => chooseLayout(option)} aria-pressed={mode === option} className={`p-press inline-flex items-center justify-center gap-1.5 whitespace-nowrap font-semibold leading-none ${compact ? "min-h-10 rounded-[10px] px-2 text-xs @min-[28rem]:px-3 @min-[28rem]:text-sm" : "h-10 min-w-[92px] rounded-full px-3 text-sm"} ${mode === option ? compact ? "bg-[var(--p-brand)] text-white" : "bg-[var(--p-surface)] text-[var(--p-ink)] shadow-sm" : "text-[var(--p-muted)]"}`}>
+                <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className={compact ? "hidden size-4 shrink-0 @min-[28rem]:block" : "h-4 w-4 shrink-0"}>
+                  {option === "plan" ? <path d="M3 5l6-2 6 2 6-2v16l-6 2-6-2-6 2V5zM9 3v16M15 5v16" /> : <path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01" />}
+                </svg>
+                <span>{option === "plan" ? "Plano" : "Listado"}</span>
+              </button>
+            ))}
+          </div>
+          {compact && <div role="group" aria-label="Zoom del plano" className={mode === "list" ? "hidden lg:block" : ""}>
+            <button type="button" title={zoom > 1 ? "Ajustar plano" : "Ampliar plano"} aria-label={zoom > 1 ? "Ajustar plano" : "Ampliar plano"}
+              onClick={() => adjustZoom(zoom > 1 ? 1 : 2)}
+              className="grid size-11 place-items-center rounded-xl border border-[var(--p-line)] bg-[var(--p-surface)] text-[var(--p-brand)] @min-[28rem]:hidden">
+              {zoom > 1 ? <Maximize size={18} /> : <ZoomIn size={18} />}
+            </button>
+            <div className="hidden items-center rounded-xl bg-[var(--p-surface)] ring-1 ring-[var(--p-line)] @min-[28rem]:flex">
+            <button type="button" aria-label="Alejar plano" disabled={zoom === 1} onClick={() => adjustZoom(Math.max(1, zoom - 0.5))} className="grid size-11 place-items-center rounded-xl disabled:opacity-30"><Minus size={17} /></button>
+            <button type="button" aria-label="Ajustar plano" onClick={() => adjustZoom(1)} className="grid size-11 place-items-center rounded-xl"><Maximize size={17} /></button>
+            <button type="button" aria-label="Ampliar plano" disabled={zoom === 3} onClick={() => adjustZoom(Math.min(3, zoom + 0.5))} className="grid size-11 place-items-center rounded-xl disabled:opacity-30"><Plus size={17} /></button>
+            </div>
+          </div>}
+        </div>
       </div>
-      <div className="mt-3 flex flex-col gap-4 xl:flex-row xl:items-start">
+      <div className={compact ? "mt-2 flex flex-col gap-3 lg:flex-row lg:items-start" : "mt-3 flex flex-col gap-4 xl:flex-row xl:items-start"}>
         {/* Plano */}
         <div className="min-w-0 flex-1">
-          <div className={layout === "plan" ? "hidden" : ""}>
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-              {tables.filter(matches).map(t => (
-                <button key={t.id} type="button" onClick={() => tap(t)} className={`min-h-24 rounded-2xl p-3 text-left ${t.open?.billRequested ? "bg-amber-100 text-amber-950" : t.open ? "bg-[var(--p-brand)] text-white" : t.reservation ? "bg-blue-50 text-blue-900 ring-1 ring-blue-300" : "bg-[var(--p-surface)]"}`}>
-                  <span className="block text-lg font-bold">Mesa {t.name}</span>
-                  <span className="block text-sm">{t.open?.billRequested ? "Pide la cuenta" : t.open ? "Ocupada" : t.reservation ? "Con reserva" : "Libre"}</span>
-                  <span className="block text-xs opacity-80">{t.open ? `${t.open.guests ?? "?"} pax · ${minutesSince(t.open.openedAt, now)}` : `${t.seats} plazas`}</span>
-                  {!t.open && t.reservation && <span className="block text-xs">Reserva · {hhmm(t.reservation.at)}</span>}
-                  {preparation(t) && <span className="mt-1 block text-xs font-semibold">{preparation(t)}</span>}
-                  {t.open && <span className="mt-1 block truncate text-xs">{[t.open.waiter, sees ? euros(t.open.totalCents) : null].filter(Boolean).join(" · ")}</span>}
-                </button>
-              ))}
-            </div>
-            {!tables.some(matches) && <p className="rounded-2xl bg-[var(--p-surface)] p-5 text-center text-sm text-[var(--p-muted)]">No hay mesas con este estado.</p>}
-          </div>
-          <div className={layout === "list" ? "hidden" : ""}>
-          <div className="mb-2 flex flex-wrap items-center justify-between gap-2 sm:hidden"><p className="text-xs text-[var(--p-muted)]">{fit ? "Vista general del plano" : "Desliza para recorrer el plano"}</p><button type="button" aria-pressed={fit} onClick={() => setFit(v => !v)} className="min-h-11 rounded-full border border-[var(--p-line)] px-3 text-xs font-semibold">{fit ? "Ver detalle" : "Ajustar plano"}</button></div>
-          {placed.length > 0 || fixtures.length > 0 ? (
-            <div className="-mx-4 overflow-x-auto px-4 pb-2 sm:mx-0 sm:px-0">
-              <div className={`relative mx-auto aspect-[4/3] w-full ${fit ? "min-w-0 sm:min-w-[600px]" : "min-w-[600px]"} overflow-hidden rounded-3xl bg-[linear-gradient(180deg,#fbfaf7,#f1eee6)] shadow-[0_1px_2px_rgba(0,0,0,0.04),inset_0_0_0_1px_rgba(0,0,0,0.05)] [background-size:100%_100%] lg:max-w-[calc((100vh-19rem)*4/3)]`}>
+          {!compact && mode === "list" && tableList}
+          <div className={mode === "list" ? compact ? "hidden lg:block" : "hidden" : ""}>
+          <div className={compact ? "hidden" : "mb-2 flex flex-wrap items-center justify-between gap-2 sm:hidden"}><p className="text-xs text-[var(--p-muted)]">{fit ? "Vista general del plano" : "Desliza para recorrer el plano"}</p><button type="button" aria-pressed={fit} onClick={() => setFit(v => !v)} className="min-h-11 rounded-full border border-[var(--p-line)] px-3 text-xs font-semibold">{fit ? "Ver detalle" : "Ajustar plano"}</button></div>
+          {hasPlan ? (
+            <div ref={viewport} className={compact ? "max-h-[var(--plan-height)] overflow-auto rounded-3xl bg-[var(--p-surface)]" : "-mx-4 overflow-x-auto px-4 pb-2 sm:mx-0 sm:px-0"}
+              style={compact && fittedWidth ? { "--plan-height": `${fittedWidth * 0.75}px` } as CSSProperties : undefined}>
+              <div style={compact && fittedWidth ? { width: fittedWidth * zoom } : undefined} className={`relative mx-auto aspect-[4/3] w-full ${compact ? "" : fit ? "min-w-0 sm:min-w-[600px]" : "min-w-[600px]"} overflow-hidden rounded-3xl bg-[linear-gradient(180deg,#fbfaf7,#f1eee6)] shadow-[0_1px_2px_rgba(0,0,0,0.04),inset_0_0_0_1px_rgba(0,0,0,0.05)] [background-size:100%_100%] ${compact ? "" : "lg:max-w-[calc((100vh-19rem)*4/3)]"}`}>
                 <div aria-hidden className="absolute inset-0 [background-image:radial-gradient(rgba(0,0,0,0.06)_1px,transparent_1px)] [background-size:22px_22px]" />
                 {fixtures.map((f) => (
                   <FixtureView key={f.id} f={f} />
                 ))}
                 {placed.map((t) => (
-                  <TableTile key={t.id} t={t} now={now} selected={selectedId === t.id} dimmed={!matches(t)} onTap={() => tap(t)} />
+                  <TableTile key={t.id} compact={compact && zoom < 1.5} t={t} now={now} selected={selectedId === t.id} dimmed={!matches(t)} onTap={() => tap(t)} />
                 ))}
               </div>
             </div>
@@ -283,13 +358,14 @@ export default function SalaView({
         </div>
 
         {/* Panel de sala: mesas abiertas y ficha de la elegida */}
-        <aside className="w-full shrink-0 space-y-3 xl:sticky xl:top-6 xl:w-[340px]" aria-label="Mesas abiertas">
+        <aside className={compact ? "w-full shrink-0 space-y-2 lg:sticky lg:top-4 lg:w-[280px] xl:w-[320px]" : "w-full shrink-0 space-y-3 xl:sticky xl:top-6 xl:w-[340px]"} aria-label="Actividad de sala">
           {selected && (
-            <div className="hidden xl:block">
+            <div className={compact ? "hidden lg:block" : "hidden xl:block"}>
               <TableCard t={selected} now={now} canCharge={canCharge} onAction={(a) => onAction(selected, a)} onClose={() => setSelectedId(null)} />
             </div>
           )}
-          <div className="rounded-2xl bg-[var(--p-surface)] shadow-[0_1px_2px_rgba(0,0,0,0.04)]">
+          {compact && mode === "list" && tableList}
+          <div className={compact && mode === "list" ? "hidden" : "rounded-2xl bg-[var(--p-surface)] shadow-[0_1px_2px_rgba(0,0,0,0.04)]"}>
             <p className="flex items-center justify-between border-b border-[var(--p-line)] px-4 py-3 text-sm font-semibold">
               Mesas abiertas <span className="text-xs font-normal text-[var(--p-muted)]">por orden de llegada</span>
             </p>
@@ -326,6 +402,12 @@ export default function SalaView({
               </ul>
             )}
           </div>
+          {compact && <dl className="grid grid-cols-2 gap-x-3 gap-y-2 rounded-2xl bg-[var(--p-surface)] p-3 text-xs">
+            {kpis.filter(k => k.label !== "Ocupadas").map(k => <div key={k.label}>
+              <dt className="text-[var(--p-muted)]">{k.label}</dt>
+              <dd className={`mt-0.5 text-sm font-semibold tabular-nums ${k.tone ?? ""}`}>{k.value}</dd>
+            </div>)}
+          </dl>}
         </aside>
       </div>
 

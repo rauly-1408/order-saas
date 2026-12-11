@@ -1,5 +1,6 @@
 "use client";
 
+import AnchoredMenu from "@/app/components/AnchoredMenu";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ask } from "@/app/lib/dialog";
 import { Sheet } from "../mesas/shared";
@@ -510,26 +511,14 @@ function EmptyState({ onNew }: { onNew: () => void }) {
 // Menú «Más» con las acciones que se usan menos.
 function Menu({ items }: { items: { label: string; href?: string; onClick?: () => void; danger?: boolean }[] }) {
   const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    const close = (e: MouseEvent | KeyboardEvent) => {
-      if (e instanceof KeyboardEvent ? e.key === "Escape" : !ref.current?.contains(e.target as Node)) setOpen(false);
-    };
-    document.addEventListener("mousedown", close);
-    document.addEventListener("keydown", close);
-    return () => {
-      document.removeEventListener("mousedown", close);
-      document.removeEventListener("keydown", close);
-    };
-  }, [open]);
+  const ref = useRef<HTMLButtonElement>(null);
   return (
-    <div ref={ref} className="relative ml-auto">
-      <button onClick={() => setOpen(!open)} aria-expanded={open} aria-haspopup="menu" className="rounded-full bg-black/[0.05] px-3.5 py-2 text-xs font-semibold hover:bg-black/[0.08]">
+    <div className="relative ml-auto">
+      <button ref={ref} type="button" onClick={() => setOpen(!open)} aria-expanded={open} aria-haspopup="menu" className="rounded-full bg-black/[0.05] px-3.5 py-2 text-xs font-semibold hover:bg-black/[0.08]">
         Más acciones
       </button>
       {open && (
-        <div role="menu" className="absolute right-0 bottom-full z-30 mb-2 w-60 overflow-hidden rounded-2xl bg-[var(--p-surface)] py-1 shadow-[0_12px_32px_-8px_rgba(0,0,0,0.3)] ring-1 ring-black/5">
+        <AnchoredMenu role="menu" anchor={ref} width={240} align="end" onClose={() => setOpen(false)} className="py-1">
           {items.map((it) =>
             it.href ? (
               <a key={it.label} role="menuitem" href={it.href} target="_blank" rel="noopener noreferrer" onClick={() => setOpen(false)} className="block px-4 py-2.5 text-sm hover:bg-[var(--p-bg)]">
@@ -549,7 +538,7 @@ function Menu({ items }: { items: { label: string; href?: string; onClick?: () =
               </button>
             )
           )}
-        </div>
+        </AnchoredMenu>
       )}
     </div>
   );
