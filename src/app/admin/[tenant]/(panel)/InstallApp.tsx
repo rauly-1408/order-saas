@@ -32,9 +32,15 @@ const ShareIcon = () => (
   </svg>
 );
 
-function IosSteps({ browser, onClose }: { browser: IosBrowser; onClose: () => void }) {
+function InstallSteps({ browser, onClose }: { browser: IosBrowser | "android"; onClose: () => void }) {
   const steps: React.ReactNode[] =
-    browser === "inapp"
+    browser === "android"
+      ? [
+          <>Abre el panel en <b>Chrome</b>.</>,
+          <>Toca <b>⋮</b>, arriba a la derecha, y elige <b>«Instalar aplicación»</b> o <b>«Añadir a pantalla de inicio»</b>.</>,
+          <>Si Chrome te ofrece ambas opciones, toca <b>«Instalar»</b>.</>,
+        ]
+      : browser === "inapp"
       ? [
           <>Estás dentro de otra app (WhatsApp, Instagram…), que no deja instalar.</>,
           <>Toca los tres puntos o «Abrir en el navegador» y elige <b>Safari</b>.</>,
@@ -56,7 +62,7 @@ function IosSteps({ browser, onClose }: { browser: IosBrowser; onClose: () => vo
       <button type="button" aria-label="Cerrar" onClick={onClose} className="absolute inset-0 bg-black/45" />
       <div className="p-rise relative w-full max-w-md rounded-t-[24px] bg-[var(--p-surface)] p-5 pb-[max(20px,env(safe-area-inset-bottom))] text-[var(--p-ink)] shadow-[0_24px_60px_-12px_rgba(0,0,0,0.45)] sm:rounded-[24px]">
         <div aria-hidden className="mx-auto mb-3 h-1.5 w-10 rounded-full bg-black/15 sm:hidden" />
-        <h2 className="text-lg font-semibold">Instalar el panel en este {/iPad/.test(navigator.userAgent) ? "iPad" : "iPhone"}</h2>
+        <h2 className="text-lg font-semibold">Instalar el panel {browser === "android" ? "en Android" : `en este ${/iPad/.test(navigator.userAgent) ? "iPad" : "iPhone"}`}</h2>
         <p className="mt-1 text-sm text-[var(--p-muted)]">Así se abre como una app, a pantalla completa y con los avisos de pedidos.</p>
         <ol className="mt-4 space-y-3">
           {steps.map((s, i) => (
@@ -79,13 +85,17 @@ export default function InstallApp({ className }: { className: string }) {
   const [prompt, setPrompt] = useState<InstallPrompt | null>(null);
   const [steps, setSteps] = useState(false);
   const ios = useSyncExternalStore(noop, iosBrowser, () => null);
+  const android = useSyncExternalStore(noop, () =>
+    /Android/i.test(navigator.userAgent) && !window.matchMedia("(display-mode: standalone)").matches, () => false);
+  const [installed, setInstalled] = useState(false);
+  const browser = ios ?? (android ? "android" : null);
 
   useEffect(() => {
     const onPrompt = (e: Event) => {
       e.preventDefault();
       setPrompt(e as InstallPrompt);
     };
-    const onInstalled = () => setPrompt(null);
+    const onInstalled = () => { setPrompt(null); setInstalled(true); setSteps(false); };
     window.addEventListener("beforeinstallprompt", onPrompt);
     window.addEventListener("appinstalled", onInstalled);
     return () => {
@@ -94,15 +104,22 @@ export default function InstallApp({ className }: { className: string }) {
     };
   }, []);
 
-  if (!prompt && !ios) return null;
+  if (installed || (!prompt && !browser)) return null;
   return (
     <>
       <button
+        type="button"
         onClick={async () => {
           if (!prompt) return setSteps(true);
-          await prompt.prompt();
-          await prompt.userChoice;
-          setPrompt(null);
+          try {
+            await prompt.prompt();
+            const choice = await prompt.userChoice;
+            if (choice.outcome === "accepted") setInstalled(true);
+          } catch {
+            if (browser) setSteps(true);
+          } finally {
+            setPrompt(null);
+          }
         }}
         className={className}
       >
@@ -111,7 +128,7 @@ export default function InstallApp({ className }: { className: string }) {
         </svg>
         Instalar como app
       </button>
-      {steps && ios && createPortal(<IosSteps browser={ios} onClose={() => setSteps(false)} />, document.querySelector(".panel") ?? document.body)}
+      {steps && browser && createPortal(<InstallSteps browser={browser} onClose={() => setSteps(false)} />, document.querySelector(".panel") ?? document.body)}
     </>
   );
 }

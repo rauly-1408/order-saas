@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type CSSProperties } from "react";
-import { ChevronDown, Maximize, Minus, Plus, ZoomIn } from "lucide-react";
+import { Activity, ChevronDown, Maximize, Minus, Plus, ZoomIn } from "lucide-react";
 import { loadLocal, saveLocal } from "../outbox";
 import { Sheet, euros, hhmm, minutesSince, type Fixture, type Table } from "./shared";
 
@@ -85,7 +85,7 @@ function TableTile({ t, now, selected, dimmed, compact = false, onTap }: { t: Ta
       aria-pressed={selected}
       aria-label={`Mesa ${t.name}${o?.label ? ` (${o.label})` : ""}${o?.joinedTo ? `, junta con la mesa ${o.joinedTo}` : ""}: ${o ? `${o.billRequested ? "pide la cuenta" : "ocupada"}, ${o.guests ?? "?"} comensales, ${m} minutos, ${euros(o.totalCents)}` : `libre, ${t.seats} plazas${t.reservation ? `, reservada a las ${hhmm(t.reservation.at)} para ${t.reservation.name}` : ""}`}`}
       style={{ left: `${t.posX}%`, top: `${t.posY}%` }}
-      className={`p-press absolute aspect-square -translate-x-1/2 -translate-y-1/2 transition-opacity ${compact ? (round ? "w-[7%] min-w-7 max-w-[80px]" : "w-[10%] min-w-8 max-w-[120px]") : round ? "w-[7%] min-w-[44px] max-w-[80px]" : "w-[10%] min-w-[56px] max-w-[120px]"} ${dimmed ? "opacity-30" : ""}`}
+      className={`p-press absolute aspect-square -translate-x-1/2 -translate-y-1/2 transition-opacity ${compact ? (round ? "min-h-0 w-[7%] min-w-7 max-w-[80px]" : "min-h-0 w-[10%] min-w-8 max-w-[120px]") : round ? "w-[7%] min-w-[44px] max-w-[80px]" : "w-[10%] min-w-[56px] max-w-[120px]"} ${dimmed ? "opacity-30" : ""}`}
     >
       {!round && chairSlots(t.seats).map((c, i) => <Chair key={i} side={c.side} at={c.at} busy={Boolean(o)} />)}
       <span
@@ -98,7 +98,7 @@ function TableTile({ t, now, selected, dimmed, compact = false, onTap }: { t: Ta
             {o.guests ?? "?"}
           </span>
         ) : (
-          !round && <span className="mt-0.5 text-[9px] leading-none text-[var(--p-faint)] sm:text-[11px]">{t.seats} pax</span>
+          !round && <span className={`mt-0.5 whitespace-nowrap text-[9px] leading-none text-[var(--p-faint)] sm:text-[11px] ${compact ? "hidden @min-[34rem]/floor:block" : ""}`}>{t.seats} pax</span>
         )}
       </span>
       {!o && t.reservation && (
@@ -169,6 +169,8 @@ export default function SalaView({
   const [magnification, setMagnification] = useState<{ zone?: string; factor: number }>();
   const [fittedWidth, setFittedWidth] = useState<number>();
   const viewport = useRef<HTMLDivElement>(null);
+  const inlineActivity = useRef<HTMLElement>(null);
+  const [activityOpen, setActivityOpen] = useState(false);
   const hasPlan = fixtures.length > 0 || tables.some(t => t.posX != null && t.posY != null);
   const zoom = magnification?.zone === zone ? magnification?.factor ?? 1 : 1;
 
@@ -179,7 +181,7 @@ export default function SalaView({
       if (!element.clientWidth) return;
       const panel = element.closest("main");
       const top = element.getBoundingClientRect().top + (panel?.scrollTop ?? 0) + window.scrollY;
-      const availableHeight = Math.max(100, window.innerHeight - top - 16);
+      const availableHeight = Math.max(100, window.innerHeight - top - 64);
       setFittedWidth(Math.floor(Math.min(element.clientWidth, availableHeight * 4 / 3)));
     };
     const observer = new ResizeObserver(measure);
@@ -222,10 +224,14 @@ export default function SalaView({
   const loose = tables.filter((t) => t.posX == null || t.posY == null);
 
   function tap(t: Table) {
+    setActivityOpen(false);
     if (!t.open) return onOpenFree(t);
     setSelectedId(t.id);
-    // En pantallas pequeñas no hay panel lateral: la ficha sale desde abajo.
-    if (typeof window !== "undefined" && window.matchMedia(compact ? "(max-width: 1023px)" : "(max-width: 1279px)").matches) setSheetFor(t.id);
+    // Comparte el umbral del contenedor con la ficha lateral.
+    const hasInlineDetail = compact
+      ? Boolean(inlineActivity.current?.getClientRects().length)
+      : window.matchMedia("(min-width: 1280px)").matches;
+    if (!hasInlineDetail || activityOpen) setSheetFor(t.id);
   }
 
   const kpis: { label: string; value: string; tone?: string }[] = [
@@ -261,8 +267,65 @@ export default function SalaView({
     </div>
   );
 
+  const legend = (
+    <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[var(--p-muted)]">
+      <span className="flex items-center gap-1.5"><span className="h-3 w-3 rounded bg-white ring-1 ring-black/15" /> Libre</span>
+      <span className="flex items-center gap-1.5"><span className="h-3 w-3 rounded bg-[var(--p-brand)]" /> Ocupada</span>
+      <span className="flex items-center gap-1.5"><span className="h-3 w-3 rounded bg-blue-50 ring-1 ring-blue-400" /> Con reserva</span>
+      <span className="flex items-center gap-1.5"><span className="h-3 w-3 rounded bg-amber-300 ring-1 ring-amber-500" /> Pide la cuenta</span>
+      <span className="flex items-center gap-1.5"><span className="h-3 w-5 rounded-full bg-emerald-500" /><span className="h-3 w-5 rounded-full bg-amber-400" /><span className="h-3 w-5 rounded-full bg-red-500" /> Tiempo: menos de 45 min, hasta 90, más</span>
+    </p>
+  );
+  const openTables = (
+    <div className="rounded-2xl bg-[var(--p-surface)] shadow-[0_1px_2px_rgba(0,0,0,0.04)]">
+      <p className="flex items-center justify-between border-b border-[var(--p-line)] px-4 py-3 text-sm font-semibold">
+        Mesas abiertas <span className="text-xs font-normal text-[var(--p-muted)]">por orden de llegada</span>
+      </p>
+      {list.length === 0 ? (
+        <p className="px-4 py-8 text-center text-sm text-[var(--p-muted)]">Ninguna mesa abierta. Toca una mesa libre para abrirla.</p>
+      ) : (
+        <ul className="max-h-[50vh] divide-y divide-[var(--p-line)] overflow-y-auto">
+          {list.map((t) => {
+            const o = t.open!;
+            const m = mins(o.openedAt, now);
+            return (
+              <li key={t.id}>
+                <button type="button" onClick={() => tap(t)} className={`flex w-full items-center gap-3 px-4 py-2.5 text-left hover:bg-black/[0.025] ${selectedId === t.id ? "bg-[var(--p-brand-soft)]" : ""}`}>
+                  <span className={`flex h-10 w-10 shrink-0 items-center justify-center text-sm font-bold ${t.shape === "ROUND" ? "rounded-full" : "rounded-xl"} ${o.billRequested ? "bg-amber-300 text-amber-950" : "bg-[var(--p-brand)] text-white"}`}>{t.name}</span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-medium">
+                      {!!o.joined?.length && <span className="font-semibold">+ {o.joined.join(" + ")} · </span>}
+                      {o.label && <span className="font-semibold text-[var(--p-brand)]">{o.label} · </span>}
+                      {o.guests ?? "?"} pax · {o.lines} {o.lines === 1 ? "producto" : "productos"}
+                    </span>
+                    <span className="block truncate text-xs text-[var(--p-muted)]">{[t.zone, o.waiter, o.billRequested && "pide la cuenta"].filter(Boolean).join(" · ")}
+                      {preparation(t) && <span className="font-semibold"> · {preparation(t)}</span>}
+                      {o.pending && <span className="font-semibold text-amber-700"> · sin enviar</span>}
+                    </span>
+                  </span>
+                  <span className="flex shrink-0 flex-col items-end gap-1">
+                    <span className="text-sm font-semibold tabular-nums">{euros(o.totalCents)}</span>
+                    <span className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold tabular-nums ${timeTone(m)}`}>{minutesSince(o.openedAt, now)}</span>
+                  </span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </div>
+  );
+  const activityStats = (
+    <dl className="grid grid-cols-2 gap-x-3 gap-y-2 rounded-2xl bg-[var(--p-surface)] p-3 text-xs">
+            {kpis.filter(k => k.label !== "Ocupadas").map(k => <div key={k.label}>
+              <dt className="text-[var(--p-muted)]">{k.label}</dt>
+              <dd className={`mt-0.5 text-sm font-semibold tabular-nums ${k.tone ?? ""}`}>{k.value}</dd>
+            </div>)}
+          </dl>
+  );
+
   return (
-    <div className={compact ? "@container mt-2" : "mt-4"}>
+    <div className={compact ? "@container/sala mt-2" : "mt-4"}>
       {/* Resumen de la sala */}
       <div className={`${compact ? "hidden" : "grid"} grid-cols-2 gap-2 sm:gap-3 ${sees ? "lg:grid-cols-5" : "lg:grid-cols-4"}`}>
         {kpis.map((k) => (
@@ -273,9 +336,9 @@ export default function SalaView({
         ))}
       </div>
 
-      <div className={compact ? "flex min-w-0 items-center justify-between gap-1.5 @min-[28rem]:gap-3" : ""}>
+      <div className={compact ? "flex min-w-0 items-center justify-between gap-1.5 @min-[28rem]/sala:gap-3" : ""}>
         {compact && (
-          <label className="relative min-w-0 flex-1 @min-[28rem]:max-w-56 @min-[58rem]:hidden">
+          <label className="relative min-w-0 flex-1 @min-[28rem]/sala:max-w-56 @min-[58rem]/sala:hidden">
             <span className="sr-only">Estado de las mesas</span>
             <select value={filter} onChange={(event) => setFilter(event.target.value as Filter)}
               className="h-11 w-full min-w-0 appearance-none truncate rounded-xl border border-[var(--p-line)] bg-[var(--p-surface)] pl-2.5 pr-7 text-sm font-semibold text-[var(--p-ink)]">
@@ -284,7 +347,7 @@ export default function SalaView({
             <ChevronDown size={16} aria-hidden className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-[var(--p-brand)]" />
           </label>
         )}
-        <div className={compact ? "hidden min-w-0 gap-1 @min-[58rem]:flex" : "mt-4 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap"} role="radiogroup" aria-label="Mostrar">
+        <div className={compact ? "hidden min-w-0 gap-1 @min-[58rem]/sala:flex" : "mt-4 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap"} role="radiogroup" aria-label="Mostrar">
           {FILTERS.map(([k, label, n]) => (
             <button key={k} type="button" role="radio" aria-checked={filter === k} onClick={() => setFilter(k)} className={`p-press min-h-11 rounded-full px-3 text-sm font-semibold ${compact ? "shrink-0 whitespace-nowrap" : ""} ${filter === k ? "bg-[var(--p-brand)] text-white" : "bg-black/[0.05] text-[var(--p-ink)]"}`}>
               {label} <span className="tabular-nums opacity-70">{n}</span>
@@ -292,25 +355,25 @@ export default function SalaView({
           ))}
         </div>
 
-        <div className={compact ? "flex shrink-0 items-center gap-1.5 @min-[28rem]:gap-3" : "mt-4 flex flex-wrap items-center justify-between gap-2"}>
+        <div className={compact ? "flex shrink-0 items-center gap-1.5 @min-[28rem]/sala:gap-3" : "mt-4 flex flex-wrap items-center justify-between gap-2"}>
           {!compact && <h2 className="font-semibold">Mesas de la zona</h2>}
           <div role="group" aria-label="Vista de mesas" className={compact ? "inline-flex shrink-0 items-center rounded-xl bg-[var(--p-surface)] p-0.5 ring-1 ring-[var(--p-line)]" : "inline-flex shrink-0 items-center gap-1 rounded-full bg-black/[0.05] p-1"}>
             {(["plan", "list"] as const).map(option => (
-              <button key={option} type="button" onClick={() => chooseLayout(option)} aria-pressed={mode === option} className={`p-press inline-flex items-center justify-center gap-1.5 whitespace-nowrap font-semibold leading-none ${compact ? "min-h-10 rounded-[10px] px-2 text-xs @min-[28rem]:px-3 @min-[28rem]:text-sm" : "h-10 min-w-[92px] rounded-full px-3 text-sm"} ${mode === option ? compact ? "bg-[var(--p-brand)] text-white" : "bg-[var(--p-surface)] text-[var(--p-ink)] shadow-sm" : "text-[var(--p-muted)]"}`}>
-                <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className={compact ? "hidden size-4 shrink-0 @min-[28rem]:block" : "h-4 w-4 shrink-0"}>
+              <button key={option} type="button" onClick={() => chooseLayout(option)} aria-pressed={mode === option} className={`p-press inline-flex items-center justify-center gap-1.5 whitespace-nowrap font-semibold leading-none ${compact ? "min-h-10 rounded-[10px] px-2 text-xs @min-[28rem]/sala:px-3 @min-[28rem]/sala:text-sm" : "h-10 min-w-[92px] rounded-full px-3 text-sm"} ${mode === option ? compact ? "bg-[var(--p-brand)] text-white" : "bg-[var(--p-surface)] text-[var(--p-ink)] shadow-sm" : "text-[var(--p-muted)]"}`}>
+                <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className={compact ? "hidden size-4 shrink-0 @min-[28rem]/sala:block" : "h-4 w-4 shrink-0"}>
                   {option === "plan" ? <path d="M3 5l6-2 6 2 6-2v16l-6 2-6-2-6 2V5zM9 3v16M15 5v16" /> : <path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01" />}
                 </svg>
                 <span>{option === "plan" ? "Plano" : "Listado"}</span>
               </button>
             ))}
           </div>
-          {compact && <div role="group" aria-label="Zoom del plano" className={mode === "list" ? "hidden lg:block" : ""}>
+          {compact && <div role="group" aria-label="Zoom del plano" className={mode === "list" ? "hidden @min-[66rem]/sala:block" : ""}>
             <button type="button" title={zoom > 1 ? "Ajustar plano" : "Ampliar plano"} aria-label={zoom > 1 ? "Ajustar plano" : "Ampliar plano"}
               onClick={() => adjustZoom(zoom > 1 ? 1 : 2)}
-              className="grid size-11 place-items-center rounded-xl border border-[var(--p-line)] bg-[var(--p-surface)] text-[var(--p-brand)] @min-[28rem]:hidden">
+              className="grid size-11 place-items-center rounded-xl border border-[var(--p-line)] bg-[var(--p-surface)] text-[var(--p-brand)] @min-[28rem]/sala:hidden">
               {zoom > 1 ? <Maximize size={18} /> : <ZoomIn size={18} />}
             </button>
-            <div className="hidden items-center rounded-xl bg-[var(--p-surface)] ring-1 ring-[var(--p-line)] @min-[28rem]:flex">
+            <div className="hidden items-center rounded-xl bg-[var(--p-surface)] ring-1 ring-[var(--p-line)] @min-[28rem]/sala:flex">
             <button type="button" aria-label="Alejar plano" disabled={zoom === 1} onClick={() => adjustZoom(Math.max(1, zoom - 0.5))} className="grid size-11 place-items-center rounded-xl disabled:opacity-30"><Minus size={17} /></button>
             <button type="button" aria-label="Ajustar plano" onClick={() => adjustZoom(1)} className="grid size-11 place-items-center rounded-xl"><Maximize size={17} /></button>
             <button type="button" aria-label="Ampliar plano" disabled={zoom === 3} onClick={() => adjustZoom(Math.min(3, zoom + 0.5))} className="grid size-11 place-items-center rounded-xl disabled:opacity-30"><Plus size={17} /></button>
@@ -318,16 +381,16 @@ export default function SalaView({
           </div>}
         </div>
       </div>
-      <div className={compact ? "mt-2 flex flex-col gap-3 lg:flex-row lg:items-start" : "mt-3 flex flex-col gap-4 xl:flex-row xl:items-start"}>
+      <div className={compact ? "mt-2 flex flex-col gap-3 @min-[66rem]/sala:flex-row @min-[66rem]/sala:items-start" : "mt-3 flex flex-col gap-4 xl:flex-row xl:items-start"}>
         {/* Plano */}
-        <div className="min-w-0 flex-1">
+        <div className={compact && mode === "list" ? "hidden min-w-0 flex-1 @min-[66rem]/sala:block" : "min-w-0 flex-1"}>
           {!compact && mode === "list" && tableList}
-          <div className={mode === "list" ? compact ? "hidden lg:block" : "hidden" : ""}>
+          <div className={mode === "list" ? compact ? "hidden @min-[66rem]/sala:block" : "hidden" : ""}>
           <div className={compact ? "hidden" : "mb-2 flex flex-wrap items-center justify-between gap-2 sm:hidden"}><p className="text-xs text-[var(--p-muted)]">{fit ? "Vista general del plano" : "Desliza para recorrer el plano"}</p><button type="button" aria-pressed={fit} onClick={() => setFit(v => !v)} className="min-h-11 rounded-full border border-[var(--p-line)] px-3 text-xs font-semibold">{fit ? "Ver detalle" : "Ajustar plano"}</button></div>
           {hasPlan ? (
             <div ref={viewport} className={compact ? "max-h-[var(--plan-height)] overflow-auto rounded-3xl bg-[var(--p-surface)]" : "-mx-4 overflow-x-auto px-4 pb-2 sm:mx-0 sm:px-0"}
               style={compact && fittedWidth ? { "--plan-height": `${fittedWidth * 0.75}px` } as CSSProperties : undefined}>
-              <div style={compact && fittedWidth ? { width: fittedWidth * zoom } : undefined} className={`relative mx-auto aspect-[4/3] w-full ${compact ? "" : fit ? "min-w-0 sm:min-w-[600px]" : "min-w-[600px]"} overflow-hidden rounded-3xl bg-[linear-gradient(180deg,#fbfaf7,#f1eee6)] shadow-[0_1px_2px_rgba(0,0,0,0.04),inset_0_0_0_1px_rgba(0,0,0,0.05)] [background-size:100%_100%] ${compact ? "" : "lg:max-w-[calc((100vh-19rem)*4/3)]"}`}>
+              <div style={compact && fittedWidth ? { width: fittedWidth * zoom } : undefined} className={`relative mx-auto aspect-[4/3] w-full ${compact ? "@container/floor" : fit ? "min-w-0 sm:min-w-[600px]" : "min-w-[600px]"} overflow-hidden rounded-3xl bg-[linear-gradient(180deg,#fbfaf7,#f1eee6)] shadow-[0_1px_2px_rgba(0,0,0,0.04),inset_0_0_0_1px_rgba(0,0,0,0.05)] [background-size:100%_100%] ${compact ? "" : "lg:max-w-[calc((100vh-19rem)*4/3)]"}`}>
                 <div aria-hidden className="absolute inset-0 [background-image:radial-gradient(rgba(0,0,0,0.06)_1px,transparent_1px)] [background-size:22px_22px]" />
                 {fixtures.map((f) => (
                   <FixtureView key={f.id} f={f} />
@@ -347,69 +410,38 @@ export default function SalaView({
               ))}
             </div>
           )}
-          <p className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[var(--p-muted)]">
-            <span className="flex items-center gap-1.5"><span className="h-3 w-3 rounded bg-white ring-1 ring-black/15" /> Libre</span>
-            <span className="flex items-center gap-1.5"><span className="h-3 w-3 rounded bg-[var(--p-brand)]" /> Ocupada</span>
-            <span className="flex items-center gap-1.5"><span className="h-3 w-3 rounded bg-blue-50 ring-1 ring-blue-400" /> Con reserva</span>
-            <span className="flex items-center gap-1.5"><span className="h-3 w-3 rounded bg-amber-300 ring-1 ring-amber-500" /> Pide la cuenta</span>
-            <span className="flex items-center gap-1.5"><span className="h-3 w-5 rounded-full bg-emerald-500" /><span className="h-3 w-5 rounded-full bg-amber-400" /><span className="h-3 w-5 rounded-full bg-red-500" /> Tiempo: menos de 45 min, hasta 90, más</span>
-          </p>
+          {compact ? <div className="mt-2 flex flex-wrap items-start gap-2">
+            <button type="button" onClick={() => setActivityOpen(true)}
+              className="flex min-h-11 items-center gap-2 rounded-xl border border-[var(--p-line)] bg-[var(--p-surface)] px-3 text-sm font-semibold text-[var(--p-brand)] @min-[66rem]/sala:hidden">
+              <Activity size={16} aria-hidden /> Mesas abiertas <span className="tabular-nums">{list.length}</span>
+            </button>
+            <details className="min-w-0">
+              <summary className="flex min-h-11 cursor-pointer list-none items-center gap-1.5 rounded-xl border border-[var(--p-line)] bg-[var(--p-surface)] px-3 text-sm font-medium [&::-webkit-details-marker]:hidden">
+                Leyenda <ChevronDown size={14} aria-hidden />
+              </summary>
+              <div className="mt-2 rounded-xl bg-[var(--p-surface)] p-3">{legend}</div>
+            </details>
+          </div> : <div className="mt-3">{legend}</div>}
           </div>
         </div>
 
         {/* Panel de sala: mesas abiertas y ficha de la elegida */}
-        <aside className={compact ? "w-full shrink-0 space-y-2 lg:sticky lg:top-4 lg:w-[280px] xl:w-[320px]" : "w-full shrink-0 space-y-3 xl:sticky xl:top-6 xl:w-[340px]"} aria-label="Actividad de sala">
+        {compact && mode === "list" && <div className="min-w-0 @min-[66rem]/sala:hidden">{tableList}</div>}
+        <aside ref={inlineActivity} className={compact ? "hidden w-[290px] shrink-0 space-y-3 @min-[66rem]/sala:sticky @min-[66rem]/sala:top-4 @min-[66rem]/sala:block" : "w-full shrink-0 space-y-3 xl:sticky xl:top-6 xl:w-[340px]"} aria-label="Actividad de sala">
           {selected && (
-            <div className={compact ? "hidden lg:block" : "hidden xl:block"}>
+            <div className={compact ? "" : "hidden xl:block"}>
               <TableCard t={selected} now={now} canCharge={canCharge} onAction={(a) => onAction(selected, a)} onClose={() => setSelectedId(null)} />
             </div>
           )}
           {compact && mode === "list" && tableList}
-          <div className={compact && mode === "list" ? "hidden" : "rounded-2xl bg-[var(--p-surface)] shadow-[0_1px_2px_rgba(0,0,0,0.04)]"}>
-            <p className="flex items-center justify-between border-b border-[var(--p-line)] px-4 py-3 text-sm font-semibold">
-              Mesas abiertas <span className="text-xs font-normal text-[var(--p-muted)]">por orden de llegada</span>
-            </p>
-            {list.length === 0 ? (
-              <p className="px-4 py-8 text-center text-sm text-[var(--p-muted)]">Ninguna mesa abierta. Toca una mesa libre para abrirla.</p>
-            ) : (
-              <ul className="max-h-[50vh] divide-y divide-[var(--p-line)] overflow-y-auto">
-                {list.map((t) => {
-                  const o = t.open!;
-                  const m = mins(o.openedAt, now);
-                  return (
-                    <li key={t.id}>
-                      <button type="button" onClick={() => tap(t)} className={`flex w-full items-center gap-3 px-4 py-2.5 text-left hover:bg-black/[0.025] ${selectedId === t.id ? "bg-[var(--p-brand-soft)]" : ""}`}>
-                        <span className={`flex h-10 w-10 shrink-0 items-center justify-center text-sm font-bold ${t.shape === "ROUND" ? "rounded-full" : "rounded-xl"} ${o.billRequested ? "bg-amber-300 text-amber-950" : "bg-[var(--p-brand)] text-white"}`}>{t.name}</span>
-                        <span className="min-w-0 flex-1">
-                          <span className="block truncate text-sm font-medium">
-                            {!!o.joined?.length && <span className="font-semibold">+ {o.joined.join(" + ")} · </span>}
-                            {o.label && <span className="font-semibold text-[var(--p-brand)]">{o.label} · </span>}
-                            {o.guests ?? "?"} pax · {o.lines} {o.lines === 1 ? "producto" : "productos"}
-                          </span>
-                          <span className="block truncate text-xs text-[var(--p-muted)]">{[t.zone, o.waiter, o.billRequested && "pide la cuenta"].filter(Boolean).join(" · ")}
-                            {preparation(t) && <span className="font-semibold"> · {preparation(t)}</span>}
-                            {o.pending && <span className="font-semibold text-amber-700"> · sin enviar</span>}
-                          </span>
-                        </span>
-                        <span className="flex shrink-0 flex-col items-end gap-1">
-                          <span className="text-sm font-semibold tabular-nums">{euros(o.totalCents)}</span>
-                          <span className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold tabular-nums ${timeTone(m)}`}>{minutesSince(o.openedAt, now)}</span>
-                        </span>
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-          </div>
-          {compact && <dl className="grid grid-cols-2 gap-x-3 gap-y-2 rounded-2xl bg-[var(--p-surface)] p-3 text-xs">
-            {kpis.filter(k => k.label !== "Ocupadas").map(k => <div key={k.label}>
-              <dt className="text-[var(--p-muted)]">{k.label}</dt>
-              <dd className={`mt-0.5 text-sm font-semibold tabular-nums ${k.tone ?? ""}`}>{k.value}</dd>
-            </div>)}
-          </dl>}
+          {(!compact || mode === "plan") && openTables}
+          {compact && activityStats}
         </aside>
       </div>
+
+      {activityOpen && <Sheet title="Actividad de sala" onClose={() => setActivityOpen(false)}>
+        <div className="space-y-3">{openTables}{activityStats}</div>
+      </Sheet>}
 
       {sheetTable && (
         <Sheet title={`Mesa ${sheetTable.name}`} onClose={() => setSheetFor(null)}>
