@@ -3,7 +3,7 @@ import { prisma } from "@/app/lib/prisma";
 import { parseDietTags } from "./diet";
 import { cachedMenuCategories } from "@/app/lib/menuCache";
 import { cachedUnitsSold, cachedWeeklyUnitsSold, pickBestSellers } from "@/app/lib/bestSellers";
-import { previousFavoriteWeek, rankWeeklyFavorites, WEEKLY_FAVORITES_TENANT } from "@/app/lib/weeklyFavorites";
+import { isWeeklyFavoriteFoodCategory, previousFavoriteWeek, rankWeeklyFavorites, WEEKLY_FAVORITES_TENANT } from "@/app/lib/weeklyFavorites";
 import { getTenantTheme, getTenantSettings } from "@/app/lib/tenantConfig";
 import type { MenuModifierGroup } from "@/app/lib/menuOptions";
 import { ALLERGENS } from "@/app/lib/costs";
@@ -73,7 +73,7 @@ export async function loadMenu(tenantSlug: string, lang: Lang = "es", storeId?: 
   const bestSellers = pickBestSellers(categories, unitsSold);
   const weeklyFavorites = favoriteWeek
     ? rankWeeklyFavorites(
-      categories.flatMap((c) => c.products).filter((p) => !deliveryList?.hidden.includes(p.id)),
+      categories.filter(isWeeklyFavoriteFoodCategory).flatMap((c) => c.products).filter((p) => !deliveryList?.hidden.includes(p.id)),
       new Map(Object.entries(weeklyUnits)),
     )
     : null;
