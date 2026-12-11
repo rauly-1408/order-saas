@@ -31,6 +31,16 @@ const activityLabel: Record<string, string> = {
   REPORT_VIEW: "Consultó un informe", REPORT_EXPORT: "Exportó un informe",
 };
 
+type EmployeeChanges = {
+  puesto?: Puesto;
+  storeId?: string;
+  employeePermissions?: EmployeePermissions;
+  seesTakings?: boolean;
+  stationCategoryIds?: string[];
+  active?: boolean;
+  cashPin?: string | null;
+};
+
 type User = {
   id: string;
   email: string | null;
@@ -121,7 +131,8 @@ export default function Usuarios({ tenant, overview = false }: { tenant: string;
   const [positionFilter, setPositionFilter] = useState<"all" | Puesto>("all");
   const [showMatrix, setShowMatrix] = useState(false); // la tabla de permisos, plegada
   const [secret, setSecret] = useState<{ email: string; password: string; emailed: boolean } | null>(null);
-  const [pin, setPin] = useState("");
+  const [changes, setChanges] = useState<EmployeeChanges>({});
+  const pending = Object.keys(changes).length > 0;
   const [busy, setBusy] = useState("");
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [pw, setPw] = useState({ current: "", next: "" });
@@ -179,7 +190,7 @@ export default function Usuarios({ tenant, overview = false }: { tenant: string;
       return true;
     } catch (e) {
       const error = e instanceof Error ? e.message : "Algo ha fallado";
-      if (overview && (kind === "new" || kind === "invite")) setMsg({ ok: false, text: error });
+      if (kind === "employee-save" || (overview && (kind === "new" || kind === "invite"))) setMsg({ ok: false, text: error });
       else toast(error, false);
       return false;
     } finally {
@@ -229,6 +240,18 @@ export default function Usuarios({ tenant, overview = false }: { tenant: string;
   const selectedSummary = summary.find(item => item.key === overviewFilter) ?? summary[0];
   const visibleUsers = (users ?? []).filter((u) => (!overview || (selectedSummary.matches(u) && (accessFilter === "all" || accountState(u) === accessFilter))) && (status === "all" || workState(u) === status) && (positionFilter === "all" || puestoOf(u) === positionFilter) && (!storeFilter || u.storeId === storeFilter) && `${u.name ?? ""} ${u.email ?? ""} ${u.employeePhone ?? ""} ${puestoName(puestoOf(u))}`.toLocaleLowerCase("es").includes(search.trim().toLocaleLowerCase("es")));
   const formHint = PUESTOS.find((p) => p.key === form.puesto)!.hint;
+
+  function stage(patch: EmployeeChanges) {
+    setChanges(current => Object.fromEntries(Object.entries({ ...current, ...patch }).filter(([, value]) => value !== undefined)));
+    setMsg(null);
+  }
+
+  async function changeEditor(id: string | null) {
+    if (busy || (pending && !(await ask("¿Descartar los cambios sin guardar?", { confirm: "Descartar cambios" })))) return;
+    setChanges({});
+    setMsg(null);
+    setEdit(id);
+  }
 
   const closeAdd = () => { setForm(empty); setAdding(false); setMsg(null); };
   const employeeForm = adding && (
@@ -421,6 +444,18 @@ export default function Usuarios({ tenant, overview = false }: { tenant: string;
             {visibleUsers.map((u) => {
               const puesto = puestoOf(u);
               const editing = edit === u.id;
+              const draft = editing ? changes : {};
+              const chosen = draft.puesto ?? puesto;
+              const employee = chosen !== "GERENTE";
+              const preview = {
+                ...u,
+                role: employee ? "STORE_MANAGER" : "TENANT_ADMIN",
+                position: employee ? chosen : null,
+                employeePermissions: draft.employeePermissions ?? u.employeePermissions,
+              };
+              const stationIds = draft.stationCategoryIds ?? (chosen === puesto ? u.stationCategoryIds :
+                chosen === "COCINA" || chosen === "BARRA" ? defaultStationCategories(chosen, categories) : []);
+              const pin = draft.cashPin ?? "";
               const state = workStates[u.attendanceStatus === "WORKING" || u.attendanceStatus === "ON_BREAK" ? u.attendanceStatus : "OFF_SHIFT"];
               const title = u.name || u.email?.split("@")[0] || "Empleado";
               const meta = [
@@ -453,7 +488,7 @@ export default function Usuarios({ tenant, overview = false }: { tenant: string;
                         Mi contraseña
                       </a>
                     ) : (
-                      <button type="button" onClick={() => { setPin(""); setEdit(editing ? null : u.id); }} aria-expanded={editing} className={`${ghostBtn} !min-h-10 shrink-0 !px-4 !py-0 text-sm`}>
+                      <button type="button" disabled={!!busy} onClick={() => void changeEditor(editing ? null : u.id)} aria-expanded={editing} className={`${ghostBtn} !min-h-10 shrink-0 !px-4 !py-0 text-sm`}>
                         <span className="inline-flex items-center gap-2">{editing ? "Cerrar" : "Editar"}<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className={`h-4 w-4 transition-transform ${editing ? "rotate-180" : ""}`}><path d="m6 9 6 6 6-6" strokeLinecap="round" strokeLinejoin="round" /></svg></span>
                       </button>
                     )}
@@ -467,7 +502,7 @@ export default function Usuarios({ tenant, overview = false }: { tenant: string;
                       <div className="grid gap-3">
                         <label className="text-xs text-[var(--p-muted)]">
                           Puesto
-                          <NoraSelect value={puesto} onChange={(e) => call(`puesto-${u.id}`, "PATCH", { id: u.id, puesto: e.target.value })} disabled={!!busy} className={`${input} mt-1 w-full !bg-[var(--p-bg)] !border !border-[var(--p-line)]`}>
+                          <NoraSelect value={chosen} onChange={event => { const next = event.target.value as Puesto; stage({ puesto: next === puesto ? undefined : next, stationCategoryIds: undefined }); }} disabled={!!busy} className={`${input} mt-1 w-full !bg-[var(--p-bg)] !border !border-[var(--p-line)]`}>
                             {PUESTOS.map((p) => (
                               <option key={p.key} value={p.key}>
                                 {p.label}
@@ -475,10 +510,10 @@ export default function Usuarios({ tenant, overview = false }: { tenant: string;
                             ))}
                           </NoraSelect>
                         </label>
-                        {u.role === "STORE_MANAGER" && stores.length > 1 && (
+                        {employee && stores.length > 1 && (
                           <label className="text-xs text-[var(--p-muted)]">
                             Local
-                            <NoraSelect value={u.storeId ?? ""} onChange={(e) => call(`store-${u.id}`, "PATCH", { id: u.id, storeId: e.target.value })} disabled={!!busy} className={`${input} bg-[var(--p-surface)]`}>
+                            <NoraSelect value={draft.storeId ?? u.storeId ?? ""} onChange={event => stage({ storeId: event.target.value })} disabled={!!busy} className={`${input} bg-[var(--p-surface)]`}>
                               <option value="">Todos los locales</option>
                               {stores.map((s) => (
                                 <option key={s.id} value={s.id}>
@@ -489,51 +524,40 @@ export default function Usuarios({ tenant, overview = false }: { tenant: string;
                           </label>
                         )}
                       </div>
-                      <p className="mt-2 text-xs text-[var(--p-muted)]">{PUESTOS.find((p) => p.key === puesto)!.hint}</p>
+                      <p className="mt-2 text-xs text-[var(--p-muted)]">{PUESTOS.find((p) => p.key === chosen)!.hint}</p>
                       <div className="rounded-xl border border-[var(--p-line)] px-3 pb-3">
                         <p className="pt-3 text-xs font-semibold uppercase tracking-wide text-[var(--p-muted)]">Permisos</p>
                       <div className="mt-2 divide-y divide-[var(--p-line)]">
-                        {u.role === "STORE_MANAGER" && (Object.keys(EMPLOYEE_PERMISSIONS) as EmployeePermission[]).map((key) => (
-                          <Toggle key={key} checked={key === "anular" ? canCancelOrder(u) : accessOf(u)[key]} onChange={(value) => !busy && call(`permission-${u.id}`, "PATCH", { id: u.id, employeePermissions: { ...u.employeePermissions, [key]: value } })} label={EMPLOYEE_PERMISSIONS[key]} />
+                        {employee && (Object.keys(EMPLOYEE_PERMISSIONS) as EmployeePermission[]).map((key) => (
+                          <Toggle key={key} checked={key === "anular" ? canCancelOrder(preview) : accessOf(preview)[key]} onChange={(value) => !busy && stage({ employeePermissions: { ...preview.employeePermissions, [key]: value } })} label={EMPLOYEE_PERMISSIONS[key]} />
                         ))}
-                        {u.role !== "STORE_MANAGER" && <Toggle checked={u.seesTakings} onChange={(v) => !busy && call(`takings-${u.id}`, "PATCH", { id: u.id, seesTakings: v })} label="Ve lo recaudado" hint="Ventas del día, informes y caja." />}
+                        {!employee && <Toggle checked={draft.seesTakings ?? u.seesTakings} onChange={value => !busy && stage({ seesTakings: value })} label="Ve lo recaudado" hint="Ventas del día, informes y caja." />}
                       </div>
-                      {u.role === "STORE_MANAGER" && Object.keys(u.employeePermissions ?? {}).length > 0 &&
-                        <button type="button" disabled={!!busy} onClick={() => call(`permission-${u.id}`, "PATCH", { id: u.id, employeePermissions: {} })} className={`${ghostBtn} mt-2 !min-h-10 !px-4 !py-0 text-sm`}>
+                      {employee && Object.keys(preview.employeePermissions ?? {}).length > 0 &&
+                        <button type="button" disabled={!!busy} onClick={() => stage({ employeePermissions: {} })} className={`${ghostBtn} mt-2 !min-h-10 !px-4 !py-0 text-sm`}>
                           Restaurar permisos del puesto
                         </button>
                       }
                       </div>
-                      {isStation(puesto) && (
+                      {isStation(chosen) && (
                         <div className="mt-2">
-                          <p className="mb-2 text-xs text-[var(--p-muted)]">Secciones de la carta que {puesto === "COCINA" ? "cocina" : "barra"} ve en Pedidos:</p>
-                          <Sections categories={categories} value={u.stationCategoryIds} disabled={!!busy} onChange={(ids) => call(`sec-${u.id}`, "PATCH", { id: u.id, stationCategoryIds: ids })} />
+                          <p className="mb-2 text-xs text-[var(--p-muted)]">Secciones de la carta que {chosen === "COCINA" ? "cocina" : "barra"} ve en Pedidos:</p>
+                          <Sections categories={categories} value={stationIds} disabled={!!busy} onChange={stationCategoryIds => stage({ stationCategoryIds })} />
                         </div>
                       )}
                       </div>
                       <div className="min-w-0 space-y-3 rounded-xl border border-[var(--p-line)] p-3 sm:p-4">
                         <p className="text-xs font-semibold uppercase tracking-wide text-[var(--p-muted)]">Seguridad y acceso</p>
-                      {u.role === "STORE_MANAGER" && (
-                        <form className="space-y-2" onSubmit={async (event) => {
-                          event.preventDefault();
-                          const form = event.currentTarget;
-                          const cashPin = new FormData(form).get("cashPin");
-                          if (await call(`pin-${u.id}`, "PATCH", { id: u.id, cashPin })) {
-                            form.reset();
-                            setPin("");
-                            toast("PIN de Caja guardado", true);
-                          }
-                        }}>
+                      {employee && (
+                        <div className="space-y-2">
                           <p className="text-sm font-semibold">PIN de Caja</p>
-                          <p className="text-xs text-[var(--p-muted)]">{u.hasCashPin ? "PIN configurado" : "Sin PIN configurado"} · 4 cifras</p>
+                          <p className="text-xs text-[var(--p-muted)]">{draft.cashPin === null ? "Se quitará al guardar" : u.hasCashPin ? "PIN configurado" : "Sin PIN configurado"} · 4 cifras</p>
                           <div className="flex flex-wrap items-center gap-2">
-                            <PinFields value={pin} onChange={setPin} name="cashPin" disabled={!!busy} />
-                            <button type="submit" disabled={!!busy || pin.length !== 4} className={`${ghostBtn} !min-h-10 !px-4 !py-0 text-sm`}>{u.hasCashPin ? "Cambiar PIN" : "Asignar PIN"}</button>
-                            {u.hasCashPin && <button type="button" disabled={!!busy} onClick={async () => {
-                              if (await ask("¿Quitar el PIN de empleado de este empleado?")) await call(`pin-${u.id}`, "PATCH", { id: u.id, cashPin: null });
-                            }} className="min-h-10 px-3 text-sm text-red-700">Quitar PIN</button>}
+                            <PinFields value={pin} onChange={value => stage({ cashPin: value || undefined })} disabled={!!busy} />
+                            {u.hasCashPin && draft.cashPin !== null && <button type="button" disabled={!!busy} onClick={() => stage({ cashPin: null })} className="min-h-10 px-3 text-sm text-red-700">Quitar PIN</button>}
                           </div>
-                        </form>
+                          {pin && pin.length < 4 && <p className="text-xs text-[var(--p-muted)]">Completa las cuatro cifras para guardar.</p>}
+                        </div>
                       )}
                       <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--p-line)] pt-3">
                         {u.email && <button type="button" disabled={!!busy} onClick={async () => (await ask(`¿Crear una contraseña nueva para ${u.email}?`)) && call(`pw-${u.id}`, "PATCH", { id: u.id, resetPassword: true }, u.email ?? undefined)} className={`${ghostBtn} !min-h-10 !px-4 !py-0 text-sm`}>
@@ -542,13 +566,28 @@ export default function Usuarios({ tenant, overview = false }: { tenant: string;
                         <button
                           type="button"
                           disabled={!!busy}
-                          onClick={async () => (u.active ? await ask(`¿Desactivar a ${title}? No podrá entrar hasta que lo vuelvas a activar.`, { confirm: "Desactivar", danger: true }) : true) && call(`act-${u.id}`, "PATCH", { id: u.id, active: !u.active })}
-                          className={`p-press min-h-10 rounded-full px-4 text-sm font-semibold ${u.active ? "text-red-600 hover:bg-red-50" : "bg-[var(--p-brand)] text-white"}`}
+                          onClick={() => stage({ active: !(draft.active ?? u.active) })}
+                          className={`p-press min-h-10 rounded-full px-4 text-sm font-semibold ${(draft.active ?? u.active) ? "text-red-600 hover:bg-red-50" : "bg-[var(--p-brand)] text-white"}`}
                         >
-                          {u.active ? "Desactivar" : "Activar"}
+                          {(draft.active ?? u.active) ? "Desactivar" : "Activar"}
                         </button>
                       </div>
                       </div>
+                      </div>
+                      <div className="sticky bottom-2 z-10 mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--p-line)] bg-[var(--p-surface)] p-3 shadow-sm">
+                        <p role="status" className="text-sm font-medium">{pending ? "Cambios sin guardar" : "Sin cambios pendientes"}</p>
+                        <div className="flex flex-wrap gap-2">
+                          <button type="button" className={ghostBtn} disabled={!pending || !!busy} onClick={() => { setChanges({}); setMsg(null); }}>Descartar</button>
+                          <button type="button" className={primaryBtn} disabled={!pending || !!busy || (employee && pin.length > 0 && pin.length !== 4)} onClick={async () => {
+                            if (draft.active === false && u.active && !(await ask(`¿Desactivar a ${title}? No podrá entrar hasta que lo vuelvas a activar.`, { confirm: "Desactivar", danger: true }))) return;
+                            const payload = { ...draft, ...(employee ? {} : { cashPin: undefined, employeePermissions: undefined }) };
+                            if (await call("employee-save", "PATCH", { id: u.id, ...payload })) {
+                              setChanges({});
+                              setMsg({ ok: true, text: "Cambios guardados" });
+                            }
+                          }}>{busy === "employee-save" ? "Guardando…" : "Guardar cambios"}</button>
+                        </div>
+                        <div className="w-full"><Msg msg={msg} /></div>
                       </div>
                     </div>
                   )}
@@ -557,7 +596,7 @@ export default function Usuarios({ tenant, overview = false }: { tenant: string;
             })}
           </ul>
         )}
-        <Msg msg={msg} />
+        {!edit && <Msg msg={msg} />}
 
       </Card>}
 
