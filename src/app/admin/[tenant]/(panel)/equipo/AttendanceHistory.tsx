@@ -40,6 +40,52 @@ function DisclosureCue({ closed = "Abrir", open = "Cerrar" }: { closed?: string;
   </span>;
 }
 
+const hourGroups = [
+  { key: "byEmployee", label: "Empleado" },
+  { key: "byStore", label: "Local" },
+  { key: "byDay", label: "Día" },
+  { key: "byWeek", label: "Semana" },
+  { key: "byMonth", label: "Mes" },
+] as const;
+const monthDisplay = new Intl.DateTimeFormat("es-ES", { timeZone: "UTC", month: "long", year: "numeric" });
+
+function HoursBreakdown({ data }: { data: Data }) {
+  const [group, setGroup] = useState<(typeof hourGroups)[number]["key"]>("byEmployee");
+  const isDate = group !== "byEmployee" && group !== "byStore";
+  const values = Object.entries(data[group]).sort(([a, hoursA], [b, hoursB]) =>
+    isDate ? b.localeCompare(a) : hoursB - hoursA || a.localeCompare(b, "es"));
+  const label = hourGroups.find(option => option.key === group)?.label;
+
+  return <details className="group/disclosure rounded-2xl border border-[var(--p-line)] bg-[var(--p-surface)]">
+    <summary className={disclosure + " rounded-t-2xl px-3 py-2 sm:px-4"}>Desglose de horas <DisclosureCue /></summary>
+    <div className="space-y-3 border-t border-[var(--p-line)] p-3 sm:p-4">
+      <div role="group" aria-label="Agrupar horas por" className="flex flex-wrap gap-1.5 rounded-xl bg-[var(--p-bg)] p-1.5">
+        {hourGroups.map(option => <button key={option.key} type="button" aria-pressed={group === option.key} onClick={() => setGroup(option.key)}
+          className={`min-h-11 rounded-lg px-3 text-xs font-semibold sm:text-sm ${group === option.key ? "bg-[var(--workspace-dark,#133c32)] text-white" : "text-[var(--p-ink)] hover:bg-[var(--p-surface)]"}`}>{option.label}</button>)}
+      </div>
+      {values.length === 0 ? <p className="px-2 py-3 text-sm text-[var(--p-muted)]">No hay horas para este desglose.</p> :
+        <div className="overflow-hidden rounded-xl border border-[var(--p-line)]">
+          <table className="w-full table-fixed text-sm">
+            <thead className="bg-[var(--p-bg)] text-xs"><tr>
+              <th scope="col" className="px-3 py-2 text-left font-semibold">{label}</th>
+              <th scope="col" className="w-32 px-3 py-2 text-right font-semibold">Horas efectivas</th>
+            </tr></thead>
+            <tbody className="divide-y divide-[var(--p-line)]">
+              {values.map(([key, total]) => {
+                const date = isDate ? new Date((group === "byMonth" ? key + "-01" : key) + "T00:00:00Z") : null;
+                const name = !date || Number.isNaN(date.getTime()) ? key : group === "byMonth" ? monthDisplay.format(date) : dateDisplay.format(date);
+                return <tr key={key}>
+                  <th scope="row" className="break-words px-3 py-2.5 text-left font-medium">{group === "byWeek" ? `Semana del ${name}` : name}</th>
+                  <td className="px-3 py-2.5 text-right font-semibold tabular-nums">{attendanceDuration(total)}</td>
+                </tr>;
+              })}
+            </tbody>
+          </table>
+        </div>}
+    </div>
+  </details>;
+}
+
 function Events({ events }: { events: AttendancePoint[] }) {
   return <ol className="space-y-1 text-sm">{events.map((event, index) => <li key={index}>{attendanceLabels[event.action]} · {when(event.occurredAt)}</li>)}</ol>;
 }
@@ -246,13 +292,7 @@ export default function AttendanceHistory({ tenant, personal = false }: { tenant
         {!personal && <Correction key={row.audit[0]?.id ?? "original"} row={row} endpoint={endpoint} onSaved={() => setRevision(value => value + 1)} />}
         </div>
       </details>; })}
-      {!personal && data.summary.total > 0 && <details className="group/disclosure rounded-xl border border-[var(--p-line)] bg-[var(--p-bg)] px-3">
-        <summary className={disclosure}>Desglose de horas <DisclosureCue /></summary>
-        <div className="grid gap-2 pb-3 sm:grid-cols-2">{([["Por empleado", data.byEmployee], ["Por local", data.byStore], ["Por día", data.byDay], ["Por semana (lunes)", data.byWeek], ["Por mes", data.byMonth]] as const).map(([label, values]) =>
-          <details key={label} className="rounded-lg bg-[var(--p-bg)] px-3"><summary className={disclosure}>{label}<ChevronDown size={14} aria-hidden /></summary>
-            {Object.entries(values).map(([name, total]) => <p key={name} className="break-words pb-2 text-sm">{name} · {attendanceDuration(total)}</p>)}
-          </details>)}</div>
-      </details>}
+      {!personal && data.summary.total > 0 && <HoursBreakdown data={data} />}
       {!personal && <Correction key={revision} people={data} endpoint={endpoint} onSaved={() => setRevision(value => value + 1)} />}
       {data.total > 20 && <div className="flex flex-wrap items-center gap-2"><button className={button} disabled={page <= 1} onClick={() => setPage(page - 1)}>Anterior</button><span className="text-sm">Página {data.page}</span><button className={button} disabled={page * 20 >= data.total} onClick={() => setPage(page + 1)}>Siguiente</button></div>}
     </>}
