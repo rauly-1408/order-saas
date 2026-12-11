@@ -557,3 +557,49 @@ summary {
   outline: 2px solid var(--nav-accent);
   outline-offset: 2px;
 }
+
+/* La sección activa comparte el fondo del contenido hasta el borde del menú. */
+@media (min-width: 1024px) {
+  .panel > .panel-navigation {
+    border-inline-end-width: 0;
+  }
+
+  .panel-navigation > nav {
+    scrollbar-width: none;
+  }
+
+  .panel-navigation .side-item[aria-current="page"] {
+    position: relative;
+    margin-inline-end: -0.75rem;
+    padding-inline-end: 0.75rem;
+    border-start-end-radius: 0;
+    border-end-end-radius: 0;
+    background: var(--workspace-wash, var(--p-bg));
+    box-shadow: none;
+  }
+
+  .panel-navigation .side-item[aria-current="page"]::before,
+  .panel-navigation .side-item[aria-current="page"]::after {
+    position: absolute;
+    inset-inline-end: 0;
+    width: 0.75rem;
+    height: 0.75rem;
+    pointer-events: none;
+    content: "";
+  }
+
+  .panel-navigation .side-item[aria-current="page"]::before {
+    bottom: 100%;
+    background: radial-gradient(circle at top left, transparent 0.72rem, var(--workspace-wash, var(--p-bg)) 0.75rem);
+  }
+
+  .panel-navigation .side-item[aria-current="page"]::after {
+    top: 100%;
+    background: radial-gradient(circle at bottom left, transparent 0.72rem, var(--workspace-wash, var(--p-bg)) 0.75rem);
+  }
+
+  .panel-navigation .side-item[aria-current="page"]:focus-visible {
+    outline-color: var(--workspace-ink, #173a30);
+    outline-offset: -4px;
+  }
+}
