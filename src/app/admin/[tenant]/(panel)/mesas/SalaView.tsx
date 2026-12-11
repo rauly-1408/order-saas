@@ -54,9 +54,9 @@ function Chair({ side, at, busy }: { side: "t" | "b" | "l" | "r"; at: number; bu
 }
 
 // Elementos fijos dibujados en el plano (barra con aspecto de madera, pared, texto).
-export function FixtureView({ f }: { f: Fixture }) {
+export function FixtureView({ f, aspect = 4 / 3 }: { f: Fixture; aspect?: number }) {
   const style = { left: `${f.x}%`, top: `${f.y}%`, width: `${f.w}%`, height: `${f.h}%` };
-  const tall = f.h * 3 > f.w * 4 * 1.5;
+  const tall = f.h > f.w * aspect * 1.5;
   if (f.kind === "LABEL")
     return (
       <div aria-hidden style={style} className="pointer-events-none absolute flex items-center justify-center text-center text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--p-muted)] sm:text-xs">
@@ -85,7 +85,7 @@ function TableTile({ t, now, selected, dimmed, compact = false, onTap }: { t: Ta
       aria-pressed={selected}
       aria-label={`Mesa ${t.name}${o?.label ? ` (${o.label})` : ""}${o?.joinedTo ? `, junta con la mesa ${o.joinedTo}` : ""}: ${o ? `${o.billRequested ? "pide la cuenta" : "ocupada"}, ${o.guests ?? "?"} comensales, ${m} minutos, ${euros(o.totalCents)}` : `libre, ${t.seats} plazas${t.reservation ? `, reservada a las ${hhmm(t.reservation.at)} para ${t.reservation.name}` : ""}`}`}
       style={{ left: `${t.posX}%`, top: `${t.posY}%` }}
-      className={`p-press absolute aspect-square -translate-x-1/2 -translate-y-1/2 transition-opacity ${compact ? (round ? "min-h-0 w-[7%] min-w-7 max-w-[80px]" : "min-h-0 w-[10%] min-w-8 max-w-[120px]") : round ? "w-[7%] min-w-[44px] max-w-[80px]" : "w-[10%] min-w-[56px] max-w-[120px]"} ${dimmed ? "opacity-30" : ""}`}
+      className={`p-press absolute aspect-square -translate-x-1/2 -translate-y-1/2 transition-opacity ${compact ? (round ? "min-h-0 w-[min(7%,calc(var(--floor-height,600px)*0.12))] min-w-7 max-w-[80px]" : "min-h-0 w-[min(10%,calc(var(--floor-height,600px)*0.16))] min-w-8 max-w-[120px]") : round ? "w-[7%] min-w-[44px] max-w-[80px]" : "w-[10%] min-w-[56px] max-w-[120px]"} ${dimmed ? "opacity-30" : ""}`}
     >
       {!round && chairSlots(t.seats).map((c, i) => <Chair key={i} side={c.side} at={c.at} busy={Boolean(o)} />)}
       <span
@@ -167,7 +167,7 @@ export default function SalaView({
   const [mode, setMode] = useState<"plan" | "list">(() =>
     preferenceKey && loadLocal(preferenceKey) === "list" ? "list" : "plan");
   const [magnification, setMagnification] = useState<{ zone?: string; factor: number }>();
-  const [fittedWidth, setFittedWidth] = useState<number>();
+  const [fitted, setFitted] = useState<{ width: number; height: number }>();
   const viewport = useRef<HTMLDivElement>(null);
   const inlineActivity = useRef<HTMLElement>(null);
   const [activityOpen, setActivityOpen] = useState(false);
@@ -184,7 +184,9 @@ export default function SalaView({
       const top = element.getBoundingClientRect().top + (panel?.scrollTop ?? 0) + window.scrollY;
       const bottom = visibleViewport?.scale === 1 ? visibleViewport.height + visibleViewport.offsetTop : window.innerHeight;
       const availableHeight = Math.max(100, bottom - top - 64);
-      setFittedWidth(Math.floor(Math.min(element.clientWidth, availableHeight * 4 / 3)));
+      const width = Math.floor(Math.min(element.clientWidth, availableHeight * 2.35));
+      const height = Math.floor(Math.min(width * 0.75, availableHeight));
+      setFitted(current => current?.width === width && current.height === height ? current : { width, height });
     };
     const observer = new ResizeObserver(measure);
     observer.observe(element);
@@ -396,15 +398,19 @@ export default function SalaView({
           <div className={mode === "list" ? compact ? "hidden @min-[66rem]/sala:block" : "hidden" : ""}>
           <div className={compact ? "hidden" : "mb-2 flex flex-wrap items-center justify-between gap-2 sm:hidden"}><p className="text-xs text-[var(--p-muted)]">{fit ? "Vista general del plano" : "Desliza para recorrer el plano"}</p><button type="button" aria-pressed={fit} onClick={() => setFit(v => !v)} className="min-h-11 rounded-full border border-[var(--p-line)] px-3 text-xs font-semibold">{fit ? "Ver detalle" : "Ajustar plano"}</button></div>
           {hasPlan ? (
-            <div ref={viewport} className={compact ? "max-h-[var(--plan-height)] overflow-auto rounded-3xl bg-[var(--p-surface)]" : "-mx-4 overflow-x-auto px-4 pb-2 sm:mx-0 sm:px-0"}
-              style={compact && fittedWidth ? { "--plan-height": `${fittedWidth * 0.75}px` } as CSSProperties : undefined}>
-              <div style={compact && fittedWidth ? { width: fittedWidth * zoom } : undefined} className={`relative mx-auto aspect-[4/3] w-full ${compact ? "@container/floor" : fit ? "min-w-0 sm:min-w-[600px]" : "min-w-[600px]"} overflow-hidden rounded-3xl bg-[linear-gradient(180deg,#fbfaf7,#f1eee6)] shadow-[0_1px_2px_rgba(0,0,0,0.04),inset_0_0_0_1px_rgba(0,0,0,0.05)] [background-size:100%_100%] ${compact ? "" : "lg:max-w-[calc((100vh-19rem)*4/3)]"}`}>
+            <div ref={viewport} className={compact ? "overflow-auto rounded-3xl" : "-mx-4 overflow-x-auto px-4 pb-2 sm:mx-0 sm:px-0"}
+              style={compact && fitted ? { maxHeight: fitted.height } : undefined}>
+              <div style={compact && fitted ? {
+                width: fitted.width * zoom,
+                height: fitted.height * zoom,
+                "--floor-height": `${fitted.height * zoom}px`,
+              } as CSSProperties : undefined} className={`relative mx-auto aspect-[4/3] w-full ${compact ? "@container/floor" : fit ? "min-w-0 sm:min-w-[600px]" : "min-w-[600px]"} overflow-hidden rounded-3xl bg-[linear-gradient(180deg,#fbfaf7,#f1eee6)] shadow-[0_1px_2px_rgba(0,0,0,0.04),inset_0_0_0_1px_rgba(0,0,0,0.05)] [background-size:100%_100%] ${compact ? "" : "lg:max-w-[calc((100vh-19rem)*4/3)]"}`}>
                 <div aria-hidden className="absolute inset-0 [background-image:radial-gradient(rgba(0,0,0,0.06)_1px,transparent_1px)] [background-size:22px_22px]" />
                 {fixtures.map((f) => (
-                  <FixtureView key={f.id} f={f} />
+                  <FixtureView key={f.id} f={f} aspect={compact && fitted ? fitted.width / fitted.height : undefined} />
                 ))}
                 {placed.map((t) => (
-                  <TableTile key={t.id} compact={compact && zoom < 1.5} t={t} now={now} selected={selectedId === t.id} dimmed={!matches(t)} onTap={() => tap(t)} />
+                  <TableTile key={t.id} compact={compact} t={t} now={now} selected={selectedId === t.id} dimmed={!matches(t)} onTap={() => tap(t)} />
                 ))}
               </div>
             </div>
