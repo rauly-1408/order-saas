@@ -4,6 +4,8 @@ import { useState, type ReactNode } from "react";
 
 // Datos del usuario y cambio de contraseña (PUT /api/admin/[tenant]/users/me).
 export default function CuentaClient({ tenant, email, role, seesTakings, jornada, workHref, canChangePin }: { tenant: string; email: string; role: string; seesTakings: boolean; jornada: ReactNode; workHref?: string; canChangePin: boolean }) {
+  const [section, setSection] = useState<"jornada" | "perfil">("jornada");
+  const [credential, setCredential] = useState<"password" | "pin">("password");
   const [pw, setPw] = useState({ current: "", next: "", repeat: "" });
   const [pin, setPin] = useState("");
   const [busy, setBusy] = useState(false);
@@ -30,45 +32,53 @@ export default function CuentaClient({ tenant, email, role, seesTakings, jornada
   }
 
   return (
-    <div className="mx-auto max-w-lg space-y-5">
-      <h1 className="text-2xl font-semibold tracking-tight">Mi cuenta</h1>
-      {jornada}
-      {workHref && <a className="inline-flex min-h-11 items-center rounded-full border border-[var(--p-line)] px-4 text-sm font-semibold" href={workHref}>Ir a mi puesto</a>}
-      <section className="rounded-[18px] bg-[var(--p-surface)] p-5 shadow-[0_1px_2px_rgba(0,0,0,0.04)] sm:p-6">
-        <p className="text-sm font-semibold">{email}</p>
-        <p className="mt-0.5 text-sm text-[var(--p-muted)]">
-          {role}
-          {seesTakings ? " · ve lo recaudado" : ""}
-        </p>
-        <p className="mt-3 text-xs text-[var(--p-muted)]">Tus permisos los cambia el administrador en Configuración → Usuarios y permisos.</p>
-      </section>
-      <section className="rounded-[18px] bg-[var(--p-surface)] p-5 shadow-[0_1px_2px_rgba(0,0,0,0.04)] sm:p-6">
-        <h2 className="font-semibold">Cambiar mi contraseña</h2>
-        <label className="mt-3 block text-sm">
-          Contraseña actual
-          <input type="password" autoComplete="current-password" value={pw.current} onChange={(e) => setPw({ ...pw, current: e.target.value })} className={input} />
-        </label>
-        <label className="mt-3 block text-sm">
-          Nueva contraseña (mínimo 10 caracteres)
-          <input type="password" autoComplete="new-password" value={pw.next} onChange={(e) => setPw({ ...pw, next: e.target.value })} className={input} />
-        </label>
-        <label className="mt-3 block text-sm">
-          Repite la nueva contraseña
-          <input type="password" autoComplete="new-password" value={pw.repeat} onChange={(e) => setPw({ ...pw, repeat: e.target.value })} className={input} />
-        </label>
-        {canChangePin && <div className="mt-4 border-t border-[var(--p-line)] pt-4">
-          <label className="block text-sm">Nuevo PIN del terminal (4 cifras)<input className={input} type="password" inputMode="numeric" maxLength={4} value={pin} onChange={event => setPin(event.target.value)} /></label>
-          <button type="button" className="mt-2 min-h-11 rounded-full border border-[var(--p-line)] px-4 text-sm font-semibold disabled:opacity-50" onClick={() => void save("pin")} disabled={busy || !pw.current || !/^[0-9]{4}$/.test(pin)}>Cambiar PIN</button>
-        </div>}
-        {msg && (
-          <p className={`mt-3 text-sm ${msg.ok ? "text-emerald-700" : "text-[var(--p-accent)]"}`} role="status">
-            {msg.text}
-          </p>
-        )}
-        <button type="button" onClick={() => void save("password")} disabled={busy || !pw.current || !pw.next} className="p-press mt-4 rounded-full bg-[var(--p-brand)] px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-50">
-          {busy ? "Guardando…" : "Cambiar contraseña"}
-        </button>
-      </section>
+    <div className="mx-auto max-w-2xl space-y-5">
+      <header className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-2xl font-semibold tracking-tight">Mi cuenta</h1>
+        {workHref && <a className="inline-flex min-h-11 items-center rounded-full border border-[var(--p-line)] px-4 text-sm font-semibold" href={workHref}>Ir a mi puesto</a>}
+      </header>
+      <nav aria-label="Mi cuenta" className="grid grid-cols-2 gap-1 rounded-xl border border-[var(--p-line)] bg-[var(--p-surface)] p-1">
+        {([["jornada", "Mi jornada"], ["perfil", "Perfil y acceso"]] as const).map(([key, label]) => (
+          <button key={key} type="button" aria-pressed={section === key} onClick={() => setSection(key)}
+            className={`min-h-11 rounded-lg px-3 text-sm font-semibold ${section === key ? "bg-[var(--p-brand-soft)] text-[var(--p-brand)]" : "text-[var(--p-muted)]"}`}>{label}</button>
+        ))}
+      </nav>
+      <div hidden={section !== "jornada"}>{jornada}</div>
+      {section === "perfil" && <>
+        <section className="rounded-2xl border border-[var(--p-line)] bg-[var(--p-surface)] p-5">
+          <h2 className="font-semibold">Mis datos</h2>
+          <p className="mt-2 break-all text-sm">{email}</p>
+          <p className="mt-1 text-sm text-[var(--p-muted)]">{role}{seesTakings ? " · ve lo recaudado" : ""}</p>
+        </section>
+        <section className="rounded-2xl border border-[var(--p-line)] bg-[var(--p-surface)] p-5">
+          <h2 className="font-semibold">Seguridad</h2>
+          {canChangePin && <div className="mt-3 flex flex-wrap gap-2" aria-label="Tipo de credencial">
+            {([["password", "Contraseña"], ["pin", "PIN del terminal"]] as const).map(([key, label]) => <button
+              type="button" key={key} aria-pressed={credential === key} disabled={busy}
+              onClick={() => { setCredential(key); setMsg(null); }}
+              className={`min-h-11 rounded-full border border-[var(--p-line)] px-4 text-sm font-medium ${credential === key ? "bg-[var(--p-brand-soft)] text-[var(--p-brand)]" : ""}`}>{label}</button>)}
+          </div>}
+          <form className="mt-4 space-y-3" onSubmit={event => { event.preventDefault(); if (!busy) void save(credential); }}>
+            <label className="block text-sm">Contraseña actual
+              <input required type="password" autoComplete="current-password" value={pw.current} onChange={event => setPw({ ...pw, current: event.target.value })} className={input} />
+            </label>
+            {credential === "password" ? <>
+              <label className="block text-sm">Nueva contraseña (mínimo 10 caracteres)
+                <input required type="password" autoComplete="new-password" minLength={10} value={pw.next} onChange={event => setPw({ ...pw, next: event.target.value })} className={input} />
+              </label>
+              <label className="block text-sm">Repite la nueva contraseña
+                <input required type="password" autoComplete="new-password" value={pw.repeat} onChange={event => setPw({ ...pw, repeat: event.target.value })} className={input} />
+              </label>
+            </> : <label className="block text-sm">Nuevo PIN del terminal (4 cifras)
+              <input required className={input} type="password" inputMode="numeric" pattern="[0-9]{4}" maxLength={4} value={pin} onChange={event => setPin(event.target.value)} />
+            </label>}
+            {msg && <p className={`text-sm ${msg.ok ? "text-emerald-700" : "text-[var(--p-accent)]"}`} role="status">{msg.text}</p>}
+            <button disabled={busy} className="p-press min-h-11 rounded-full bg-[var(--p-brand)] px-5 py-2.5 text-sm font-semibold text-[var(--p-on-brand)] disabled:opacity-50">
+              {busy ? "Guardando…" : credential === "pin" ? "Cambiar PIN" : "Cambiar contraseña"}
+            </button>
+          </form>
+        </section>
+      </>}
     </div>
   );
 }
