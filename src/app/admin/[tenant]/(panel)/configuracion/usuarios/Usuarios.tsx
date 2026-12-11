@@ -5,7 +5,7 @@ import PinFields from "../../../PinFields";
 import { attendanceDuration } from "@/app/lib/attendance";
 import { ask } from "@/app/lib/dialog";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
-import { ChevronRight, Clock3, MailPlus, Search, UserPlus, Users, UserRoundX } from "lucide-react";
+import { ChevronRight, Clock3, MailPlus, Search, UserPlus, Users, UserRoundX, X } from "lucide-react";
 import { accessOf, canCancelOrder, defaultStationCategories, EMPLOYEE_PERMISSIONS, PUESTOS, puestoOf, type EmployeePermission, type EmployeePermissions, type Puesto } from "@/app/lib/roles";
 import { Card, Msg, Toggle, ghostBtn, input, primaryBtn, toast } from "../ui";
 import PanelPortal from "../../PanelPortal";
@@ -693,13 +693,16 @@ export default function Usuarios({ tenant, overview = false }: { tenant: string;
 
 function EmployeeDialog({ title, children, onClose, busy = false }: { title: string; children: ReactNode; onClose: () => void; busy?: boolean }) {
   const openDialog = useCallback((element: HTMLDialogElement | null) => {
-    if (element && !element.open) element.showModal();
+    if (element && !element.open) {
+      element.showModal();
+      element.querySelector<HTMLElement>("h2")?.focus({ preventScroll: true });
+    }
   }, []);
   return <PanelPortal><dialog ref={openDialog} aria-label={title} onCancel={event => { event.preventDefault(); if (!busy) onClose(); }}
     className="fixed inset-0 m-auto max-h-[85dvh] w-[calc(100%-2rem)] max-w-lg overflow-y-auto rounded-2xl border border-[var(--p-line)] bg-[var(--p-surface)] p-5 text-[var(--p-ink)] shadow-xl backdrop:bg-black/50 sm:p-6">
     <div className="mb-4 flex items-center justify-between gap-3">
-      <h2 className="text-xl font-semibold">{title}</h2>
-      <button type="button" className={ghostBtn} disabled={busy} onClick={onClose}>Cerrar</button>
+      <h2 tabIndex={-1} className="min-w-0 break-words text-xl font-semibold !outline-none">{title}</h2>
+      <button type="button" aria-label="Cerrar" className="grid size-11 shrink-0 place-items-center rounded-full bg-[var(--p-bg)] text-[var(--p-muted)] hover:text-[var(--p-ink)] focus-visible:!outline-2 focus-visible:!outline-offset-2 focus-visible:!outline-[var(--p-brand)] disabled:opacity-50" disabled={busy} onClick={onClose}><X size={20} aria-hidden /></button>
     </div>
     {children}
   </dialog></PanelPortal>;
