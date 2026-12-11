@@ -2,7 +2,7 @@
 
 import NoraSelect from "@/app/components/NoraSelect";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
-import { Activity, ChevronDown, Maximize, Minus, Plus, ZoomIn } from "lucide-react";
+import { Activity, Maximize, Minus, Plus, ZoomIn } from "lucide-react";
 import { loadLocal, saveLocal } from "../outbox";
 import { Sheet, euros, hhmm, minutesSince, type Fixture, type Table } from "./shared";
 
@@ -170,6 +170,7 @@ export default function SalaView({
   const [magnification, setMagnification] = useState<{ zone?: string; factor: number }>();
   const [fitted, setFitted] = useState<{ width: number; height: number }>();
   const viewport = useRef<HTMLDivElement>(null);
+  const planFooter = useRef<HTMLDivElement>(null);
   const inlineActivity = useRef<HTMLElement>(null);
   const [activityOpen, setActivityOpen] = useState(false);
   const hasPlan = fixtures.length > 0 || tables.some(t => t.posX != null && t.posY != null);
@@ -178,19 +179,21 @@ export default function SalaView({
   useEffect(() => {
     const element = viewport.current;
     if (!compact || !element) return;
+    const footer = planFooter.current;
     const visibleViewport = window.visualViewport;
     const measure = () => {
       if (!element.clientWidth) return;
       const panel = element.closest("main");
       const top = element.getBoundingClientRect().top + (panel?.scrollTop ?? 0) + window.scrollY;
       const bottom = visibleViewport?.scale === 1 ? visibleViewport.height + visibleViewport.offsetTop : window.innerHeight;
-      const availableHeight = Math.max(100, bottom - top - 64);
+      const availableHeight = Math.max(100, bottom - top - (footer?.offsetHeight ?? 0) - 16);
       const width = Math.floor(Math.min(element.clientWidth, availableHeight * 2.35));
       const height = Math.floor(Math.min(width * 0.75, availableHeight));
       setFitted(current => current?.width === width && current.height === height ? current : { width, height });
     };
     const observer = new ResizeObserver(measure);
     observer.observe(element);
+    if (footer) observer.observe(footer);
     if (element.parentElement) observer.observe(element.parentElement);
     window.addEventListener("resize", measure);
     visibleViewport?.addEventListener("resize", measure);
@@ -275,13 +278,18 @@ export default function SalaView({
   );
 
   const legend = (
-    <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[var(--p-muted)]">
-      <span className="flex items-center gap-1.5"><span className="h-3 w-3 rounded bg-white ring-1 ring-black/15" /> Libre</span>
-      <span className="flex items-center gap-1.5"><span className="h-3 w-3 rounded bg-[var(--p-brand)]" /> Ocupada</span>
-      <span className="flex items-center gap-1.5"><span className="h-3 w-3 rounded bg-blue-50 ring-1 ring-blue-400" /> Con reserva</span>
-      <span className="flex items-center gap-1.5"><span className="h-3 w-3 rounded bg-amber-300 ring-1 ring-amber-500" /> Pide la cuenta</span>
-      <span className="flex items-center gap-1.5"><span className="h-3 w-5 rounded-full bg-emerald-500" /><span className="h-3 w-5 rounded-full bg-amber-400" /><span className="h-3 w-5 rounded-full bg-red-500" /> Tiempo: menos de 45 min, hasta 90, más</span>
-    </p>
+    <div role="group" aria-label="Leyenda del plano" className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-[var(--p-muted)]">
+      <span className="inline-flex items-center gap-1.5 whitespace-nowrap"><span aria-hidden className="size-3 rounded bg-white ring-1 ring-black/15" /> Libre</span>
+      <span className="inline-flex items-center gap-1.5 whitespace-nowrap"><span aria-hidden className="size-3 rounded bg-[var(--p-brand)]" /> Ocupada</span>
+      <span className="inline-flex items-center gap-1.5 whitespace-nowrap"><span aria-hidden className="size-3 rounded bg-blue-50 ring-1 ring-blue-400" /> Con reserva</span>
+      <span className="inline-flex items-center gap-1.5 whitespace-nowrap"><span aria-hidden className="size-3 rounded bg-amber-300 ring-1 ring-amber-500" /> Pide la cuenta</span>
+      <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
+        <span className="font-medium">Tiempo en mesa</span>
+        <span className="inline-flex items-center gap-1 whitespace-nowrap"><span aria-hidden className="size-2.5 rounded-full bg-emerald-500" /> &lt;45 min</span>
+        <span className="inline-flex items-center gap-1 whitespace-nowrap"><span aria-hidden className="size-2.5 rounded-full bg-amber-400" /> 45–89 min</span>
+        <span className="inline-flex items-center gap-1 whitespace-nowrap"><span aria-hidden className="size-2.5 rounded-full bg-red-500" /> ≥90 min</span>
+      </span>
+    </div>
   );
   const openTables = (
     <div className="rounded-2xl bg-[var(--p-surface)] shadow-[0_1px_2px_rgba(0,0,0,0.04)]">
@@ -419,17 +427,12 @@ export default function SalaView({
               ))}
             </div>
           )}
-          {compact ? <div className="mt-2 flex flex-wrap items-start gap-2">
+          {compact ? <div ref={planFooter} className="grid gap-2 pt-2 @min-[40rem]/sala:flex @min-[40rem]/sala:items-center">
             <button type="button" onClick={() => setActivityOpen(true)}
-              className="flex min-h-11 items-center gap-2 rounded-xl border border-[var(--p-line)] bg-[var(--p-surface)] px-3 text-sm font-semibold text-[var(--p-brand)] @min-[66rem]/sala:hidden">
+              className="flex min-h-11 w-fit shrink-0 items-center gap-2 rounded-xl border border-[var(--p-line)] bg-[var(--p-surface)] px-3 text-sm font-semibold text-[var(--p-brand)] @min-[66rem]/sala:hidden">
               <Activity size={16} aria-hidden /> Mesas abiertas <span className="tabular-nums">{list.length}</span>
             </button>
-            <details className="min-w-0">
-              <summary className="flex min-h-11 cursor-pointer list-none items-center gap-1.5 rounded-xl border border-[var(--p-line)] bg-[var(--p-surface)] px-3 text-sm font-medium [&::-webkit-details-marker]:hidden">
-                Leyenda <ChevronDown size={14} aria-hidden />
-              </summary>
-              <div className="mt-2 rounded-xl bg-[var(--p-surface)] p-3">{legend}</div>
-            </details>
+            <div className="min-w-0 flex-1 rounded-xl bg-[var(--p-surface)] px-3 py-2">{legend}</div>
           </div> : <div className="mt-3">{legend}</div>}
           </div>
         </div>
