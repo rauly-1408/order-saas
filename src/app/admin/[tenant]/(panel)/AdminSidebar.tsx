@@ -184,7 +184,7 @@ function Icon({ name, size = 18 }: { name: IconName; size?: number }) {
 // fila activa (fondo --p-brand) va en blanco con el icono de la marca.
 function Tile({ name, active }: { name: IconName; active?: boolean }) {
   return (
-    <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-[var(--p-brand)] ${active ? "bg-white shadow-[0_1px_2px_rgba(0,0,0,0.15)]" : "bg-[var(--p-brand-soft)]"}`}>
+    <span className={`side-tile flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-[var(--p-brand)] ${active ? "bg-white shadow-[0_1px_2px_rgba(0,0,0,0.15)]" : "bg-[var(--p-brand-soft)]"}`}>
       <Icon name={name} size={17} />
     </span>
   );
@@ -365,7 +365,7 @@ export default function AdminSidebar({
         </div>
       )}
       {/* Móvil: barra superior translúcida con botón de menú */}
-      <div className="p-glass fixed inset-x-0 top-0 z-40 flex h-14 items-center gap-3 border-b border-[var(--p-line)] px-4 lg:hidden">
+      <div className="panel-mobile-bar p-glass fixed inset-x-0 top-0 z-40 flex h-14 items-center gap-3 border-b border-[var(--p-line)] px-4 lg:hidden">
         <button onClick={() => setOpen(true)} aria-label={anyBadge ? "Abrir menú (hay avisos)" : "Abrir menú"} className="p-press relative flex h-9 w-9 items-center justify-center rounded-full text-[var(--p-ink)] hover:bg-black/5">
           {anyBadge && <span aria-hidden className="absolute right-1 top-1 h-2.5 w-2.5 rounded-full bg-[var(--p-accent)] ring-2 ring-white" />}
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden>
@@ -379,7 +379,7 @@ export default function AdminSidebar({
 
       {/* Escritorio: barra fija. Móvil: panel deslizante. */}
       <aside
-        className={`p-glass fixed inset-y-0 left-0 z-50 flex h-screen w-64 min-w-64 flex-col border-r border-[var(--p-line)] transition-[transform,width,min-width] duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] lg:sticky lg:top-0 lg:z-auto lg:translate-x-0 ${
+        className={`panel-navigation p-glass fixed inset-y-0 left-0 z-50 flex h-screen w-64 min-w-64 flex-col border-r border-[var(--p-line)] transition-[transform,width,min-width] duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] lg:sticky lg:top-0 lg:z-auto lg:translate-x-0 ${
           open ? "translate-x-0" : "-translate-x-full"
         } ${mini ? "side-mini" : ""}`}
         onPointerOver={(e) => showTip(e.target)}
@@ -402,7 +402,7 @@ export default function AdminSidebar({
             )}
             <div className="min-w-0">
               <div className="truncate text-[15px] font-semibold">{tenantName}</div>
-              <div className="text-xs text-[var(--p-muted)]">Panel del restaurante</div>
+              <div className="side-subtitle text-xs text-[var(--p-muted)]">Panel del restaurante</div>
             </div>
           </div>
         ) : (
@@ -439,7 +439,7 @@ export default function AdminSidebar({
                   <Link
                     href={item.href}
                     onClick={() => setOpen(false)}
-                    data-tip={item.label} aria-label={mini ? `${item.label}${badgeOf(item.href) > 0 ? ` (${badgeOf(item.href)} por atender)` : ""}` : undefined}
+                    data-tip={item.label} aria-current={active ? "page" : undefined} aria-label={mini ? `${item.label}${badgeOf(item.href) > 0 ? ` (${badgeOf(item.href)} por atender)` : ""}` : undefined}
                     className={`side-item p-press relative flex items-center gap-3 rounded-xl px-2.5 py-1.5 text-[14px] ${
                       active ? "bg-[var(--p-brand)] font-medium text-white shadow-sm" : "text-[var(--p-ink)] hover:bg-black/[0.04]"
                     }`}
@@ -464,7 +464,7 @@ export default function AdminSidebar({
             <Link
               href={`/admin/${tenant}/configuracion`}
               onClick={() => setOpen(false)}
-              data-tip="Configuración"
+              data-tip="Configuración" aria-current={pathname.startsWith(`/admin/${tenant}/configuracion`) ? "page" : undefined}
               className={`side-item p-press flex items-center gap-3 rounded-xl px-2.5 py-1.5 text-[14px] ${
                 pathname.startsWith(`/admin/${tenant}/configuracion`) ? "bg-[var(--p-brand)] font-medium text-white shadow-sm" : "text-[var(--p-ink)] hover:bg-black/[0.04]"
               }`}
@@ -476,7 +476,7 @@ export default function AdminSidebar({
           <Link
             href={`/admin/${tenant}/ayuda`}
             onClick={() => setOpen(false)}
-            data-tip="Ayuda"
+            data-tip="Ayuda" aria-current={pathname.startsWith(`/admin/${tenant}/ayuda`) ? "page" : undefined}
             className={`side-item p-press flex items-center gap-3 rounded-xl px-2.5 py-1.5 text-[14px] ${pathname.startsWith(`/admin/${tenant}/ayuda`) ? "bg-[var(--p-brand)] font-medium text-white shadow-sm" : "text-[var(--p-ink)] hover:bg-black/[0.04]"}`}
           >
             <Tile name="help" active={pathname.startsWith(`/admin/${tenant}/ayuda`)} />
@@ -492,7 +492,7 @@ export default function AdminSidebar({
               <Link
                 href={`/admin/${tenant}/cuenta`}
                 onClick={() => setOpen(false)}
-                data-tip="Mi cuenta"
+                data-tip="Mi cuenta" aria-current={pathname.startsWith(`/admin/${tenant}/cuenta`) ? "page" : undefined}
                 className={`side-item p-press flex items-center gap-3 rounded-xl px-3 py-1.5 text-[13px] hover:bg-black/[0.04] ${pathname.startsWith(`/admin/${tenant}/cuenta`) ? "font-medium text-[var(--p-ink)]" : "text-[var(--p-muted)]"}`}
               >
                 <Icon name="users" />
