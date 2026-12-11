@@ -45,36 +45,60 @@ export default function PanelTemplate({ children }: { children: ReactNode }) {
     if (!root || motion.matches || typeof root.animate !== "function") return;
 
     const seen = new WeakSet<Element>();
+    const revealed = new WeakSet<Element>();
     const animations = new Set<Animation>();
+    const easing = "cubic-bezier(0.22, 1, 0.36, 1)";
+    let frame = 0;
+
+    function animate(element: Element, frames: Keyframe[], duration: number, delay = 0) {
+      const animation = element.animate(frames, { duration, delay, easing, fill: "backwards" });
+      animations.add(animation);
+      animation.onfinish = () => animations.delete(animation);
+    }
+
     function enter() {
       if (!root || motion.matches) return;
       const visible = entryBlocks(root).filter(element => {
         const rect = element.getBoundingClientRect();
         return rect.bottom > 0 && rect.top < window.innerHeight;
       });
-      const distance = window.innerWidth < 640 ? "-24px" : "-36px";
+      const heading = root.querySelector("h1");
+      if (heading && heading.getClientRects().length && !revealed.has(heading)) {
+        revealed.add(heading);
+        animate(heading, [
+          { clipPath: "inset(-0.2em 100% -0.2em -0.2em)", translate: "0 0.3em" },
+          { clipPath: "inset(-0.2em -0.2em -0.2em -0.2em)", translate: "none" },
+        ], 480);
+      }
+
       visible.slice(0, 12).forEach((element, index) => {
         if (seen.has(element)) return;
         seen.add(element);
-        // Un ancestro transformado cambia el anclaje de los controles fijos.
+        const isHeading = Boolean(heading && element.contains(heading));
         const hasOverlay = element.querySelector(overlay);
-        const frames = hasOverlay
-          ? [{ opacity: 0 }, { opacity: 1 }]
-          : [{ opacity: 0, translate: `${distance} 0` }, { opacity: 1, translate: "none" }];
-        const animation = element.animate(frames, {
-          duration: 560,
-          delay: Math.min(index, 8) * 55,
-          easing: "cubic-bezier(0.22, 1, 0.36, 1)",
-          fill: "backwards",
-        });
-        animations.add(animation);
-        animation.onfinish = () => animations.delete(animation);
+        // Un ancestro transformado cambia el anclaje de los controles fijos.
+        if (hasOverlay) {
+          animate(element, [{ opacity: 0.45 }, { opacity: 1 }], 360, index * 36);
+        } else if (isHeading) {
+          animate(element, [
+            { opacity: 0.55, transform: "translateX(-12px)" },
+            { opacity: 1, transform: "none" },
+          ], 420);
+        } else {
+          animate(element, [
+            { opacity: 0, transform: "translate(-8px, 18px) scale(0.982)" },
+            { opacity: 1, transform: "none" },
+          ], 520, Math.min(index, 9) * 46 + 45);
+        }
       });
     }
 
     enter();
-    // Incluye los datos que sustituyen al estado de carga inicial.
-    const observer = new MutationObserver(enter);
+    // Agrupa los cambios de la carga inicial en un solo cálculo por fotograma.
+    const observer = new MutationObserver(() => {
+      if (frame) return;
+      frame = requestAnimationFrame(() => { frame = 0; enter(); });
+    });
     observer.observe(root, { childList: true, subtree: true });
     const timeout = window.setTimeout(() => observer.disconnect(), 1600);
     const cancel = () => {
@@ -84,6 +108,7 @@ export default function PanelTemplate({ children }: { children: ReactNode }) {
     motion.addEventListener("change", cancel);
     return () => {
       observer.disconnect();
+      cancelAnimationFrame(frame);
       window.clearTimeout(timeout);
       motion.removeEventListener("change", cancel);
       cancel();
