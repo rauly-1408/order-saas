@@ -469,15 +469,29 @@ summary {
 }
 .panel[data-panel-brand="restaurant"] {
   --workspace-dark: #16352f;
-  --workspace-dark: color-mix(in srgb, var(--p-brand) 43%, #0c1714);
-  --workspace-dark-raised: color-mix(in srgb, var(--workspace-dark) 86%, #fff);
+  --workspace-dark-raised: #36514b;
   --workspace-accent: #f5d592;
-  --workspace-accent: color-mix(in srgb, var(--p-warm) 64%, #ffc066);
   --workspace-paper: #ffffff;
-  --workspace-wash: color-mix(in srgb, var(--p-bg) 96%, var(--p-brand));
+  --workspace-wash: var(--p-bg);
   --workspace-tint: var(--p-brand-soft);
-  --workspace-line: color-mix(in srgb, var(--p-brand) 24%, #fff);
+  --workspace-line: var(--p-brand-soft);
   --workspace-ink: var(--workspace-dark);
+}
+/* Las propiedades personalizadas aceptan funciones desconocidas como texto.
+   Solo sobrescribir la paleta base cuando el navegador pueda calcularla. */
+@supports (color: color-mix(in srgb, black, white)) {
+  .panel[data-panel-brand="restaurant"] {
+    --workspace-dark: #16352f;
+    --workspace-dark: color-mix(in srgb, var(--p-brand) 43%, #0c1714);
+    --workspace-dark-raised: #36514b;
+    --workspace-dark-raised: color-mix(in srgb, var(--workspace-dark) 86%, #fff);
+    --workspace-accent: #f5d592;
+    --workspace-accent: color-mix(in srgb, var(--p-warm) 64%, #ffc066);
+    --workspace-wash: var(--p-bg);
+    --workspace-wash: color-mix(in srgb, var(--p-bg) 96%, var(--p-brand));
+    --workspace-line: var(--p-brand-soft);
+    --workspace-line: color-mix(in srgb, var(--p-brand) 24%, #fff);
+  }
 }
 .panel:has(> .panel-navigation) > main {
   background: var(--workspace-wash, var(--p-bg));
