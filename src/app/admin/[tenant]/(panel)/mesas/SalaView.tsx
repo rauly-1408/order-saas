@@ -1,5 +1,6 @@
 "use client";
 
+import NoraSelect from "@/app/components/NoraSelect";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { Activity, ChevronDown, Maximize, Minus, Plus, ZoomIn } from "lucide-react";
 import { loadLocal, saveLocal } from "../outbox";
@@ -255,8 +256,6 @@ export default function SalaView({
     ["bill", "Piden la cuenta", tables.filter((t) => t.open?.billRequested).length],
   ];
 
-  const activeFilter = FILTERS.find(([key]) => key === filter) ?? FILTERS[0];
-
   const tableList = (
     <div>
       <div className={compact ? "grid max-h-[50dvh] grid-cols-2 gap-2 overflow-auto p-1" : "grid grid-cols-2 gap-2 sm:grid-cols-3"}>
@@ -346,16 +345,12 @@ export default function SalaView({
 
       <div className={compact ? "flex min-w-0 items-center justify-between gap-1.5 @min-[28rem]/sala:gap-3" : ""}>
         {compact && (
-          <label className="relative flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-xl border border-[var(--p-line)] bg-[var(--p-surface)] px-2.5 focus-within:ring-2 focus-within:ring-[var(--p-brand)] @min-[28rem]/sala:max-w-56 @min-[58rem]/sala:hidden">
-            <span className="min-w-0 flex-1 truncate text-sm font-semibold text-[var(--p-ink)]" aria-hidden>
-              {compactFilterLabels[filter] ?? activeFilter[1]} · {activeFilter[2]}
-            </span>
-            <ChevronDown size={16} aria-hidden className="shrink-0 text-[var(--p-brand)]" />
-            <select aria-label="Estado de las mesas" value={filter} onChange={(event) => setFilter(event.target.value as Filter)}
-              className="absolute inset-0 h-full w-full cursor-pointer opacity-0">
+          <div className="min-w-0 flex-1 @min-[28rem]/sala:max-w-56 @min-[58rem]/sala:hidden">
+            <NoraSelect aria-label="Estado de las mesas" value={filter} onChange={(event) => setFilter(event.target.value as Filter)}
+              className="rounded-xl border border-[var(--p-line)] bg-[var(--p-surface)] px-2.5 text-sm font-semibold text-[var(--p-ink)] focus-visible:outline-2 focus-visible:outline-[var(--p-brand)]">
               {FILTERS.map(([key, label, count]) => <option key={key} value={key}>{compactFilterLabels[key] ?? label} · {count}</option>)}
-            </select>
-          </label>
+            </NoraSelect>
+          </div>
         )}
         <div className={compact ? "hidden min-w-0 gap-1 @min-[58rem]/sala:flex" : "mt-4 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap"} role="radiogroup" aria-label="Mostrar">
           {FILTERS.map(([k, label, n]) => (
