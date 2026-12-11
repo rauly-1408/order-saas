@@ -1,12 +1,17 @@
 "use client";
+import { ArrowDownToLine, CirclePause, Clock3, Coffee, LogOut, Play, Timer } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { attendanceDuration as duration, attendanceTimeline, type AttendanceStatus, type AttendanceAction, type AttendancePoint } from "@/app/lib/attendance";
 import AttendanceHistory from "./AttendanceHistory";
 type State = { status: AttendanceStatus; since: string | null; version: number; events?: AttendancePoint[]; serverNow?: string };
 const eventLabels = { CLOCK_IN: "Entrada", START_BREAK: "Inicio de pausa", END_BREAK: "Reincorporación", CLOCK_OUT: "Salida" };
 const labels = { OFF_SHIFT: "Fuera de turno", WORKING: "En servicio", ON_BREAK: "En pausa" };
-const colors = { OFF_SHIFT: "#737373", WORKING: "#16a34a", ON_BREAK: "#d97706" };
-export default function AttendanceCard({ tenant }: { tenant: string }) {
+const indicator = { OFF_SHIFT: "bg-white/55", WORKING: "bg-emerald-300", ON_BREAK: "bg-amber-300" };
+const time = new Intl.DateTimeFormat("es-ES", { timeZone: "Europe/Madrid", hour: "2-digit", minute: "2-digit" });
+const weekday = new Intl.DateTimeFormat("es-ES", { timeZone: "Europe/Madrid", weekday: "long", day: "numeric", month: "long" });
+const primary = "inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-white px-5 py-3 text-sm font-bold text-[#143e33] disabled:opacity-60";
+const secondary = "inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-white/35 px-5 py-3 text-sm font-semibold text-white disabled:opacity-60";
+export default function AttendanceCard({ tenant, overview = false }: { tenant: string; overview?: boolean }) {
   const [history, setHistory] = useState(false);
   const [state, setState] = useState<State | null>(null);
   const [now, setNow] = useState(0);
@@ -40,23 +45,57 @@ export default function AttendanceCard({ tenant }: { tenant: string }) {
   const current = attendanceTimeline(events, now);
   const work = current?.work ?? 0;
   const breaks = current?.breaks ?? 0;
-  const button = "min-h-11 rounded-full border border-[var(--p-line)] px-4 py-2 text-sm font-medium disabled:opacity-50";
-  return <section className="space-y-3 rounded-2xl border border-[var(--p-line)] p-4">
-    <h2 className="font-semibold">Mi jornada</h2>
-    {state ? <>
-      <div className="flex items-center gap-2"><span className="h-3 w-3 rounded-full" style={{ backgroundColor: colors[state.status] }} /><span className="font-medium">{labels[state.status]}</span></div>
-      {state.since && <p className="text-sm text-[var(--p-muted)]">Desde {new Date(state.since).toLocaleString("es-ES", { timeZone: "Europe/Madrid" })}</p>}
-      {events.length > 0 && <div className="grid grid-cols-2 gap-2"><div className="col-span-2 rounded-xl bg-[var(--p-bg)] p-4 text-center"><p className="text-xs text-[var(--p-muted)]">Tiempo efectivo trabajado</p><p className="text-3xl font-semibold tabular-nums">{duration(work)}</p></div><div className="rounded-xl bg-[var(--p-bg)] p-3"><p className="text-xs text-[var(--p-muted)]">Entrada</p><p className="font-semibold">{new Date(events[0].occurredAt).toLocaleTimeString("es-ES", {timeZone:"Europe/Madrid",hour:"2-digit",minute:"2-digit"})}</p></div><div className="rounded-xl bg-[var(--p-bg)] p-3"><p className="text-xs text-[var(--p-muted)]">Pausas acumuladas</p><p className="font-semibold tabular-nums">{duration(breaks)}</p></div></div>}
-      <div className="flex flex-wrap gap-2">
-        {state.status === "OFF_SHIFT" ? <button className={button} disabled={busy} onClick={() => void act("CLOCK_IN")}>Iniciar jornada</button> : <>
-          <button className={button} disabled={busy} onClick={() => void act(state.status === "WORKING" ? "START_BREAK" : "END_BREAK")}>{state.status === "WORKING" ? "Iniciar pausa" : "Reanudar jornada"}</button>
-          <button className={button} disabled={busy} onClick={() => void act("CLOCK_OUT")}>Finalizar jornada</button>
-        </>}
+  const working = state?.status === "WORKING";
+  const active = Boolean(state && state.status !== "OFF_SHIFT");
+  const readings = [
+    { label: "Horas efectivas", value: duration(work), icon: Timer },
+    { label: "Entrada", value: events[0] ? time.format(new Date(events[0].occurredAt)) : "—", icon: ArrowDownToLine },
+    { label: "Pausa acumulada", value: duration(breaks), icon: Coffee },
+  ];
+
+  return <section aria-label="Fichaje" className="min-w-0 space-y-4">
+    <div className={`relative overflow-hidden rounded-[1.4rem] bg-[#123a30] text-white ${overview ? "p-5 sm:p-8 lg:p-9" : "p-4"}`}>
+      {overview && <div aria-hidden className="pointer-events-none absolute -right-20 -top-32 h-96 w-96 rounded-full border border-white/15 bg-white/[0.03] shadow-[0_0_0_28px_rgba(255,255,255,.035),0_0_0_56px_rgba(255,255,255,.025)]" />}
+      <div className={`relative flex flex-wrap items-start justify-between gap-4 ${overview ? "sm:gap-8" : ""}`}>
+        <div>
+          <div className="flex items-center gap-2 text-sm text-emerald-50/85">
+            <Clock3 size={16} aria-hidden />
+            <span className="first-letter:uppercase">{now ? weekday.format(new Date(now)) : "Jornada"}</span>
+          </div>
+          <h2 className={`mt-3 flex items-center gap-2 font-semibold tracking-tight ${overview ? "text-3xl sm:text-5xl" : "text-xl"}`}>
+            {state && <span className={`size-2.5 shrink-0 rounded-full ${indicator[state.status]}`} aria-hidden />}
+            {state ? labels[state.status] : error ? "Jornada sin conexión" : "Consultando jornada…"}
+          </h2>
+          {active && state?.since && <p className="mt-2 text-sm text-emerald-50/85">{working ? "En servicio desde" : "Pausa desde"} las {time.format(new Date(state.since))}</p>}
+        </div>
+        {overview && <div className="hidden rounded-2xl border border-white/20 bg-white/10 p-4 sm:block"><Clock3 size={32} strokeWidth={1.4} aria-hidden /></div>}
       </div>
-      {events.length > 0 && <details className="border-t border-[var(--p-line)] pt-3"><summary className="cursor-pointer text-sm font-semibold">Historial de la última jornada</summary><ul className="mt-2 space-y-2">{events.map((e, index) => <li key={index} className="flex justify-between gap-2 text-sm"><span>{eventLabels[e.action] ?? e.action}</span><time dateTime={e.occurredAt} className="tabular-nums text-[var(--p-muted)]">{new Date(e.occurredAt).toLocaleString("es-ES", {timeZone:"Europe/Madrid"})}</time></li>)}</ul></details>}
-    </> : <button className={button} onClick={() => void load()}>Consultar jornada</button>}
-    <button type="button" className={button} aria-expanded={history} onClick={() => setHistory(!history)}>{history ? "Ocultar historial personal" : "Consultar historial personal"}</button>
-    {history && <AttendanceHistory tenant={tenant} personal />}
-    {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
+      <div className={`relative grid gap-2 ${overview ? "mt-6 sm:flex" : "mt-4 sm:flex"}`} aria-busy={busy}>
+        {state ? active ? <>
+          <button type="button" className={primary} disabled={busy} onClick={() => void act(working ? "START_BREAK" : "END_BREAK")}>
+            {working ? <CirclePause size={18} aria-hidden /> : <Play size={18} aria-hidden />}{working ? "Iniciar pausa" : "Reanudar jornada"}
+          </button>
+          <button type="button" className={secondary} disabled={busy} onClick={() => void act("CLOCK_OUT")}><LogOut size={18} aria-hidden />Finalizar jornada</button>
+        </> : <button type="button" className={primary} disabled={busy} onClick={() => void act("CLOCK_IN")}><Play size={18} aria-hidden />{busy ? "Fichando…" : "Fichar entrada"}</button> :
+          error && <button type="button" className={primary} onClick={() => void load()}>Volver a consultar</button>}
+      </div>
+    </div>
+    {error && <p role="alert" className="rounded-xl border border-red-500/25 bg-red-500/10 px-4 py-3 text-sm text-[var(--p-ink)]">{error}</p>}
+    {events.length > 0 && <>
+      <div className="grid gap-2 sm:grid-cols-3">
+        {readings.map(({ label, value, icon: Icon }) => <div key={label} className="flex items-center gap-3 rounded-xl border border-[var(--p-line)] bg-[var(--p-surface)] p-3">
+          <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-[var(--p-brand-soft)] text-[var(--p-brand)]"><Icon size={17} aria-hidden /></span>
+          <div><p className="text-xs text-[var(--p-muted)]">{label}</p><p className="font-semibold tabular-nums">{value}</p></div>
+        </div>)}
+      </div>
+      <details className="rounded-xl border border-[var(--p-line)] bg-[var(--p-surface)] px-4">
+        <summary className="cursor-pointer py-3 text-sm font-semibold">{active ? "Fichajes de esta jornada" : "Fichajes de la última jornada"}</summary>
+        <ul className="divide-y divide-[var(--p-line)] pb-2">{events.map((event, index) => <li key={index} className="flex flex-wrap justify-between gap-x-3 py-2 text-sm">
+          <span>{eventLabels[event.action]}</span><time dateTime={event.occurredAt} className="tabular-nums text-[var(--p-muted)]">{new Date(event.occurredAt).toLocaleString("es-ES", { timeZone: "Europe/Madrid" })}</time>
+        </li>)}</ul>
+      </details>
+    </>}
+    {!overview && <><button type="button" className="min-h-11 rounded-xl border border-[var(--p-line)] px-4 text-sm font-semibold" aria-expanded={history} onClick={() => setHistory(!history)}>{history ? "Ocultar historial personal" : "Consultar historial personal"}</button>
+      {history && <AttendanceHistory tenant={tenant} personal />}</>}
   </section>;
 }
