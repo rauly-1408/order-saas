@@ -309,6 +309,23 @@ summary {
 .panel input[type="color"] {
   border-radius: 10px !important;
 }
+/* Keep native date and time values aligned on mobile Safari. */
+.panel :where(input[type="date"], input[type="datetime-local"], input[type="time"]):not(.absolute) {
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 44px;
+}
+
+.panel :where(input[type="date"], input[type="datetime-local"], input[type="time"]):not(.absolute)::-webkit-date-and-time-value {
+  display: flex;
+  align-items: center;
+  min-inline-size: 0;
+  min-block-size: 1.5em;
+  margin: 0;
+  text-align: start;
+}
+
 .panel ::placeholder {
   color: var(--p-faint);
 }
