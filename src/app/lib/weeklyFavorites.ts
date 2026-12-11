@@ -12,6 +12,15 @@ export function previousFavoriteWeek(now = new Date()) {
   };
 }
 
+// Usa la categoría de la carta, no el nombre del plato («mollete con vino»).
+const DRINK_CATEGORY = /^(?:carta de )?(?:bebidas?|refrescos?|cervezas?|vinos?|cafes?|tes?|infusiones?|zumos?|aguas?|cocteles?|batidos?|licores?|copas?|drinks?|beverages?|sodas?|beers?|wines?|coffees?|juices?|cocktails?)(?: |$)/;
+
+export function isWeeklyFavoriteFoodCategory(category: { name: string; slug: string }): boolean {
+  return ![category.slug, category.name].some((value) =>
+    DRINK_CATEGORY.test(value.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim()),
+  );
+}
+
 export function rankWeeklyFavorites(
   products: { id: string; isCombo?: boolean }[],
   units: ReadonlyMap<string, number>,
