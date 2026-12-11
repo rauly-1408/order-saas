@@ -2,7 +2,8 @@ import { storefrontMediaVersions } from "@/app/lib/storefrontMedia";
 import { prisma } from "@/app/lib/prisma";
 import { parseDietTags } from "./diet";
 import { cachedMenuCategories } from "@/app/lib/menuCache";
-import { cachedUnitsSold, pickBestSellers } from "@/app/lib/bestSellers";
+import { cachedUnitsSold, cachedWeeklyUnitsSold, pickBestSellers } from "@/app/lib/bestSellers";
+import { previousFavoriteWeek, rankWeeklyFavorites, WEEKLY_FAVORITES_TENANT } from "@/app/lib/weeklyFavorites";
 import { getTenantTheme, getTenantSettings } from "@/app/lib/tenantConfig";
 import type { MenuModifierGroup } from "@/app/lib/menuOptions";
 import { ALLERGENS } from "@/app/lib/costs";
@@ -57,12 +58,25 @@ export async function loadMenu(tenantSlug: string, lang: Lang = "es", storeId?: 
   const deliveryImages = (deliveryList?.images ?? {}) as Record<string, unknown>;
 
   // Categorías, productos y opciones: en caché por restaurante (ver menuCache.ts).
-  const [categories, unitsSold, mediaVersions] = await Promise.all([
+  const favoriteWeek = opts.online && tenant.slug === WEEKLY_FAVORITES_TENANT ? previousFavoriteWeek() : null;
+  const [categories, unitsSold, mediaVersions, weeklyUnits] = await Promise.all([
     cachedMenuCategories(tenant.id),
     cachedUnitsSold(tenant.id).catch(() => ({})),
     opts.online ? storefrontMediaVersions(tenant.id, tenant.slug) : null,
+    favoriteWeek
+      ? cachedWeeklyUnitsSold(tenant.id, favoriteWeek.start, favoriteWeek.end).catch((err) => {
+        console.warn("[menu] no se pudo calcular el ranking semanal", err instanceof Error ? err.name : "query error");
+        return {};
+      })
+      : {},
   ]);
   const bestSellers = pickBestSellers(categories, unitsSold);
+  const weeklyFavorites = favoriteWeek
+    ? rankWeeklyFavorites(
+      categories.flatMap((c) => c.products).filter((p) => !deliveryList?.hidden.includes(p.id)),
+      new Map(Object.entries(weeklyUnits)),
+    )
+    : null;
   const versionImage = (url: string | null) => url && mediaVersions && Object.hasOwn(mediaVersions, url) ? `${url}?v=${mediaVersions[url]}` : url;
 
   // Aplana ProductModifierGroup -> MenuModifierGroup (con la opción por defecto del
@@ -87,6 +101,7 @@ export async function loadMenu(tenantSlug: string, lang: Lang = "es", storeId?: 
       allergenKeys: productAllergens(recipeLines, declared),
       dietTags: parseDietTags(product.dietTags),
       bestSeller: bestSellers.has(product.id),
+      weeklyFavoriteRank: weeklyFavorites?.get(product.id),
       comboSlots: comboSlots.map(({ translations: sTr, ...s }) => ({ ...s, name: tr(sTr, lang, "name", s.name) })),
       modifierGroups: modifierGroups.map(
         ({ group: { translations: gTr, options, ...group }, defaultOptionId }): MenuModifierGroup => ({
