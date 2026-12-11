@@ -449,3 +449,111 @@ summary {
   body.printing-area .print-area { position: absolute; left: 0; top: 0; width: 100%; box-shadow: none; }
   body.printing-area .no-print { display: none !important; }
 }
+
+/* Paleta del marco y de las superficies operativas, según la marca del panel. */
+.panel[data-panel-brand="norapp"] {
+  --workspace-dark: #111214;
+  --workspace-dark-raised: #2a2520;
+  --workspace-accent: #ff8c4c;
+  --workspace-paper: #fafaf8;
+  --workspace-wash: #f3efe9;
+  --workspace-tint: #fce8d9;
+  --workspace-line: #dcd0c4;
+  --workspace-ink: #271b14;
+}
+.panel[data-panel-brand="restaurant"] {
+  --workspace-dark: #16352f;
+  --workspace-dark: color-mix(in srgb, var(--p-brand) 43%, #0c1714);
+  --workspace-dark-raised: color-mix(in srgb, var(--workspace-dark) 86%, #fff);
+  --workspace-accent: #f5d592;
+  --workspace-accent: color-mix(in srgb, var(--p-warm) 64%, #ffc066);
+  --workspace-paper: #ffffff;
+  --workspace-wash: color-mix(in srgb, var(--p-bg) 96%, var(--p-brand));
+  --workspace-tint: var(--p-brand-soft);
+  --workspace-line: color-mix(in srgb, var(--p-brand) 24%, #fff);
+  --workspace-ink: var(--workspace-dark);
+}
+.panel:has(> .panel-navigation) > main {
+  background: var(--workspace-wash, var(--p-bg));
+}
+
+.panel > .panel-navigation,
+.panel > .panel-mobile-bar {
+  --nav-ink: #f7faf6;
+  --nav-muted: #c1d0c8;
+  --nav-accent: var(--workspace-accent, #ffd183);
+  --nav-rule: rgb(231 245 237 / 17%);
+  color: var(--nav-ink);
+  border-color: var(--nav-rule);
+}
+
+.panel > .panel-navigation {
+  background: var(--workspace-dark, #16352f);
+  background: linear-gradient(155deg, var(--workspace-dark-raised, #22463d), var(--workspace-dark, #16352f) 62%);
+}
+
+.panel > .panel-mobile-bar {
+  background: var(--workspace-dark, #193a32);
+}
+
+.panel-navigation .side-heading {
+  color: var(--nav-accent);
+  letter-spacing: 0.1em;
+}
+
+.panel-navigation .side-toggle,
+.panel-navigation .side-item,
+.panel-mobile-bar button {
+  color: var(--nav-ink);
+}
+
+.panel-navigation .side-subtitle {
+  color: var(--nav-muted);
+}
+
+.panel-navigation .side-hide .nlogo-word {
+  color: var(--nav-ink);
+}
+
+.panel-navigation .side-item:not([aria-current="page"]):hover,
+.panel-navigation .side-toggle:hover,
+.panel-navigation .side-hide.p-press:hover,
+.panel-mobile-bar button:hover {
+  background-color: rgb(255 255 255 / 10%);
+  color: var(--nav-ink);
+}
+
+.panel-navigation .side-tile {
+  background: rgb(255 255 255 / 9%);
+  color: var(--nav-accent);
+}
+
+.panel-navigation .side-item[aria-current="page"] {
+  background: var(--workspace-paper, #e7f0e9);
+  color: var(--workspace-ink, #173a30);
+  box-shadow: inset 3px 0 var(--nav-accent);
+  font-weight: 650;
+}
+
+.panel-navigation .side-item[aria-current="page"] .side-tile {
+  background: var(--workspace-tint, #d3e3da);
+  color: var(--workspace-ink, #173a30);
+}
+
+.panel-navigation > div:last-child {
+  border-color: var(--nav-rule);
+}
+
+.panel-navigation > div:last-child > .side-hide.p-press {
+  color: var(--nav-accent);
+}
+
+.panel-navigation .side-pop {
+  color: var(--p-ink);
+}
+
+.panel-navigation :is(.side-item, .side-toggle, .side-hide.p-press):focus-visible,
+.panel-mobile-bar button:focus-visible {
+  outline: 2px solid var(--nav-accent);
+  outline-offset: 2px;
+}

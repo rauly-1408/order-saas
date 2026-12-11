@@ -74,7 +74,7 @@ export default async function AdminLayout({
   const logoUrl = (branding.logoSquareUrl as string) || (branding.logoUrl as string) || null;
 
   return (
-    <div data-shared-terminal={session.terminalId ? "" : undefined} className={`panel ${inter.variable} ${display.variable} ${brandFontsClass} flex min-h-screen`} style={panelCssVars(panelBrand(branding))}>
+    <div data-panel-brand={ownBrand ? "restaurant" : "norapp"} data-shared-terminal={session.terminalId ? "" : undefined} className={`panel ${inter.variable} ${display.variable} ${brandFontsClass} flex min-h-screen`} style={panelCssVars(panelBrand(branding))}>
       {!ownBrand && !session.terminalId && <DailySplash />}
       <AdminSidebar tenant={tenant} tenantName={tenantName} logoUrl={logoUrl} user={{ email: session.email, puesto: puestoLabel(session) }} ownBrand={ownBrand} canManage={canManageTenant(session.role)} seesTakings={Boolean(session.seesTakings)} areas={{ pedidos: access.pedidos, caja: access.caja, mesas: access.mesas, facturas: access.facturas, reports: access.reports }} />
       {/* pt-20 en móvil deja sitio a la barra superior fija */}

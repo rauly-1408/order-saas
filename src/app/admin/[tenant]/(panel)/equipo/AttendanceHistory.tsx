@@ -33,7 +33,7 @@ function ReportDate({ label, value, onChange }: { label: string; value: string; 
 }
 
 function DisclosureCue({ closed = "Abrir", open = "Cerrar" }: { closed?: string; open?: string }) {
-  return <span aria-hidden className="inline-flex min-h-8 shrink-0 items-center gap-1.5 rounded-lg bg-[var(--p-brand-soft)] px-2 text-xs font-semibold text-[var(--p-brand)]">
+  return <span aria-hidden className="inline-flex min-h-8 shrink-0 items-center gap-1.5 rounded-lg border border-[var(--workspace-line,var(--p-line))] bg-[var(--workspace-tint,var(--p-brand-soft))] px-2.5 text-xs font-semibold text-[var(--workspace-ink,var(--p-brand))]">
     <span className="group-open/disclosure:hidden">{closed}</span>
     <span className="hidden group-open/disclosure:inline">{open}</span>
     <ChevronDown size={16} className="group-open/disclosure:rotate-180" />
@@ -165,18 +165,18 @@ export default function AttendanceHistory({ tenant, personal = false }: { tenant
     <ReportDate label="Desde" value={filters.from} onChange={value => filter("from", value)} />
     <ReportDate label="Hasta" value={filters.to} onChange={value => filter("to", value)} />
   </div>;
-  return <section className="min-w-0 space-y-4 rounded-2xl border border-[var(--p-line)] bg-[var(--p-surface)] p-3 sm:p-5">
+  return <section className="min-w-0 space-y-4 rounded-3xl border border-[var(--p-line)] bg-[var(--workspace-wash,var(--p-bg))] p-3 sm:p-5" style={{ "--p-bg": "var(--workspace-tint, #eef2ef)", "--p-surface": "var(--workspace-paper, #fff)", "--p-line": "var(--workspace-line, #cdd8d2)" } as React.CSSProperties}>
     <div className="flex items-center justify-between gap-2">
-      <h2 className="text-sm font-semibold sm:text-base">{personal ? "Mis fichajes" : "Registro de jornadas"}</h2>
+      <h2 className="text-base font-semibold tracking-tight sm:text-lg">{personal ? "Mis fichajes" : "Registro de jornadas"}</h2>
       <details className="group relative">
-        <summary className={disclosure + " rounded-lg px-2 text-[var(--p-muted)]"}><Download size={16} aria-hidden /> Exportar <ChevronDown size={14} aria-hidden /></summary>
+        <summary className={disclosure + " rounded-lg border border-[var(--p-line)] bg-[var(--p-surface)] px-2.5 text-[var(--p-ink)]"}><Download size={16} aria-hidden /> Exportar <ChevronDown size={14} aria-hidden /></summary>
         <div className="absolute right-0 z-10 mt-1 grid w-48 rounded-xl border border-[var(--p-line)] bg-[var(--p-surface)] p-1 shadow-lg">
           <a href={`${url}&format=csv`} className="flex min-h-11 items-center gap-2 rounded-lg px-3 text-sm hover:bg-[var(--p-bg)]"><Download size={16} aria-hidden /> Descargar CSV</a>
           <button type="button" className="flex min-h-11 items-center gap-2 rounded-lg px-3 text-left text-sm hover:bg-[var(--p-bg)] disabled:opacity-40" disabled={printing} onClick={() => void print()}><Printer size={16} aria-hidden /> Imprimir / PDF</button>
         </div>
       </details>
     </div>
-    <div className="space-y-3 rounded-xl bg-[var(--p-bg)] p-3">
+    <div className="space-y-3 rounded-2xl border border-[var(--p-line)] bg-[var(--p-surface)] p-3 sm:p-4">
       <div className="flex flex-wrap gap-1.5" aria-label="Periodos rápidos">{presets.map(([label, period]) => {
         const today = localParts(new Date(), zone);
         const from = period === "month" ? today.ymd.slice(0, 7) + "-01" : period === "week" ? addDays(today.ymd, 1 - today.isoWeekday) : today.ymd;
@@ -185,11 +185,11 @@ export default function AttendanceHistory({ tenant, personal = false }: { tenant
           setPage(1); setFilters(current => ({ ...current, from, to: today.ymd }));
         }}>{label}</button>;
       })}</div>
-      {personal ? <details className="group/disclosure rounded-xl border border-[var(--p-line)] bg-[var(--p-surface)] px-3">
+      {personal ? <details className="group/disclosure rounded-xl border border-[var(--p-line)] bg-[var(--p-bg)] px-3">
         <summary className={disclosure}>Elegir fechas <DisclosureCue /></summary>
         {dates}
       </details> : dates}
-      {!personal && <details className="group/disclosure rounded-xl border border-[var(--p-line)] bg-[var(--p-surface)] px-3">
+      {!personal && <details className="group/disclosure rounded-xl border border-[var(--p-line)] bg-[var(--p-bg)] px-3">
         <summary className={disclosure}><span className="flex items-center gap-2"><SlidersHorizontal size={16} aria-hidden /> Filtros{filtered > 0 && ` (${filtered})`}</span><DisclosureCue /></summary>
         <div className="grid gap-2 pb-3 sm:grid-cols-3">
           <label className="min-w-0 text-xs">Empleado<NoraSelect aria-label="Empleado" className={field} value={filters.employee} onChange={e => filter("employee", e.target.value)}><option value="">Todos</option>{data?.employees.map(e => <option key={e.id} value={e.id}>{e.name ?? "Empleado"}</option>)}</NoraSelect></label>
@@ -206,8 +206,8 @@ export default function AttendanceHistory({ tenant, personal = false }: { tenant
         {[
           ["Horas efectivas", attendanceDuration(data.summary.work)], ["En pausas", attendanceDuration(data.summary.breaks)],
           ["Jornadas", data.summary.total], ["Incompletas", data.summary.incomplete], ["Incidencias", data.summary.incidents],
-        ].slice(0, personal ? 3 : 5).map(([label, value], index) => <div key={label} className={`min-w-0 rounded-xl px-3 py-2.5 ${index === 0 ? "bg-[#133c32] text-white" : "bg-[var(--p-bg)]"}`}>
-          <dt className={`text-xs ${index === 0 ? "text-emerald-50/90" : "text-[var(--p-muted)]"}`}>{label}</dt><dd className="text-base font-semibold tabular-nums">{value}</dd>
+        ].slice(0, personal ? 3 : 5).map(([label, value], index) => <div key={label} className={`min-w-0 rounded-xl px-3 py-2.5 ${index === 0 ? "bg-[var(--workspace-dark,#133c32)] text-white" : "border border-[var(--p-line)] bg-[var(--p-surface)]"}`}>
+          <dt className={`text-xs ${index === 0 ? "text-white/90" : "text-[var(--p-muted)]"}`}>{label}</dt><dd className="text-base font-semibold tabular-nums">{value}</dd>
         </div>)}
       </dl>}
       {!data.rows.length && <div className="rounded-xl border border-dashed border-[var(--p-line)] px-4 py-6 text-center">
