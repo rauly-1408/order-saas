@@ -2,11 +2,13 @@
 
 import { ArrowRight, Check, KeyRound } from "lucide-react";
 import { useRef, useState, type FormEvent } from "react";
+import PinFields from "../../PinFields";
 
 const input = "mt-1 w-full rounded-xl border border-[#dfcbbd] bg-white px-3 py-3 text-base outline-none focus:border-[#c94c09] focus:ring-2 focus:ring-[#ff6a13]/25";
 const button = "flex min-h-12 w-full items-center justify-between gap-3 rounded-xl bg-[#ff6a13] px-4 py-3 text-left font-bold text-[#21140d] transition-colors hover:bg-[#ff8139] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#21140d] disabled:opacity-50";
 
 export default function ActivationForm({ tenant, token }: { tenant: string; token: string }) {
+  const [pin, setPin] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [done, setDone] = useState(false);
@@ -77,12 +79,14 @@ export default function ActivationForm({ tenant, token }: { tenant: string; toke
     <label>Correo electrónico<input className={input} name="email" type="email" autoComplete="email" maxLength={254} required /></label>
     <label>Contraseña (al menos 10 caracteres)<input className={input} name="password" type="password" autoComplete="new-password" minLength={10} maxLength={128} required /></label>
     <label>Repite la contraseña<input className={input} name="confirm" type="password" autoComplete="new-password" minLength={10} maxLength={128} required /></label>
-      <div className="rounded-xl bg-[#f8eadd] p-3">
-        <label><span className="flex items-center gap-2"><KeyRound size={15} aria-hidden /> PIN del terminal (4 cifras)</span>
-          <input className={input} name="pin" type="password" inputMode="numeric" pattern="[0-9]{4}" maxLength={4} aria-describedby="terminal-pin-help" required />
-        </label>
-        <p id="terminal-pin-help" className="mt-1.5 text-xs text-[#62544b]">Lo usarás para identificarte en el terminal del local.</p>
-      </div>
+      <fieldset aria-describedby="terminal-pin-help" className="min-w-0 rounded-xl bg-[#f8eadd] p-3">
+        <legend className="sr-only">PIN del terminal</legend>
+        <p className="mb-2 flex items-center gap-2"><KeyRound size={15} aria-hidden /> PIN del terminal (4 cifras)</p>
+        <div className="[--p-bg:white] [--p-brand:#c94c09] [--p-line:#dfcbbd]">
+          <PinFields name="pin" value={pin} onChange={setPin} />
+        </div>
+        <p id="terminal-pin-help" className="mt-2 text-xs text-[#62544b]">Lo usarás para identificarte en el terminal del local.</p>
+      </fieldset>
       {error && <p role="alert" className="rounded-xl bg-red-50 px-3 py-2 text-red-800">{error}</p>}
       <button className={button} disabled={busy}>{busy ? "Activando…" : "Activar cuenta"}<ArrowRight size={19} aria-hidden /></button>
     </form>
