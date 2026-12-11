@@ -1,12 +1,15 @@
 "use client";
 import NoraSelect from "@/app/components/NoraSelect";
+import { CalendarDays, ChevronDown, Download, Printer, SlidersHorizontal } from "lucide-react";
 import { useEffect, useState } from "react";
 import { addDays, localParts } from "@/app/lib/time";
 import { ask } from "@/app/lib/dialog";
 import { attendanceDuration, attendanceLabels, madridAttendanceCandidates, madridAttendanceInput, type AttendancePoint } from "@/app/lib/attendance";
 
 const zone = "Europe/Madrid";
-const field = "block min-h-11 w-full min-w-0 rounded-xl border border-[var(--p-line)] bg-[var(--p-surface)] px-3 text-sm";
+const field = "block box-border min-h-11 w-full min-w-0 max-w-full rounded-xl border border-[var(--p-line)] bg-[var(--p-surface)] px-3 text-sm";
+const dateField = field + " appearance-none text-base [&::-webkit-date-and-time-value]:text-left [&::-webkit-date-and-time-value]:min-w-0";
+const disclosure = "flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 text-sm font-semibold [&::-webkit-details-marker]:hidden";
 const button = "min-h-11 rounded-full border border-[var(--p-line)] px-4 text-sm font-semibold disabled:opacity-40";
 const day = (date = new Date()) => new Intl.DateTimeFormat("sv-SE", { timeZone: zone, year: "numeric", month: "2-digit", day: "2-digit" }).format(date);
 const when = (value: string) => new Date(value).toLocaleString("es-ES", { timeZone: zone, dateStyle: "short", timeStyle: "medium" });
@@ -22,7 +25,7 @@ function MadridField({ value, onChange }: { value: string; onChange: (value: str
   const [local, setLocal] = useState(() => madridAttendanceInput(value));
   const options = madridAttendanceCandidates(local);
   return <div>
-    <label className="text-xs">Fecha y hora (Madrid)<input type="datetime-local" step={1} className={field} value={local} required
+    <label className="text-xs">Fecha y hora (Madrid)<input type="datetime-local" step={1} className={dateField} value={local} required
       onChange={e => { setLocal(e.target.value); const choices = madridAttendanceCandidates(e.target.value); onChange(choices.length === 1 ? choices[0] : ""); }} /></label>
     {options.length === 2 && <label className="text-xs">Ocurrencia al cambiar la hora<NoraSelect className={field}
       value={options.find(option => option.slice(0, 19) === value.slice(0, 19)) ?? ""} onChange={e => onChange(e.target.value)} required>
@@ -44,7 +47,7 @@ function Correction({ row, endpoint, onSaved, people }: { row?: Row; endpoint: s
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
   return <details className="mt-3 border-t border-[var(--p-line)] pt-2">
-    <summary className="min-h-10 cursor-pointer text-sm font-semibold">{row ? "Corregir jornada" : "Registrar jornada omitida"}</summary>
+    <summary className={disclosure}>{row ? "Corregir jornada" : "Registrar jornada omitida"}<ChevronDown size={16} aria-hidden /></summary>
     <form className="space-y-2" onSubmit={async (event) => {
       event.preventDefault();
       if (saving || events.some(event => !event.occurredAt) || !(await ask("¿Guardar la corrección de esta jornada?", { confirm: "Guardar corrección" }))) return;
@@ -131,32 +134,57 @@ export default function AttendanceHistory({ tenant, personal = false }: { tenant
   const presets = [
     ["Hoy", "day"], ["Semana actual", "week"], ["Mes actual", "month"],
   ] as const;
-  return <section className="space-y-4 rounded-2xl border border-[var(--p-line)] p-4">
-    <h2 className="font-semibold">{personal ? "Historial personal" : "Historial e informes"}</h2>
-    <div className="flex flex-wrap gap-2">{presets.map(([label, period]) => <button key={label} className={button} onClick={() => {
-      const today = localParts(new Date(), zone);
-      setPage(1); setFilters(f => ({ ...f, to: today.ymd, from: period === "month" ? today.ymd.slice(0, 7) + "-01" : period === "week" ? addDays(today.ymd, 1 - today.isoWeekday) : today.ymd }));
-    }}>{label}</button>)}</div>
-    <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-      <label className="text-xs">Desde<input type="date" className={field} value={filters.from} onChange={e => filter("from", e.target.value)} /></label>
-      <label className="text-xs">Hasta<input type="date" className={field} value={filters.to} onChange={e => filter("to", e.target.value)} /></label>
-      {!personal && <>
-        <label className="text-xs">Empleado<NoraSelect className={field} value={filters.employee} onChange={e => filter("employee", e.target.value)}><option value="">Todos</option>{data?.employees.map(e => <option key={e.id} value={e.id}>{e.name ?? "Empleado"}</option>)}</NoraSelect></label>
-        <label className="text-xs">Local<NoraSelect className={field} value={filters.store} onChange={e => filter("store", e.target.value)}><option value="">Todos</option>{data?.stores.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}</NoraSelect></label>
-        <label className="text-xs">Puesto<NoraSelect className={field} value={filters.position} onChange={e => filter("position", e.target.value)}><option value="">Todos</option>{[...new Set(data?.employees.map(e => e.position).filter(Boolean))].map(p => <option key={p} value={p ?? ""}>{p}</option>)}</NoraSelect></label>
-      </>}
+  const filtered = [filters.employee, filters.store, filters.position].filter(Boolean).length;
+  return <section className="min-w-0 space-y-4 rounded-2xl border border-[var(--p-line)] bg-[var(--p-surface)] p-3 sm:p-5">
+    <div className="flex items-center justify-between gap-2">
+      <h2 className="text-sm font-semibold sm:text-base">{personal ? "Historial personal" : "Registro de jornadas"}</h2>
+      <details className="group relative">
+        <summary className={disclosure + " rounded-lg px-2 text-[var(--p-muted)]"}><Download size={16} aria-hidden /> Exportar <ChevronDown size={14} aria-hidden /></summary>
+        <div className="absolute right-0 z-10 mt-1 grid w-48 rounded-xl border border-[var(--p-line)] bg-[var(--p-surface)] p-1 shadow-lg">
+          <a href={`${url}&format=csv`} className="flex min-h-11 items-center gap-2 rounded-lg px-3 text-sm hover:bg-[var(--p-bg)]"><Download size={16} aria-hidden /> Descargar CSV</a>
+          <button type="button" className="flex min-h-11 items-center gap-2 rounded-lg px-3 text-left text-sm hover:bg-[var(--p-bg)] disabled:opacity-40" disabled={printing} onClick={() => void print()}><Printer size={16} aria-hidden /> Imprimir / PDF</button>
+        </div>
+      </details>
     </div>
-    <div className="flex flex-wrap gap-2"><a href={`${url}&format=csv`} className={button + " inline-flex items-center"}>Descargar CSV</a><button className={button} disabled={printing} onClick={() => void print()}>Imprimir / Guardar PDF</button></div>
+    <div className="space-y-3 rounded-xl bg-[var(--p-bg)] p-3">
+      <div className="flex flex-wrap gap-1.5" aria-label="Periodos rápidos">{presets.map(([label, period]) => {
+        const today = localParts(new Date(), zone);
+        const from = period === "month" ? today.ymd.slice(0, 7) + "-01" : period === "week" ? addDays(today.ymd, 1 - today.isoWeekday) : today.ymd;
+        const selected = filters.from === from && filters.to === today.ymd;
+        return <button type="button" key={period} aria-pressed={selected} className={`min-h-11 rounded-lg border px-2.5 text-xs font-semibold ${selected ? "border-[var(--p-brand)] bg-[var(--p-brand)] text-[var(--p-on-brand)]" : "border-[var(--p-line)] bg-[var(--p-surface)]"}`} onClick={() => {
+          setPage(1); setFilters(current => ({ ...current, from, to: today.ymd }));
+        }}>{label}</button>;
+      })}</div>
+      <div className="grid min-w-0 grid-cols-2 gap-2 sm:max-w-md">
+        <label className="min-w-0 text-xs font-medium">Desde<input type="date" className={dateField} value={filters.from} onChange={e => filter("from", e.target.value)} /></label>
+        <label className="min-w-0 text-xs font-medium">Hasta<input type="date" className={dateField} value={filters.to} onChange={e => filter("to", e.target.value)} /></label>
+      </div>
+      {!personal && <details className="group border-t border-[var(--p-line)]">
+        <summary className={disclosure}><span className="flex items-center gap-2"><SlidersHorizontal size={16} aria-hidden /> Filtros{filtered > 0 && ` (${filtered})`}</span><ChevronDown size={16} className="group-open:rotate-180" aria-hidden /></summary>
+        <div className="grid gap-2 sm:grid-cols-3">
+          <label className="min-w-0 text-xs">Empleado<NoraSelect aria-label="Empleado" className={field} value={filters.employee} onChange={e => filter("employee", e.target.value)}><option value="">Todos</option>{data?.employees.map(e => <option key={e.id} value={e.id}>{e.name ?? "Empleado"}</option>)}</NoraSelect></label>
+          <label className="min-w-0 text-xs">Local<NoraSelect aria-label="Local" className={field} value={filters.store} onChange={e => filter("store", e.target.value)}><option value="">Todos</option>{data?.stores.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}</NoraSelect></label>
+          <label className="min-w-0 text-xs">Puesto<NoraSelect aria-label="Puesto" className={field} value={filters.position} onChange={e => filter("position", e.target.value)}><option value="">Todos</option>{[...new Set(data?.employees.map(e => e.position).filter(Boolean))].map(p => <option key={p} value={p ?? ""}>{p}</option>)}</NoraSelect></label>
+          {filtered > 0 && <button type="button" className={button} onClick={() => { setPage(1); setFilters(current => ({ ...current, employee: "", store: "", position: "" })); }}>Limpiar filtros</button>}
+        </div>
+      </details>}
+    </div>
     {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
-    {!data && !error && <p className="animate-pulse text-sm">Cargando fichajes…</p>}
+    {!data && !error && <p role="status" className="text-sm">Cargando fichajes…</p>}
     {data && !error && <>
-      <p className="text-sm"><strong>{attendanceDuration(data.summary.work)}</strong> efectivas · {attendanceDuration(data.summary.breaks)} en pausas · {data.summary.total} jornadas · {data.summary.incomplete} incompletas · {data.summary.incidents} incidencias</p>
-      {!personal && <div className="grid gap-2 sm:grid-cols-3">{([["Por empleado", data.byEmployee], ["Por local", data.byStore], ["Por día", data.byDay], ["Por semana (lunes)", data.byWeek], ["Por mes", data.byMonth]] as const).map(([label, values]) =>
-        <details key={label} className="rounded-xl bg-[var(--p-bg)] p-3"><summary className="cursor-pointer text-sm font-semibold">{label}</summary>
-          {Object.entries(values).map(([name, total]) => <p key={name} className="mt-1 break-words text-sm">{name} · {attendanceDuration(total)}</p>)}
-        </details>)}</div>}
-      {!personal && <Correction key={revision} people={data} endpoint={endpoint} onSaved={() => setRevision(value => value + 1)} />}
-      {!data.rows.length && <p className="text-sm text-[var(--p-muted)]">No hay jornadas para el periodo seleccionado.</p>}
+      {data.summary.total > 0 && <dl className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+        {[
+          ["Horas efectivas", attendanceDuration(data.summary.work)], ["En pausas", attendanceDuration(data.summary.breaks)],
+          ["Jornadas", data.summary.total], ["Incompletas", data.summary.incomplete], ["Incidencias", data.summary.incidents],
+        ].map(([label, value]) => <div key={label} className="min-w-0 rounded-xl border border-[var(--p-line)] px-3 py-2">
+          <dt className="text-xs text-[var(--p-muted)]">{label}</dt><dd className="font-semibold tabular-nums">{value}</dd>
+        </div>)}
+      </dl>}
+      {!data.rows.length && <div className="rounded-xl border border-dashed border-[var(--p-line)] px-4 py-6 text-center">
+        <CalendarDays size={22} className="mx-auto mb-2 text-[var(--p-muted)]" aria-hidden />
+        <p className="text-sm font-semibold">No hay jornadas en este periodo</p>
+        <p className="mt-1 text-xs text-[var(--p-muted)]">Cambia las fechas o revisa los filtros.</p>
+      </div>}
       {data.rows.map(row => <details key={row.id} className="rounded-xl border border-[var(--p-line)] p-3">
         <summary className="cursor-pointer"><span className="block font-semibold">{row.employee} · {row.store}</span><span className="text-xs">{when(row.events[0].occurredAt)} · {row.status}{row.incident ? " · Incidencia" : ""} · {attendanceDuration(row.work)} efectivas</span></summary>
         <p className="my-2 text-sm">Presencia {attendanceDuration(row.presence)} · Pausas {attendanceDuration(row.breaks)}</p>
@@ -164,6 +192,14 @@ export default function AttendanceHistory({ tenant, personal = false }: { tenant
         {row.audit.map(item => <details key={item.id} className="mt-2 rounded-lg bg-[var(--p-bg)] p-2 text-sm"><summary>Corrección · {when(item.createdAt)} · {item.reason}</summary><p>Responsable {item.actorId}</p><p className="font-semibold">Antes</p><Events events={item.previous} /><p className="font-semibold">Después</p><Events events={item.corrected} /></details>)}
         {!personal && <Correction key={row.audit[0]?.id ?? "original"} row={row} endpoint={endpoint} onSaved={() => setRevision(value => value + 1)} />}
       </details>)}
+      {!personal && data.summary.total > 0 && <details className="group rounded-xl border border-[var(--p-line)] px-3">
+        <summary className={disclosure}>Desglose de horas <ChevronDown size={16} className="group-open:rotate-180" aria-hidden /></summary>
+        <div className="grid gap-2 pb-3 sm:grid-cols-2">{([["Por empleado", data.byEmployee], ["Por local", data.byStore], ["Por día", data.byDay], ["Por semana (lunes)", data.byWeek], ["Por mes", data.byMonth]] as const).map(([label, values]) =>
+          <details key={label} className="rounded-lg bg-[var(--p-bg)] px-3"><summary className={disclosure}>{label}<ChevronDown size={14} aria-hidden /></summary>
+            {Object.entries(values).map(([name, total]) => <p key={name} className="break-words pb-2 text-sm">{name} · {attendanceDuration(total)}</p>)}
+          </details>)}</div>
+      </details>}
+      {!personal && <Correction key={revision} people={data} endpoint={endpoint} onSaved={() => setRevision(value => value + 1)} />}
       {data.total > 20 && <div className="flex flex-wrap items-center gap-2"><button className={button} disabled={page <= 1} onClick={() => setPage(page - 1)}>Anterior</button><span className="text-sm">Página {data.page}</span><button className={button} disabled={page * 20 >= data.total} onClick={() => setPage(page + 1)}>Siguiente</button></div>}
     </>}
   </section>;
