@@ -35,7 +35,7 @@ export default function ActivationForm({ tenant, token }: { tenant: string; toke
   }
 
   if (done) return <div className="mt-5 space-y-4">
-    <p role="status">Cuenta activada. Ya puedes entrar con tu correo y contraseña.</p>
+    <p role="status">Cuenta activada. Entra con tu correo y contraseña para consultar tu jornada.</p>
     <a className={button} href={`${base}/login?acceso=cuenta&next=${encodeURIComponent(base + "/cuenta")}`}>Entrar en NorApp</a>
   </div>;
 
@@ -43,7 +43,7 @@ export default function ActivationForm({ tenant, token }: { tenant: string; toke
     <label>Correo electrónico<input className={input} name="email" type="email" autoComplete="email" maxLength={254} required /></label>
     <label>Contraseña (al menos 10 caracteres)<input className={input} name="password" type="password" autoComplete="new-password" minLength={10} maxLength={128} required /></label>
     <label>Repite la contraseña<input className={input} name="confirm" type="password" autoComplete="new-password" minLength={10} maxLength={128} required /></label>
-    <label>PIN para el terminal (4 cifras)<input className={input} name="pin" type="password" inputMode="numeric" pattern="[0-9]{4}" maxLength={4} required /></label>
+    <label className="border-t border-stone-200 pt-4">PIN del terminal (4 cifras)<input className={input} name="pin" type="password" inputMode="numeric" pattern="[0-9]{4}" maxLength={4} aria-describedby="terminal-pin-help" required /><span id="terminal-pin-help" className="mt-1 block text-xs text-stone-600">Lo usarás para identificarte en el terminal del local.</span></label>
     {error && <p role="alert" className="text-red-700">{error}</p>}
     <button className={button} disabled={busy}>{busy ? "Activando…" : "Activar cuenta"}</button>
   </form>;

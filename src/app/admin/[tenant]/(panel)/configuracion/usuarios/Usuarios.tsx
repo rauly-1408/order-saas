@@ -4,8 +4,9 @@ import NoraSelect from "@/app/components/NoraSelect";
 import PinFields from "../../../PinFields";
 import { attendanceDuration } from "@/app/lib/attendance";
 import { ask } from "@/app/lib/dialog";
-import { useEffect, useState } from "react";
-import { accessOf, canCancelOrder, EMPLOYEE_PERMISSIONS, PUESTOS, puestoOf, type EmployeePermission, type EmployeePermissions, type Puesto } from "@/app/lib/roles";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { ChevronRight, Clock3, MailPlus, Search, UserPlus, Users, UserRoundX } from "lucide-react";
+import { accessOf, canCancelOrder, defaultStationCategories, EMPLOYEE_PERMISSIONS, PUESTOS, puestoOf, type EmployeePermission, type EmployeePermissions, type Puesto } from "@/app/lib/roles";
 import { Card, Msg, Toggle, ghostBtn, input, primaryBtn, toast } from "../ui";
 import PanelPortal from "../../PanelPortal";
 
@@ -111,6 +112,7 @@ export default function Usuarios({ tenant, overview = false }: { tenant: string;
   const [form, setForm] = useState(empty);
   const [edit, setEdit] = useState<string | null>(null); // usuario desplegado para editar
   const [inviting, setInviting] = useState<{ id: string; name: string; phone: string | null; link?: string } | null>(null);
+  const [overviewFilter, setOverviewFilter] = useState<"all" | "working" | "invite" | "disabled">("all");
   const [accessFilter, setAccessFilter] = useState("all");
   const [adding, setAdding] = useState(false);
   const [search, setSearch] = useState("");
@@ -147,7 +149,7 @@ export default function Usuarios({ tenant, overview = false }: { tenant: string;
         const data: { users: User[] } = await response.json();
         if (!stopped) setUsers(current => current?.map(u => {
           const fresh = data.users.find(v => v.id === u.id);
-          return fresh ? { ...u, attendanceStatus: fresh.attendanceStatus, attendanceSince: fresh.attendanceSince, attendanceTotals: fresh.attendanceTotals, email: fresh.email, employeeInviteExpiresAt: fresh.employeeInviteExpiresAt, employeeInviteExpired: fresh.employeeInviteExpired, hasCashPin: fresh.hasCashPin } : u;
+          return fresh ? { ...u, attendanceStatus: fresh.attendanceStatus, attendanceSince: fresh.attendanceSince, attendanceTotals: fresh.attendanceTotals, active: fresh.active, employeePhone: fresh.employeePhone, email: fresh.email, employeeInviteExpiresAt: fresh.employeeInviteExpiresAt, employeeInviteExpired: fresh.employeeInviteExpired, hasCashPin: fresh.hasCashPin } : u;
         }) ?? null);
       } catch { /* Keep last known state until next refresh. */ }
       finally { pending = false; }
@@ -176,7 +178,9 @@ export default function Usuarios({ tenant, overview = false }: { tenant: string;
       if (json.password && email) setSecret({ email, password: json.password, emailed: !!json.emailed });
       return true;
     } catch (e) {
-      toast(e instanceof Error ? e.message : "Algo ha fallado", false);
+      const error = e instanceof Error ? e.message : "Algo ha fallado";
+      if (overview && (kind === "new" || kind === "invite")) setMsg({ ok: false, text: error });
+      else toast(error, false);
       return false;
     } finally {
       setBusy("");
@@ -214,130 +218,185 @@ export default function Usuarios({ tenant, overview = false }: { tenant: string;
 
   const storeName = (id: string | null) => (id ? stores.find((s) => s.id === id)?.name ?? "—" : "Todos los locales");
   const sectionNames = (ids: string[]) => categories.filter((c) => ids.includes(c.id)).map((c) => c.name);
-  const accountState = (u: User) => u.email ? "Cuenta activa" : !u.employeeInviteExpiresAt ? "Sin invitar" :
+  const accountState = (u: User) => !u.active ? "Desactivada" : u.email ? "Cuenta activa" : !u.employeeInviteExpiresAt ? "Sin invitar" :
     u.employeeInviteExpired ? "Enlace caducado" : "Activación pendiente";
-  const visibleUsers = (users ?? []).filter((u) => (!overview || accessFilter === "all" || accountState(u) === accessFilter) && (status === "all" || workState(u) === status) && (positionFilter === "all" || puestoOf(u) === positionFilter) && (!storeFilter || u.storeId === storeFilter) && `${u.name ?? ""} ${u.email ?? ""} ${u.employeePhone ?? ""} ${puestoName(puestoOf(u))}`.toLocaleLowerCase("es").includes(search.trim().toLocaleLowerCase("es")));
+  const summary = [
+    { key: "all", label: "Empleados", icon: Users, matches: () => true },
+    { key: "working", label: "En turno", icon: Clock3, matches: (u: User) => u.active && (workState(u) === "WORKING" || workState(u) === "ON_BREAK") },
+    { key: "invite", label: "Por invitar", icon: MailPlus, matches: (u: User) => u.active && !u.email && (!u.employeeInviteExpiresAt || u.employeeInviteExpired) },
+    { key: "disabled", label: "Desactivados", icon: UserRoundX, matches: (u: User) => !u.active },
+  ] as const;
+  const selectedSummary = summary.find(item => item.key === overviewFilter) ?? summary[0];
+  const visibleUsers = (users ?? []).filter((u) => (!overview || (selectedSummary.matches(u) && (accessFilter === "all" || accountState(u) === accessFilter))) && (status === "all" || workState(u) === status) && (positionFilter === "all" || puestoOf(u) === positionFilter) && (!storeFilter || u.storeId === storeFilter) && `${u.name ?? ""} ${u.email ?? ""} ${u.employeePhone ?? ""} ${puestoName(puestoOf(u))}`.toLocaleLowerCase("es").includes(search.trim().toLocaleLowerCase("es")));
   const formHint = PUESTOS.find((p) => p.key === form.puesto)!.hint;
+
+  const closeAdd = () => { setForm(empty); setAdding(false); setMsg(null); };
+  const employeeForm = adding && (
+    <form onSubmit={async event => {
+      event.preventDefault();
+      if (busy) return;
+      const body = { email: form.email, phone: form.puesto === "GERENTE" ? "" : form.phone, name: form.name, puesto: form.puesto, storeId: form.storeId, canCharge: form.canCharge, ...(form.stationCategoryIds && { stationCategoryIds: form.stationCategoryIds }) };
+      if (await call("new", "POST", body, form.email.trim().toLowerCase())) {
+        closeAdd();
+        setOverviewFilter("all");
+        setAccessFilter("all");
+        setPositionFilter("all");
+        setStoreFilter("");
+        setSearch("");
+      }
+    }} className="space-y-4">
+      <fieldset>
+        <legend className="mb-2 text-sm font-semibold">Puesto</legend>
+        <div className="flex flex-wrap gap-2">
+          {PUESTOS.map(p => <button key={p.key} type="button" aria-pressed={form.puesto === p.key}
+            className={form.puesto === p.key ? primaryBtn : ghostBtn}
+            onClick={() => setForm({ ...form, puesto: p.key, ...(overview && { email: "" }), stationCategoryIds: null })}>{p.label}</button>)}
+        </div>
+        <p className="mt-2 text-xs text-[var(--p-muted)]">{formHint}</p>
+      </fieldset>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <label className="text-sm font-medium">Nombre y apellidos
+          <input required={!form.email.trim()} name="name" autoComplete="name" value={form.name} onChange={event => setForm({ ...form, name: event.target.value })} className={input} />
+        </label>
+        {overview && form.puesto !== "GERENTE" && <label className="text-sm font-medium">Teléfono (opcional)
+          <input type="tel" value={form.phone} onChange={event => setForm({ ...form, phone: event.target.value })} className={input} placeholder="+34 …" autoComplete="tel" />
+        </label>}
+        {(!overview || form.puesto === "GERENTE") && <label className="text-sm font-medium">{form.puesto === "GERENTE" ? "Correo electrónico" : "Correo electrónico (opcional)"}
+          <input required={form.puesto === "GERENTE"} type="email" autoComplete="off" value={form.email} onChange={event => setForm({ ...form, email: event.target.value })} className={input} />
+        </label>}
+        {form.puesto !== "GERENTE" && stores.length > 1 && <label className="text-sm font-medium">Local
+          <NoraSelect value={form.storeId} onChange={event => setForm({ ...form, storeId: event.target.value })} className={input}>
+            <option value="">Todos los locales</option>
+            {stores.map(store => <option key={store.id} value={store.id}>{store.name}</option>)}
+          </NoraSelect>
+        </label>}
+      </div>
+      {form.puesto === "CAMARERO" && <Toggle checked={form.canCharge} onChange={canCharge => setForm({ ...form, canCharge })} label="Puede cobrar las mesas" />}
+      {isStation(form.puesto) && <details>
+        <summary className="cursor-pointer text-sm font-medium">Secciones de pedidos</summary>
+        <div className="mt-2">
+          <Sections categories={categories} value={form.stationCategoryIds ?? defaultStationCategories(form.puesto, categories)} onChange={stationCategoryIds => setForm({ ...form, stationCategoryIds })} />
+        </div>
+      </details>}
+      {overview && <Msg msg={msg} />}
+      <div className="flex flex-wrap justify-end gap-2 border-t border-[var(--p-line)] pt-4">
+        <button type="button" className={ghostBtn} onClick={closeAdd} disabled={busy === "new"}>Cancelar</button>
+        <button className={primaryBtn} disabled={!!busy}>{busy === "new" ? "Creando…" : "Crear empleado"}</button>
+      </div>
+    </form>
+  );
 
   return (
     <div className="space-y-5">
-      {/* La contraseña nueva, en una ventana en medio de la pantalla: se ve
-          aunque estés abajo en la lista. Solo se enseña esta vez. */}
-      {inviting && <PanelPortal>
-        <div className="fixed inset-0 z-[100] grid place-items-center overflow-y-auto bg-black/45 p-4">
-          <section role="dialog" aria-modal="true" aria-labelledby="invite-employee-title" className="w-full max-w-md space-y-4 rounded-3xl bg-[var(--p-surface)] p-6 text-[var(--p-ink)] shadow-xl">
-            <h2 id="invite-employee-title" className="text-xl font-semibold">Invitar a {inviting.name}</h2>
-            <p className="text-sm text-[var(--p-muted)]">Con este enlace de un solo uso podrá crear su cuenta y elegir su PIN. Caduca en 48 horas.</p>
-            {inviting.link ? <>
-              <input aria-label="Enlace de activación" readOnly value={inviting.link} onFocus={e => e.currentTarget.select()} className={input} />
-              <div className="flex flex-wrap gap-2">
-                {inviting.phone && <a className={primaryBtn} target="_blank" rel="noopener noreferrer" href={`https://wa.me/${inviting.phone.slice(1)}?text=${encodeURIComponent(`Hola ${inviting.name}, tienes una invitación a NorApp. Activa tu cuenta aquí: ${inviting.link}`)}`}>Abrir WhatsApp</a>}
-                <button type="button" className={ghostBtn} onClick={async () => {
-                  try { await navigator.clipboard.writeText(inviting.link!); toast("Enlace copiado"); }
-                  catch { toast("Selecciona y copia el enlace del campo.", false); }
-                }}>Copiar enlace</button>
-              </div>
-            </> : <>
-              <label className="block text-sm">Teléfono para WhatsApp (opcional)
-                <input type="tel" className={input} placeholder="+34 …" autoComplete="tel" value={inviting.phone ?? ""} onChange={event => setInviting({ ...inviting, phone: event.target.value })} />
-              </label>
-              <button type="button" disabled={!!busy} className={primaryBtn} onClick={() => void call("invite", "PATCH", { id: inviting.id, invite: true, phone: inviting.phone })}>{busy === "invite" ? "Generando…" : "Generar enlace"}</button>
-              </>}
-            <button type="button" disabled={busy === "invite"} className={ghostBtn} onClick={() => setInviting(null)}>{inviting.link ? "Cerrar" : "Hacerlo después"}</button>
-          </section>
+      {inviting && <EmployeeDialog title={inviting.link ? "Invitación lista" : `Dar acceso a ${inviting.name}`} busy={busy === "invite"} onClose={() => { setInviting(null); setMsg(null); }}>
+        <div className="space-y-4">
+          <p className="text-sm text-[var(--p-muted)]">{inviting.link
+            ? `Comparte este enlace con ${inviting.name}. Caduca en 48 horas y solo se puede usar una vez.`
+            : "El empleado creará su cuenta y elegirá su PIN desde el enlace de invitación."}</p>
+          {inviting.link ? <>
+            <input aria-label="Enlace de activación" readOnly value={inviting.link} onFocus={event => event.currentTarget.select()} className={input} />
+            <div className="flex flex-wrap gap-2">
+              {inviting.phone && <a className={primaryBtn} target="_blank" rel="noopener noreferrer" href={`https://wa.me/${inviting.phone.slice(1)}?text=${encodeURIComponent(`Hola ${inviting.name}, tienes una invitación a NorApp. Activa tu cuenta aquí: ${inviting.link}`)}`}>Abrir WhatsApp</a>}
+              <button type="button" className={inviting.phone ? ghostBtn : primaryBtn} onClick={async () => {
+                try { await navigator.clipboard.writeText(inviting.link!); setMsg({ ok: true, text: "Enlace copiado" }); }
+                catch { setMsg({ ok: false, text: "Selecciona y copia el enlace del campo." }); }
+              }}>Copiar enlace</button>
+            </div>
+          </> : <form className="space-y-4" onSubmit={event => { event.preventDefault(); if (!busy) void call("invite", "PATCH", { id: inviting.id, invite: true, phone: inviting.phone }); }}>
+            <label className="block text-sm font-medium">Teléfono para WhatsApp (opcional)
+              <input type="tel" className={input} placeholder="+34 …" autoComplete="tel" value={inviting.phone ?? ""} onChange={event => setInviting({ ...inviting, phone: event.target.value })} />
+            </label>
+            <div className="flex flex-wrap justify-end gap-2 border-t border-[var(--p-line)] pt-4">
+              <button type="button" className={ghostBtn} disabled={!!busy} onClick={() => { setInviting(null); setMsg(null); }}>Hacerlo después</button>
+              <button disabled={!!busy} className={primaryBtn}>{busy === "invite" ? "Generando…" : "Crear enlace de invitación"}</button>
+            </div>
+          </form>}
+          <Msg msg={msg} />
         </div>
-      </PanelPortal>}
+      </EmployeeDialog>}
       {secret && <SecretDialog secret={secret} onClose={() => setSecret(null)} />}
 
-      <Card title={overview ? "Empleados" : "Usuarios y permisos"} description={overview ? "Consulta los miembros del equipo y su estado." : "Cada persona entra con su puesto y solo ve lo suyo. Ventas, informes y lo recaudado solo los ve quien tenga activado «Ve lo recaudado»."}>
-        {overview && users && !adding && <div className="mb-4 flex justify-end"><button type="button" className={primaryBtn} onClick={() => setAdding(true)}>+ Añadir empleado</button></div>}
-        {!adding ? (overview ? null : (
-          <button type="button" onClick={() => setAdding(true)} className={`${primaryBtn} mt-4`}>
-            + Añadir empleado
-          </button>
-        )) : (
-          <div className="mb-4 rounded-2xl border border-[var(--p-line)] p-4">
-            <p className="text-[15px] font-semibold">Nuevo empleado</p>
-            <p className="text-xs text-[var(--p-muted)]">{overview ? "Para invitar por WhatsApp, añade su teléfono. El empleado usará su propio correo al activar la cuenta." : "Asigna el PIN desde la ficha del empleado. Si añades email, también se genera una contraseña temporal."}</p>
-            <div className="mt-3 grid gap-3 sm:grid-cols-2">
-              {(!overview || form.puesto === "GERENTE") && <label className="text-xs text-[var(--p-muted)]">
-                {form.puesto === "GERENTE" ? "Email" : "Email (opcional)"}
-                <input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} className={input} autoComplete="off" placeholder="nombre@ejemplo.com" />
-              </label>}
-              {overview && form.puesto !== "GERENTE" && <label className="text-xs text-[var(--p-muted)]">
-                Teléfono con prefijo (opcional)
-                <input type="tel" value={form.phone} onChange={e => setForm({ ...form, phone: e.target.value })} className={input} placeholder="+34 …" autoComplete="tel" />
-              </label>}
-              <label className="text-xs text-[var(--p-muted)]">
-                {form.email.trim() ? "Nombre (opcional)" : "Nombre"}
-                <input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} className={input} placeholder="Como lo llamáis en el local" />
-              </label>
-              <label className="text-xs text-[var(--p-muted)]">
-                Puesto
-                <NoraSelect value={form.puesto} onChange={(e) => setForm({ ...form, puesto: e.target.value as Puesto, ...(overview && { email: "" }), stationCategoryIds: null })} className={input}>
-                  {PUESTOS.map((p) => (
-                    <option key={p.key} value={p.key}>
-                      {p.label}
-                    </option>
-                  ))}
-                </NoraSelect>
-              </label>
-              {form.puesto !== "GERENTE" && stores.length > 1 && (
-                <label className="text-xs text-[var(--p-muted)]">
-                  Local
-                  <NoraSelect value={form.storeId} onChange={(e) => setForm({ ...form, storeId: e.target.value })} className={input}>
-                    <option value="">Todos los locales</option>
-                    {stores.map((s) => (
-                      <option key={s.id} value={s.id}>
-                        {s.name}
-                      </option>
-                    ))}
-                  </NoraSelect>
-                </label>
-              )}
-            </div>
-            <p className="mt-2 text-xs text-[var(--p-muted)]">{formHint}</p>
-            {form.puesto === "CAMARERO" && <Toggle checked={form.canCharge} onChange={(v) => setForm({ ...form, canCharge: v })} label="Puede cobrar las mesas" />}
-            {isStation(form.puesto) && (
-              <div className="mt-3">
-                <p className="mb-2 text-xs text-[var(--p-muted)]">Secciones que verá en Pedidos. Si no tocas nada, {form.puesto === "BARRA" ? "barra ve las bebidas" : "cocina ve todo menos las bebidas"}.</p>
-                {form.stationCategoryIds ? (
-                  <Sections categories={categories} value={form.stationCategoryIds} onChange={(ids) => setForm({ ...form, stationCategoryIds: ids })} />
-                ) : (
-                  <button type="button" onClick={() => setForm({ ...form, stationCategoryIds: [] })} className={`${ghostBtn} !px-3 !py-1.5 text-xs`}>
-                    Elegir secciones
-                  </button>
-                )}
-              </div>
-            )}
-            <div className="mt-4 flex flex-wrap gap-2">
-              <button
-                type="button"
-                disabled={!!busy || (!form.email.trim() && (form.puesto === "GERENTE" || !form.name.trim()))}
-                onClick={async () => {
-                  const body = { email: form.email, phone: form.phone, name: form.name, puesto: form.puesto, storeId: form.storeId, canCharge: form.canCharge, ...(form.stationCategoryIds && { stationCategoryIds: form.stationCategoryIds }) };
-                  if (await call("new", "POST", body, form.email.trim().toLowerCase())) {
-                    setForm(empty);
-                    setAdding(false);
-                  }
-                }}
-                className={primaryBtn}
-              >
-                {busy === "new" ? "Creando…" : "Crear empleado"}
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setForm(empty);
-                  setAdding(false);
-                }}
-                className={ghostBtn}
-              >
-                Cancelar
-              </button>
-            </div>
+      {overview && adding && <EmployeeDialog title="Nuevo empleado" onClose={closeAdd} busy={busy === "new"}>{employeeForm}</EmployeeDialog>}
+      {overview ? <>
+        <header className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-xl font-semibold">Empleados</h2>
+          <button type="button" className={primaryBtn} disabled={!users} onClick={() => setAdding(true)}><UserPlus size={17} aria-hidden />Añadir empleado</button>
+        </header>
+        {users && <>
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            {summary.map(({ key, label, icon: Icon, matches }) => <button type="button" key={key} aria-pressed={overviewFilter === key} onClick={() => { setOverviewFilter(key); setAccessFilter("all"); }}
+              className={`flex min-w-0 items-center gap-3 rounded-xl border p-3 text-left sm:p-4 ${overviewFilter === key ? "border-[var(--p-brand)] bg-[var(--p-brand-soft)]" : "border-[var(--p-line)] bg-[var(--p-surface)]"}`}>
+              <Icon size={20} className="hidden shrink-0 text-[var(--p-brand)] sm:block" aria-hidden />
+              <span><span className="block text-xl font-semibold tabular-nums">{users.filter(matches).length}</span><span className="block text-xs font-medium text-[var(--p-muted)]">{label}</span></span>
+            </button>)}
           </div>
-        )}
+          <div className="overflow-hidden rounded-2xl border border-[var(--p-line)] bg-[var(--p-surface)]">
+            <div className={`grid grid-cols-2 gap-2 border-b border-[var(--p-line)] p-3 sm:p-4 ${stores.length > 1 ? "lg:grid-cols-[minmax(12rem,2fr)_1fr_1fr_1fr]" : "lg:grid-cols-[minmax(12rem,2fr)_1fr_1fr]"}`}>
+              <label className="relative col-span-2 lg:col-span-1">
+                <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[var(--p-muted)]" aria-hidden />
+                <input aria-label="Buscar empleados" placeholder="Nombre, teléfono o correo" value={search} onChange={event => setSearch(event.target.value)} className={`${input} !mt-0 !pl-9`} />
+              </label>
+              <NoraSelect aria-label="Puesto" value={positionFilter} onChange={event => setPositionFilter(event.target.value as typeof positionFilter)} className={`${input} !mt-0`}>
+                <option value="all">Cualquier puesto</option>{PUESTOS.map(p => <option key={p.key} value={p.key}>{p.label}</option>)}
+              </NoraSelect>
+              <NoraSelect aria-label="Acceso" value={accessFilter} onChange={event => setAccessFilter(event.target.value)} className={`${input} !mt-0`}>
+                <option value="all">Cualquier acceso</option>{["Cuenta activa", "Sin invitar", "Activación pendiente", "Enlace caducado", "Desactivada"].map(label => <option key={label}>{label}</option>)}
+              </NoraSelect>
+              {stores.length > 1 && <NoraSelect aria-label="Local" value={storeFilter} onChange={event => setStoreFilter(event.target.value)} className={`${input} !mt-0`}>
+                <option value="">Todos los locales</option>{stores.map(store => <option key={store.id} value={store.id}>{store.name}</option>)}
+              </NoraSelect>}
+            </div>
+            {visibleUsers.length === 0 ? <div className="px-4 py-10 text-center text-sm text-[var(--p-muted)]">
+              {users.length === 0 ? "Aún no hay empleados. Pulsa «Añadir empleado» para empezar." : <>
+                <p>No hay empleados que coincidan con los filtros.</p>
+                <button type="button" className={`${ghostBtn} mt-3`} onClick={() => { setOverviewFilter("all"); setSearch(""); setAccessFilter("all"); setPositionFilter("all"); setStoreFilter(""); }}>Restablecer filtros</button>
+              </>}
+            </div> : <table className="w-full table-fixed text-left text-sm">
+              <thead className="bg-[var(--p-bg)] text-xs text-[var(--p-muted)]"><tr>
+                <th scope="col" className="w-1/2 px-3 py-3 font-medium sm:w-[34%] sm:px-4">Empleado</th>
+                <th scope="col" className="hidden w-[22%] px-3 py-3 font-medium sm:table-cell">Teléfono</th>
+                <th scope="col" className="hidden w-[20%] px-3 py-3 font-medium sm:table-cell">Jornada</th>
+                <th scope="col" className="px-3 py-3 font-medium">Acceso</th>
+              </tr></thead>
+              <tbody className="divide-y divide-[var(--p-line)]">
+                {visibleUsers.map(u => {
+                  const name = u.name || u.email?.split("@")[0] || "Empleado";
+                  const state = workStates[workState(u)];
+                  return <tr key={u.id} className="hover:bg-[var(--p-bg)]">
+                    <th scope="row" className="px-3 py-3 font-normal sm:px-4">
+                      <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+                        <span aria-hidden className="hidden h-9 w-9 shrink-0 place-items-center rounded-lg bg-[var(--p-brand-soft)] font-semibold text-[var(--p-brand)] sm:grid">{name.charAt(0).toUpperCase()}</span>
+                        <div className="min-w-0"><span className="block break-words font-semibold">{name}</span><span className="block text-xs text-[var(--p-muted)]">{puestoName(puestoOf(u))}{stores.length > 1 && ` · ${storeName(u.storeId)}`}</span><span className={`block text-xs sm:hidden ${state.color}`}>{state.label}</span></div>
+                      </div>
+                    </th>
+                    <td className="hidden break-words px-3 py-3 tabular-nums sm:table-cell">{u.employeePhone || "—"}</td>
+                    <td className={`hidden px-3 py-3 sm:table-cell ${state.color}`}>{state.label}</td>
+                    <td className="px-3 py-2">
+                      <button type="button" className="flex min-h-11 w-full items-center justify-between gap-1 text-left" aria-label={`Abrir ficha de ${name}`} onClick={() => setEdit(u.id)}>
+                        <span className={`rounded-lg px-2 py-1 text-xs font-medium ${!u.active ? "bg-[var(--p-bg)] text-[var(--p-muted)]" : u.email ? "bg-emerald-500/10 text-emerald-700" : "bg-amber-500/10 text-amber-800"}`}>{accountState(u)}</span>
+                        <ChevronRight className="shrink-0 text-[var(--p-muted)]" size={16} aria-hidden />
+                      </button>
+                    </td>
+                  </tr>;
+                })}
+              </tbody>
+            </table>}
+          </div>
+          {users.filter(u => u.id === edit).map(u => <EmployeeDialog key={u.id} title={u.name || u.email || "Empleado"} onClose={() => setEdit(null)}>
+            <dl className="grid grid-cols-2 gap-4 break-words text-sm">
+              {[
+                ["Puesto", puestoName(puestoOf(u))], ["Local", storeName(u.storeId)],
+                ["Teléfono", u.employeePhone || "Sin teléfono"], ["Correo", u.email || "Sin correo"],
+                ["Jornada", workStates[workState(u)].label], ["Acceso", accountState(u)],
+              ].map(([label, value]) => <div key={label}><dt className="text-xs text-[var(--p-muted)]">{label}</dt><dd className="mt-1 font-medium">{value}</dd></div>)}
+            </dl>
+            {u.active && !u.email && u.role === "STORE_MANAGER" && <button type="button" className={`${primaryBtn} mt-5`} onClick={() => { setEdit(null); setInviting({ id: u.id, name: u.name || "Empleado", phone: u.employeePhone }); }}>{u.employeeInviteExpiresAt ? "Crear nuevo enlace" : "Invitar a NorApp"}</button>}
+          </EmployeeDialog>)}
+        </>}
+        {!users && !msg && <p role="status" className="text-sm text-[var(--p-muted)]">Cargando empleados…</p>}
+        {!inviting && !adding && <Msg msg={msg} />}
+      </> : <Card title="Usuarios y permisos" description="Gestiona los accesos y permisos de cada puesto.">
+        {adding ? <div className="mb-4">{employeeForm}</div> : <button type="button" className={`${primaryBtn} mb-4`} onClick={() => setAdding(true)}>Añadir empleado</button>}
         {users && (
           <div className="mb-4 space-y-3">
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
@@ -351,7 +410,7 @@ export default function Usuarios({ tenant, overview = false }: { tenant: string;
               <NoraSelect aria-label="Filtrar por local" className={input} value={storeFilter} onChange={e => setStoreFilter(e.target.value)}><option value="">Todos los locales</option>{stores.map(store => <option key={store.id} value={store.id}>{store.name}</option>)}</NoraSelect>
               <NoraSelect aria-label="Filtrar por puesto" value={positionFilter} onChange={e => setPositionFilter(e.target.value as typeof positionFilter)} className={input}><option value="all">Todos los puestos</option>{PUESTOS.map(p => <option key={p.key} value={p.key}>{p.label}</option>)}</NoraSelect>
             </div>
-            {overview && <NoraSelect aria-label="Filtrar por estado de acceso" value={accessFilter} onChange={e => setAccessFilter(e.target.value)} className={input}><option value="all">Todos los accesos</option>{["Cuenta activa", "Sin invitar", "Activación pendiente", "Enlace caducado"].map(label => <option key={label}>{label}</option>)}</NoraSelect>}
+
             {visibleUsers.length === 0 && <p className="py-4 text-center text-sm text-[var(--p-muted)]">No hay empleados que coincidan con los filtros.</p>}
           </div>
         )}
@@ -383,14 +442,13 @@ export default function Usuarios({ tenant, overview = false }: { tenant: string;
                         {u.me && <span className="text-sm font-normal text-[var(--p-muted)]">(tú)</span>}
                         <span className="rounded-full bg-black/[0.05] px-2 py-0.5 text-[11px] font-semibold text-[var(--p-ink)]">{puestoName(puesto)}</span>
                         <span className={`text-xs font-semibold ${state.color}`}>{state.label}</span>
-                        {overview && u.active && <span className="text-xs font-medium text-[var(--p-muted)]">{accountState(u)}</span>}
                         {!u.active && <span className="text-xs font-semibold text-red-700">Cuenta desactivada</span>}
                       </p>
                       <p className="truncate text-xs text-[var(--p-muted)]">{editing ? u.email : meta.join(" · ")}</p>
                       {editing && <p className="line-clamp-2 text-xs text-[var(--p-muted)]">{meta.join(" · ")}</p>}
                       {u.attendanceTotals && <p className="mt-1 break-words text-xs text-[var(--p-muted)]">{`Entrada ${new Date(u.attendanceTotals.entry).toLocaleTimeString("es-ES", { timeZone: "Europe/Madrid", hour: "2-digit", minute: "2-digit" })} · ${attendanceDuration(u.attendanceTotals.work)} efectivas · ${attendanceDuration(u.attendanceTotals.breaks)} de pausa`}</p>}
                     </div>
-                    {overview ? <button type="button" className={ghostBtn} aria-expanded={editing} onClick={() => setEdit(editing ? null : u.id)}>{editing ? "Cerrar ficha" : "Ver ficha"}</button> : u.me ? (
+                    {u.me ? (
                       <a href="#mi-contrasena" className="shrink-0 text-xs font-semibold text-[var(--p-muted)] hover:text-[var(--p-ink)]">
                         Mi contraseña
                       </a>
@@ -401,11 +459,7 @@ export default function Usuarios({ tenant, overview = false }: { tenant: string;
                     )}
                   </div>
 
-                  {overview && editing && <div className="mt-3 space-y-3">
-                    <dl className="grid gap-2 break-words text-sm sm:grid-cols-2"><div><dt>Puesto</dt><dd>{puestoName(puesto)}</dd></div><div><dt>Local</dt><dd>{storeName(u.storeId)}</dd></div><div><dt>Correo</dt><dd>{u.email || "Sin correo"}</dd></div><div><dt>Teléfono</dt><dd>{u.employeePhone || "Sin teléfono"}</dd></div></dl>
-                    {u.active && !u.email && u.role === "STORE_MANAGER" && <button type="button" className={primaryBtn} onClick={() => setInviting({ id: u.id, name: title, phone: u.employeePhone })}>{u.employeeInviteExpiresAt ? "Crear nuevo enlace" : "Invitar a NorApp"}</button>}
-                  </div>}
-                  {!overview && editing && (
+                  {editing && (
                     <div className="mt-4 border-t border-[var(--p-line)] pt-4">
                       <div className="grid gap-4 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
                       <div className="min-w-0 space-y-3">
@@ -505,7 +559,7 @@ export default function Usuarios({ tenant, overview = false }: { tenant: string;
         )}
         <Msg msg={msg} />
 
-      </Card>
+      </Card>}
 
       {!overview && <><Card title="Qué ve cada puesto" description="Así se reparten las tareas. El gerente puede cambiar el puesto de cualquiera cuando quiera, y vale al momento.">
         <button type="button" onClick={() => setShowMatrix((v) => !v)} aria-expanded={showMatrix} className={`${primaryBtn} !min-h-11 !px-4 !py-0 text-sm inline-flex items-center gap-2 transition-transform active:scale-[0.97]`}>
@@ -596,6 +650,20 @@ export default function Usuarios({ tenant, overview = false }: { tenant: string;
       </div></>}
     </div>
   );
+}
+
+function EmployeeDialog({ title, children, onClose, busy = false }: { title: string; children: ReactNode; onClose: () => void; busy?: boolean }) {
+  const openDialog = useCallback((element: HTMLDialogElement | null) => {
+    if (element && !element.open) element.showModal();
+  }, []);
+  return <PanelPortal><dialog ref={openDialog} aria-label={title} onCancel={event => { event.preventDefault(); if (!busy) onClose(); }}
+    className="fixed inset-0 m-auto max-h-[85dvh] w-[calc(100%-2rem)] max-w-lg overflow-y-auto rounded-2xl border border-[var(--p-line)] bg-[var(--p-surface)] p-5 text-[var(--p-ink)] shadow-xl backdrop:bg-black/50 sm:p-6">
+    <div className="mb-4 flex items-center justify-between gap-3">
+      <h2 className="text-xl font-semibold">{title}</h2>
+      <button type="button" className={ghostBtn} disabled={busy} onClick={onClose}>Cerrar</button>
+    </div>
+    {children}
+  </dialog></PanelPortal>;
 }
 
 function SecretDialog({ secret, onClose }: { secret: { email: string; password: string; emailed: boolean }; onClose: () => void }) {
