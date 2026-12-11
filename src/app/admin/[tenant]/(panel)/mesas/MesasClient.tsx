@@ -143,9 +143,9 @@ export default function MesasClient({ tenant, userId }: { tenant: string; userId
     );
 
   return (
-    <div className="text-[var(--p-ink)]">
-      <div className="flex flex-wrap items-center gap-3">
-        <div className={compact && !editing ? "flex min-w-0 flex-1 flex-wrap items-baseline gap-x-3 gap-y-0.5" : "contents"}>
+    <div className={`text-[var(--p-ink)] ${compact ? "[-webkit-text-size-adjust:100%] [text-size-adjust:100%]" : ""}`}>
+      <div className={compact && !editing ? "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 sm:flex sm:flex-wrap" : "flex flex-wrap items-center gap-3"}>
+        <div className={compact && !editing ? "flex min-w-0 flex-1 flex-col items-start gap-y-0.5 sm:flex-row sm:flex-wrap sm:items-baseline sm:gap-x-3" : "contents"}>
           <h1 className={compact && !editing ? "text-2xl font-semibold tracking-tight sm:text-3xl" : "text-3xl font-semibold tracking-tight sm:text-4xl"}>Mesas</h1>
           {data && data.tables.length > 0 && (
             <span className="text-sm text-[var(--p-muted)]">
@@ -153,8 +153,9 @@ export default function MesasClient({ tenant, userId }: { tenant: string; userId
             </span>
           )}
         </div>
-        <div className={`ml-auto flex flex-wrap items-center gap-2 ${compact && data && data.stores.length <= 1 ? "shrink-0" : ""}`}>
+        <div className={compact && !editing ? "contents sm:ml-auto sm:flex sm:flex-wrap sm:items-center sm:gap-2" : "ml-auto flex flex-wrap items-center gap-2"}>
           {data && data.stores.length > 1 && (
+            <div className={compact && !editing ? "col-span-2 row-start-2 min-w-0 sm:w-auto" : "contents"}>
             <NoraSelect value={data.storeId ?? ""} onChange={(e) => setStoreId(e.target.value)} aria-label="Local" className="rounded-full border border-[var(--p-line)] bg-[var(--p-surface)] px-3 py-2 text-sm">
               {data.stores.map((s) => (
                 <option key={s.id} value={s.id}>
@@ -162,13 +163,14 @@ export default function MesasClient({ tenant, userId }: { tenant: string; userId
                 </option>
               ))}
             </NoraSelect>
+            </div>
           )}
           {data?.canManage && (
             <button type="button" onClick={async () => {
                 if (editing && planDirty.current && !(await ask("Hay cambios en el plano sin guardar. ¿Salir sin guardarlos?"))) return;
                 planDirty.current = false;
                 setEditing((v) => !v);
-              }} className={`p-press whitespace-nowrap rounded-full px-4 py-2 text-sm font-semibold ${editing ? "bg-[var(--p-ink)] text-white" : "bg-[var(--p-surface)] shadow-[0_1px_2px_rgba(0,0,0,0.05)]"}`}>
+              }} className={`p-press whitespace-nowrap rounded-full px-4 py-2 text-sm font-semibold ${compact && !editing ? "col-start-2 row-start-1 min-h-11" : ""} ${editing ? "bg-[var(--p-ink)] text-white" : "bg-[var(--p-surface)] shadow-[0_1px_2px_rgba(0,0,0,0.05)]"}`}>
               {editing ? "Terminar" : "Editar mesas"}
             </button>
           )}
@@ -188,8 +190,8 @@ export default function MesasClient({ tenant, userId }: { tenant: string; userId
         <>
           {/* Zonas siempre a la vista; el gerente añade más con «+ Nueva zona» */}
           {(zones.length > 0 || data.canManage) && (
-            <div className={compact && !editing ? "mt-2 flex flex-wrap items-center gap-2" : "mt-5 flex flex-wrap items-center gap-2"}>
-              <nav className="flex w-fit max-w-full flex-wrap gap-1 rounded-[22px] bg-black/[0.05] p-1" aria-label="Zonas">
+            <div className={compact && !editing ? "mt-2 flex min-w-0 items-center gap-2" : "mt-5 flex flex-wrap items-center gap-2"}>
+              <nav className={`flex w-fit min-w-0 max-w-full gap-1 rounded-[22px] bg-black/[0.05] p-1 ${compact && !editing ? "overflow-x-auto overscroll-x-contain" : "flex-wrap"}`} aria-label="Zonas">
                 {zones.map((z) => {
                   const n = (data.tables ?? []).filter((t) => t.zone === z && t.open).length;
                   return (
@@ -197,7 +199,7 @@ export default function MesasClient({ tenant, userId }: { tenant: string; userId
                       if (editing && planDirty.current && !(await ask("Hay cambios en el plano sin guardar. ¿Cambiar de zona sin guardarlos?", { confirm: "Cambiar sin guardar", danger: true }))) return;
                       planDirty.current = false;
                       setZone(z);
-                    }} aria-pressed={z === currentZone} className={`p-press shrink-0 rounded-full px-4 py-1.5 text-sm font-medium ${z === currentZone ? "bg-[var(--p-surface)] shadow-[0_1px_3px_rgba(0,0,0,0.12)]" : "text-[var(--p-muted)]"}`}>
+                    }} aria-pressed={z === currentZone} className={`p-press shrink-0 whitespace-nowrap rounded-full px-4 py-1.5 text-sm font-medium ${z === currentZone ? "bg-[var(--p-surface)] shadow-[0_1px_3px_rgba(0,0,0,0.12)]" : "text-[var(--p-muted)]"}`}>
                       {z}
                       {n > 0 && <span className="ml-1.5 text-xs text-[var(--p-brand)]">{n}</span>}
                     </button>
@@ -206,7 +208,7 @@ export default function MesasClient({ tenant, userId }: { tenant: string; userId
               </nav>
               {data.canManage && (
                 <>
-                  <button type="button" onClick={() => setZoneSheet("new")} className="p-press shrink-0 rounded-full bg-[var(--p-surface)] px-4 py-2 text-sm font-semibold shadow-[0_1px_2px_rgba(0,0,0,0.05)]">
+                  <button type="button" onClick={() => setZoneSheet("new")} className="p-press shrink-0 whitespace-nowrap rounded-full bg-[var(--p-surface)] px-3 py-2 text-sm font-semibold shadow-[0_1px_2px_rgba(0,0,0,0.05)] sm:px-4">
                     + Nueva zona
                   </button>
                   {editing && data.tables.length > 1 && (
