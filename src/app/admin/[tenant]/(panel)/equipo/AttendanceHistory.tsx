@@ -8,7 +8,6 @@ import { attendanceDuration, attendanceLabels, madridAttendanceCandidates, madri
 
 const zone = "Europe/Madrid";
 const field = "block box-border min-h-11 w-full min-w-0 max-w-full rounded-xl border border-[var(--p-line)] bg-[var(--p-surface)] px-3 text-sm";
-const dateField = field + " appearance-none text-base [&::-webkit-date-and-time-value]:text-left [&::-webkit-date-and-time-value]:min-w-0";
 const disclosure = "flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 text-sm font-semibold [&::-webkit-details-marker]:hidden";
 const button = "min-h-11 rounded-full border border-[var(--p-line)] px-4 text-sm font-semibold disabled:opacity-40";
 const jornadaDay = new Intl.DateTimeFormat("es-ES", { timeZone: zone, weekday: "long", day: "numeric", month: "long" });
@@ -93,9 +92,20 @@ function Events({ events }: { events: AttendancePoint[] }) {
 function MadridField({ value, onChange }: { value: string; onChange: (value: string) => void }) {
   const [local, setLocal] = useState(() => madridAttendanceInput(value));
   const options = madridAttendanceCandidates(local);
-  return <div>
-    <label className="text-xs">Fecha y hora (Madrid)<input type="datetime-local" step={1} className={dateField} value={local} required
-      onChange={e => { setLocal(e.target.value); const choices = madridAttendanceCandidates(e.target.value); onChange(choices.length === 1 ? choices[0] : ""); }} /></label>
+  const localDate = local.slice(0, 10);
+  return <div className="min-w-0">
+    <label className="block min-w-0">
+      <span className="mb-1.5 block text-xs font-medium text-[var(--p-muted)]">Fecha y hora (Madrid)</span>
+      <span className="relative flex min-h-11 items-center gap-2 rounded-xl border border-[var(--p-line)] bg-[var(--p-bg)] px-3 focus-within:ring-2 focus-within:ring-[var(--p-brand)]">
+        <CalendarDays size={16} className="shrink-0 text-[var(--p-brand)]" aria-hidden />
+        <span className="text-sm font-medium tabular-nums text-[var(--p-ink)]" aria-hidden>
+          {localDate ? `${dateDisplay.format(new Date(localDate + "T00:00:00Z"))}, ${local.slice(11, 16)}` : "Elegir fecha y hora"}
+        </span>
+        <input type="datetime-local" step={1} value={local} required
+          className="absolute inset-0 h-full w-full min-w-0 cursor-pointer opacity-0 [&::-webkit-calendar-picker-indicator]:absolute [&::-webkit-calendar-picker-indicator]:inset-0 [&::-webkit-calendar-picker-indicator]:h-full [&::-webkit-calendar-picker-indicator]:w-full"
+          onChange={e => { setLocal(e.target.value); const choices = madridAttendanceCandidates(e.target.value); onChange(choices.length === 1 ? choices[0] : ""); }} />
+      </span>
+    </label>
     {options.length === 2 && <label className="text-xs">Ocurrencia al cambiar la hora<NoraSelect className={field}
       value={options.find(option => option.slice(0, 19) === value.slice(0, 19)) ?? ""} onChange={e => onChange(e.target.value)} required>
       <option value="">Elige una hora</option><option value={options[0]}>Primera (horario de verano)</option><option value={options[1]}>Segunda (horario de invierno)</option>
@@ -134,8 +144,8 @@ function Correction({ row, endpoint, onSaved, people }: { row?: Row; endpoint: s
         <label className="text-xs">Empleado<NoraSelect className={field} required value={employeeId} onChange={e => setEmployeeId(e.target.value)}><option value="">Seleccionar</option>{people.employees.map(person => <option key={person.id} value={person.id}>{person.name ?? "Empleado"}</option>)}</NoraSelect></label>
         <label className="text-xs">Local<NoraSelect className={field} required value={storeId} onChange={e => setStoreId(e.target.value)}><option value="">Seleccionar</option>{people.stores.map(store => <option key={store.id} value={store.id}>{store.name}</option>)}</NoraSelect></label>
       </div>}
-      {events.map((event, index) => <div className="grid items-end gap-2 sm:grid-cols-[1fr_2fr_auto]" key={event.id}>
-        <label className="text-xs">Evento {index + 1}<NoraSelect className={field} value={event.action} onChange={e => setEvents(list => list.map((item, i) => i === index ? { ...item, action: e.target.value as AttendancePoint["action"] } : item))}>
+      {events.map((event, index) => <div className="grid items-end gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)_auto]" key={event.id}>
+        <label className="block min-w-0"><span className="mb-1.5 block text-xs font-medium text-[var(--p-muted)]">Evento {index + 1}</span><NoraSelect className={field} value={event.action} onChange={e => setEvents(list => list.map((item, i) => i === index ? { ...item, action: e.target.value as AttendancePoint["action"] } : item))}>
           {Object.entries(attendanceLabels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
         </NoraSelect></label>
         <MadridField value={event.occurredAt} onChange={value => setEvents(list => list.map((item, i) => i === index ? { ...item, occurredAt: value } : item))} />
