@@ -75,7 +75,7 @@ export async function proxy(req: NextRequest) {
   if (!panelPath.startsWith("/admin")) return NextResponse.next();
 
   // 2) Entrar y recuperar la contraseña tienen que funcionar sin sesión.
-  if (/\/(login|recuperar|restablecer)$/.test(pathname)) {
+  if (/\/(login|recuperar|restablecer)$/.test(pathname) || /^\/admin\/[^/]+\/activar\/[A-Za-z0-9_-]{43}$/.test(pathname)) {
     return NextResponse.next();
   }
 
