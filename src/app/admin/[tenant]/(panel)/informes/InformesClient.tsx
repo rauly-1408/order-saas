@@ -243,9 +243,9 @@ function SalesByDay({ report }: { report: Report }) {
     });
     return out;
   }, [report.byDay, weekly]);
-  const [active, setActive] = useState<number | null>(null);
+  const [active, setActive] = useState<string | null>(null);
   const max = Math.max(...bars.map((b) => b.revenueCents), 1);
-  const shown = active != null ? bars[active] : null;
+  const shown = bars.find(bar => bar.date === active);
   const showTicks = bars.length <= 14;
 
   return (
@@ -262,18 +262,18 @@ function SalesByDay({ report }: { report: Report }) {
         )}
       </p>
       <div className="flex h-44 items-end gap-[2px]" onMouseLeave={() => setActive(null)}>
-        {bars.map((b, i) => (
+        {bars.map(b => (
           <button
             key={b.date}
             type="button"
-            onMouseEnter={() => setActive(i)}
-            onFocus={() => setActive(i)}
-            onClick={() => setActive(i)}
+            onMouseEnter={() => setActive(b.date)}
+            onFocus={() => setActive(b.date)}
+            onClick={() => setActive(b.date)}
             aria-label={`${b.label}: ${eur(b.revenueCents)}, ${b.orders} pedidos`}
             className="group flex h-full min-w-0 flex-1 items-end"
           >
             <span
-              className={`block w-full rounded-t-[4px] transition-opacity ${b.revenueCents ? "bg-[var(--p-brand)]" : "bg-black/[0.06]"} ${active != null && active !== i ? "opacity-40" : ""}`}
+              className={`report-sales-bar block w-full rounded-t-[4px] ${b.revenueCents ? "bg-[var(--p-brand)]" : "bg-black/[0.06]"} ${shown && shown.date !== b.date ? "opacity-40" : ""}`}
               style={{ height: b.revenueCents ? `${Math.max((b.revenueCents / max) * 100, 2)}%` : "2px" }}
             />
           </button>
@@ -319,7 +319,7 @@ function Ranking({ title, rows, empty }: { title: string; rows: { name: string; 
                 </span>
               </div>
               <div className="mt-1 h-1.5 rounded-full bg-black/[0.05]">
-                <div className="h-full rounded-full bg-[var(--p-brand)]" style={{ width: `${Math.max((r.revenueCents / max) * 100, 1)}%` }} />
+                <div className="report-ranking-bar h-full rounded-full bg-[var(--p-brand)]" style={{ width: `${Math.max((r.revenueCents / max) * 100, 1)}%` }} />
               </div>
             </li>
           ))}

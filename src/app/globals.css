@@ -646,3 +646,61 @@ summary {
     transform: none;
   }
 }
+
+/* Los desplegables sencillos del panel se leen como acciones. Los controles
+   que ya tienen su propia flecha y diseño usan list-none. */
+.panel details > summary:not([class*="list-none"]) {
+  display: flex;
+  min-height: 2.75rem;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.625rem 0.875rem;
+  list-style: none;
+  cursor: pointer;
+  border: 1px solid var(--workspace-line, var(--p-line));
+  border-radius: 0.75rem;
+  background: var(--workspace-tint, var(--p-brand-soft));
+  color: var(--workspace-ink, var(--p-ink));
+  font-weight: 650;
+}
+.panel details > summary:not([class*="list-none"])::-webkit-details-marker {
+  display: none;
+}
+.panel details > summary:not([class*="list-none"])::after {
+  content: "";
+  flex: none;
+  width: 0.55rem;
+  height: 0.55rem;
+  margin-inline: 0.25rem;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: translateY(-2px) rotate(45deg);
+}
+.panel details[open] > summary:not([class*="list-none"])::after {
+  transform: translateY(2px) rotate(225deg);
+}
+.panel details > summary:not([class*="list-none"]):focus-visible {
+  outline: 2px solid var(--workspace-dark, var(--p-brand));
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .panel details > summary:not([class*="list-none"])::after {
+    transition: transform 160ms ease;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes report-bar-enter {
+    from { transform: scaleY(0); }
+    to { transform: scaleY(1); }
+  }
+  .report-sales-bar {
+    transform-origin: bottom;
+    animation: report-bar-enter 260ms cubic-bezier(0.2, 0.7, 0.25, 1) both;
+    transition: height 220ms ease, opacity 130ms ease;
+  }
+  .report-ranking-bar {
+    transition: width 220ms ease;
+  }
+}

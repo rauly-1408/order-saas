@@ -65,20 +65,23 @@ export default async function InformesPage({ params }: { params: Promise<{ tenan
       <h2 className="text-xl font-semibold">Sugerencias en el carrito</h2>
       <p className="mt-1 text-sm text-[var(--p-muted)]">Acumulado por local y canal. Las ventas atribuidas corresponden a una unidad por sugerencia en pedidos pagados y descuentan su parte de las promociones y cupones.</p>
       {!metrics.length ? <p className="mt-3 text-sm">Todavía no hay sugerencias registradas.</p> : (
-        <ul className="mt-3 divide-y divide-[var(--p-line)]">
-          {metrics.filter(s => !s.productId).map(s => <li key={`${s.storeId}:${s.channel}`} className="py-3">
+        <ul className="mt-4 grid gap-3">
+          {metrics.filter(s => !s.productId).map(s => <li key={`${s.storeId}:${s.channel}`} className="rounded-2xl border border-[var(--p-line)] bg-[var(--workspace-wash,var(--p-bg))] p-3 sm:p-4">
             <p className="font-semibold">{stores.find(store => store.id === s.storeId)?.name} · {s.channel === "TAKEAWAY" ? "Recogida" : "Domicilio"}</p>
-            <dl className="mt-2 grid grid-cols-2 gap-3 sm:grid-cols-4 text-sm tabular-nums">
+            <dl className="mt-3 grid grid-cols-2 gap-3 text-sm tabular-nums sm:grid-cols-4 [&_dt]:text-xs [&_dt]:text-[var(--p-muted)] [&_dd]:font-semibold">
               <div><dt>Mostradas</dt><dd>{s.shown}</dd></div>
               <div><dt>Aceptación</dt><dd>{percent.format(s.added / s.shown)} · {s.added}</dd></div>
               <div><dt>Conversión a pago</dt><dd>{percent.format(s.paid / s.shown)} · {s.paid}</dd></div>
               <div><dt>Ventas atribuidas</dt><dd>{euros.format(s.cents / 100)}</dd></div>
             </dl>
-            <details className="mt-3 text-sm">
-              <summary className="cursor-pointer font-medium">Ver resultados por producto</summary>
-              <ul className="mt-2 space-y-2">
+            <details className="group/products report-disclosure mt-4 text-sm">
+              <summary className="cursor-pointer">
+                <span className="group-open/products:hidden">Ver resultados por producto</span>
+                <span className="hidden group-open/products:inline">Ocultar resultados por producto</span>
+              </summary>
+              <ul className="report-content mt-2 space-y-2">
                 {metrics.filter(p => p.storeId === s.storeId && p.channel === s.channel && p.productId).map(p => (
-                  <li key={p.productId} className="flex flex-wrap justify-between gap-2 rounded-lg bg-[var(--p-bg)] p-2">
+                  <li key={p.productId} className="flex flex-wrap justify-between gap-2 rounded-lg border border-[var(--p-line)] bg-[var(--p-surface)] p-3">
                     <span className="font-medium">{p.product ?? "Producto fuera de carta"}</span>
                     <span>{p.shown} vistas · {percent.format(p.added / p.shown)} aceptación · {percent.format(p.paid / p.shown)} pagadas · {euros.format(p.cents / 100)}</span>
                   </li>
