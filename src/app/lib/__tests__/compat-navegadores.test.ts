@@ -44,7 +44,7 @@ describe("compatibilidad con Safari antiguo", () => {
     for (const f of all.filter((x) => x.endsWith(".css"))) {
       const lines = readFileSync(f, "utf8").split("\n");
       lines.forEach((line, i) => {
-        if (!line.includes("color-mix(")) return;
+        if (!line.includes("color-mix(") || line.trimStart().startsWith("@supports ")) return;
         const prop = line.trim().split(":")[0];
         if (!lines[i - 1]?.trim().startsWith(`${prop}:`)) bad.push(`${rel(f)}:${i + 1}`);
       });

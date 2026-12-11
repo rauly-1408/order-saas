@@ -7,6 +7,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useCart } from "@/store/cart";
 import type { TenantTheme, StoreSettings } from "@/app/lib/tenantConfig";
 import { themeToCssVars, SYSTEM_DEFAULT_THEME } from "@/app/lib/tenantConfig";
+import { WEEKLY_FAVORITES_TENANT } from "@/app/lib/weeklyFavorites";
 import type { MenuModifierGroup } from "@/app/lib/menuOptions";
 import type { PublicPerks } from "@/app/lib/perks";
 import type { OnlinePresence } from "@/app/lib/brand";
@@ -41,6 +42,7 @@ type MenuProduct = {
   basePriceCents: number;
   imageUrl?: string | null;
   isFeatured?: boolean;
+  weeklyFavoriteRank?: number;
   bestSeller?: boolean; // el más vendido de su categoría (últimos 30 días)
   modifierGroups: MenuModifierGroup[];
   allergens?: string[];
@@ -252,8 +254,15 @@ export default function MenuClient({ tenant, tenantName, categories: initialCate
   const initials = tenantName.slice(0, 2).toUpperCase();
   const upper = cssVars["--heading-case"] === "uppercase";
   const heading = { fontFamily: cssVars["--font-heading"], textTransform: cssVars["--heading-case"] as any, fontWeight: upper ? 400 : 800, lineHeight: 0.95 };
-  // Favoritos arriba de la carta: los marcados como Destacado (sin menús), hasta 6.
-  const favorites = categories.flatMap((c) => c.products).filter((p) => p.isFeatured && !p.isCombo).slice(0, 6);
+  const weeklyFavoritesEnabled = tenant === WEEKLY_FAVORITES_TENANT;
+  const favorites = useMemo(() => {
+    const products = categories.flatMap((c) => c.products).filter((p) => !p.isCombo);
+    if (!weeklyFavoritesEnabled) return products.filter((p) => p.isFeatured).slice(0, 6);
+    return products
+      .filter((p): p is MenuProduct & { weeklyFavoriteRank: number } => p.weeklyFavoriteRank != null)
+      .sort((a, b) => a.weeklyFavoriteRank - b.weeklyFavoriteRank)
+      .slice(0, 4);
+  }, [categories, weeklyFavoritesEnabled]);
   const productCard = (product: MenuProduct, badge: "featured" | "bestseller" | null) => {
     const qty = getQty(product.id);
     const lineId = getLineId(product.id);
@@ -800,14 +809,14 @@ export default function MenuClient({ tenant, tenantName, categories: initialCate
           </section>
         )}
 
-        {/* Nuestros favoritos: los que el restaurante marca como Destacado (hasta 6), en fila deslizante */}
+        {/* Favoritos semanales en EstáFetén, destacados manuales en las demás cartas. */}
         {favorites.length > 0 && (
           <section className="mb-14" aria-label={T.favorites}>
             <h2 data-reveal className="mb-4 text-[28px] sm:text-[38px]" style={{ ...heading, color: cssVars["--heading-color"] }}>{T.favorites}</h2>
             <SwipeRow className="s-row favorites-row -mx-4 flex items-stretch gap-4 overflow-x-auto px-4 py-2 sm:-mx-8 sm:px-8">
               {favorites.map(product => (
                 <div key={product.id} className="w-[84vw] max-w-[360px] shrink-0 sm:w-[260px]">
-                  {productCard(product, "featured")}
+                  {productCard(product, weeklyFavoritesEnabled ? "bestseller" : "featured")}
                 </div>
               ))}
             </SwipeRow>

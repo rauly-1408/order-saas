@@ -34,3 +34,24 @@ export function pickBestSellers(categories: { products: { id: string; isCombo?: 
   }
   return out;
 }
+
+// Solo ventas cobradas. Se conserva el corte por fecha de cobro también en sala.
+export function cachedWeeklyUnitsSold(tenantId: string, start: Date, end: Date): Promise<Record<string, number>> {
+  return unstable_cache(async () => {
+    const rows = await prisma.orderLine.groupBy({
+      by: ["productId"],
+      where: {
+        courtesy: false,
+        order: {
+          tenantId,
+          paidAt: { gte: start, lt: end },
+          paymentStatus: "PAID",
+          status: { not: "CANCELLED" },
+          OR: [{ paymentProvider: null }, { paymentProvider: { not: "TEST" } }],
+        },
+      },
+      _sum: { quantity: true },
+    });
+    return Object.fromEntries(rows.map((r) => [r.productId, r._sum.quantity ?? 0]));
+  }, ["units-sold-closed-week", tenantId, start.toISOString(), end.toISOString()], { revalidate: 3600 })();
+}
