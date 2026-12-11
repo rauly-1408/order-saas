@@ -11,7 +11,8 @@ const field = "block box-border min-h-11 w-full min-w-0 max-w-full rounded-xl bo
 const dateField = field + " appearance-none text-base [&::-webkit-date-and-time-value]:text-left [&::-webkit-date-and-time-value]:min-w-0";
 const disclosure = "flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 text-sm font-semibold [&::-webkit-details-marker]:hidden";
 const button = "min-h-11 rounded-full border border-[var(--p-line)] px-4 text-sm font-semibold disabled:opacity-40";
-const day = (date = new Date()) => new Intl.DateTimeFormat("sv-SE", { timeZone: zone, year: "numeric", month: "2-digit", day: "2-digit" }).format(date);
+const jornadaDay = new Intl.DateTimeFormat("es-ES", { timeZone: zone, weekday: "long", day: "numeric", month: "long" });
+const clock = new Intl.DateTimeFormat("es-ES", { timeZone: zone, hour: "2-digit", minute: "2-digit" });
 const when = (value: string) => new Date(value).toLocaleString("es-ES", { timeZone: zone, dateStyle: "short", timeStyle: "medium" });
 type Revision = { id: string; reason: string; actorId: string; createdAt: string; previous: AttendancePoint[]; corrected: AttendancePoint[] };
 type Row = { id: string; employee: string; store: string; events: AttendancePoint[]; audit: Revision[]; status: string; incident: boolean; work: number; breaks: number; presence: number };
@@ -81,7 +82,10 @@ function Correction({ row, endpoint, onSaved, people }: { row?: Row; endpoint: s
 }
 
 export default function AttendanceHistory({ tenant, personal = false }: { tenant: string; personal?: boolean }) {
-  const [filters, setFilters] = useState(() => ({ from: day(new Date(Date.now() - 6 * 86_400_000)), to: day(), employee: "", store: "", position: "" }));
+  const [filters, setFilters] = useState(() => {
+    const today = localParts(new Date(), zone);
+    return { from: personal ? addDays(today.ymd, 1 - today.isoWeekday) : addDays(today.ymd, -6), to: today.ymd, employee: "", store: "", position: "" };
+  });
   const [page, setPage] = useState(1);
   const [revision, setRevision] = useState(0);
   const [data, setData] = useState<Data>();
@@ -135,9 +139,13 @@ export default function AttendanceHistory({ tenant, personal = false }: { tenant
     ["Hoy", "day"], ["Semana actual", "week"], ["Mes actual", "month"],
   ] as const;
   const filtered = [filters.employee, filters.store, filters.position].filter(Boolean).length;
+  const dates = (<div className="grid min-w-0 grid-cols-2 gap-2 sm:max-w-md">
+        <label className="min-w-0 text-xs font-medium">Desde<input type="date" className={dateField} value={filters.from} onChange={e => filter("from", e.target.value)} /></label>
+        <label className="min-w-0 text-xs font-medium">Hasta<input type="date" className={dateField} value={filters.to} onChange={e => filter("to", e.target.value)} /></label>
+      </div>);
   return <section className="min-w-0 space-y-4 rounded-2xl border border-[var(--p-line)] bg-[var(--p-surface)] p-3 sm:p-5">
     <div className="flex items-center justify-between gap-2">
-      <h2 className="text-sm font-semibold sm:text-base">{personal ? "Historial personal" : "Registro de jornadas"}</h2>
+      <h2 className="text-sm font-semibold sm:text-base">{personal ? "Mis fichajes" : "Registro de jornadas"}</h2>
       <details className="group relative">
         <summary className={disclosure + " rounded-lg px-2 text-[var(--p-muted)]"}><Download size={16} aria-hidden /> Exportar <ChevronDown size={14} aria-hidden /></summary>
         <div className="absolute right-0 z-10 mt-1 grid w-48 rounded-xl border border-[var(--p-line)] bg-[var(--p-surface)] p-1 shadow-lg">
@@ -155,10 +163,10 @@ export default function AttendanceHistory({ tenant, personal = false }: { tenant
           setPage(1); setFilters(current => ({ ...current, from, to: today.ymd }));
         }}>{label}</button>;
       })}</div>
-      <div className="grid min-w-0 grid-cols-2 gap-2 sm:max-w-md">
-        <label className="min-w-0 text-xs font-medium">Desde<input type="date" className={dateField} value={filters.from} onChange={e => filter("from", e.target.value)} /></label>
-        <label className="min-w-0 text-xs font-medium">Hasta<input type="date" className={dateField} value={filters.to} onChange={e => filter("to", e.target.value)} /></label>
-      </div>
+      {personal ? <details className="group border-t border-[var(--p-line)]">
+        <summary className={disclosure}>Elegir fechas <ChevronDown size={16} className="group-open:rotate-180" aria-hidden /></summary>
+        {dates}
+      </details> : dates}
       {!personal && <details className="group border-t border-[var(--p-line)]">
         <summary className={disclosure}><span className="flex items-center gap-2"><SlidersHorizontal size={16} aria-hidden /> Filtros{filtered > 0 && ` (${filtered})`}</span><ChevronDown size={16} className="group-open:rotate-180" aria-hidden /></summary>
         <div className="grid gap-2 sm:grid-cols-3">
@@ -176,7 +184,7 @@ export default function AttendanceHistory({ tenant, personal = false }: { tenant
         {[
           ["Horas efectivas", attendanceDuration(data.summary.work)], ["En pausas", attendanceDuration(data.summary.breaks)],
           ["Jornadas", data.summary.total], ["Incompletas", data.summary.incomplete], ["Incidencias", data.summary.incidents],
-        ].map(([label, value]) => <div key={label} className="min-w-0 rounded-xl border border-[var(--p-line)] px-3 py-2">
+        ].slice(0, personal ? 3 : 5).map(([label, value]) => <div key={label} className="min-w-0 rounded-xl border border-[var(--p-line)] px-3 py-2">
           <dt className="text-xs text-[var(--p-muted)]">{label}</dt><dd className="font-semibold tabular-nums">{value}</dd>
         </div>)}
       </dl>}
@@ -185,13 +193,36 @@ export default function AttendanceHistory({ tenant, personal = false }: { tenant
         <p className="text-sm font-semibold">No hay jornadas en este periodo</p>
         <p className="mt-1 text-xs text-[var(--p-muted)]">Cambia las fechas o revisa los filtros.</p>
       </div>}
-      {data.rows.map(row => <details key={row.id} className="rounded-xl border border-[var(--p-line)] p-3">
-        <summary className="cursor-pointer"><span className="block font-semibold">{row.employee} · {row.store}</span><span className="text-xs">{when(row.events[0].occurredAt)} · {row.status}{row.incident ? " · Incidencia" : ""} · {attendanceDuration(row.work)} efectivas</span></summary>
+      {data.rows.map(row => {
+        const first = row.events[0];
+        const last = row.events.findLast(event => event.action === "CLOCK_OUT");
+        const active = row.status === "Abierta";
+        return <details key={row.id} className="group rounded-xl border border-[var(--p-line)] bg-[var(--p-surface)] px-3 sm:px-4">
+        <summary className={disclosure + " min-h-16 py-3"}>
+          <div className="min-w-0">
+            <p className="break-words first-letter:uppercase">{personal && first ? jornadaDay.format(new Date(first.occurredAt)) : `${row.employee} · ${row.store}`}</p>
+            <p className="mt-1 text-xs font-normal tabular-nums text-[var(--p-muted)]">
+              {personal ? <>
+                {first && `Entrada ${clock.format(new Date(first.occurredAt))}`}
+                {last && !active && ` · Salida ${clock.format(new Date(last.occurredAt))}`}
+              </> : first && when(first.occurredAt)}
+            </p>
+          </div>
+          <div className="flex shrink-0 items-center gap-2">
+            <div className="text-right">
+              <p className="tabular-nums">{attendanceDuration(row.work)}</p>
+              <p className={`text-xs font-medium ${active ? "text-[var(--p-brand)]" : "text-[var(--p-muted)]"}`}>{row.incident ? "Incidencia" : active ? "En curso" : row.status}</p>
+            </div>
+            <ChevronDown size={16} className="text-[var(--p-muted)] group-open:rotate-180" aria-hidden />
+          </div>
+        </summary>
+        <div className="border-t border-[var(--p-line)] pb-3">
         <p className="my-2 text-sm">Presencia {attendanceDuration(row.presence)} · Pausas {attendanceDuration(row.breaks)}</p>
         <Events events={row.events} />
         {row.audit.map(item => <details key={item.id} className="mt-2 rounded-lg bg-[var(--p-bg)] p-2 text-sm"><summary>Corrección · {when(item.createdAt)} · {item.reason}</summary><p>Responsable {item.actorId}</p><p className="font-semibold">Antes</p><Events events={item.previous} /><p className="font-semibold">Después</p><Events events={item.corrected} /></details>)}
         {!personal && <Correction key={row.audit[0]?.id ?? "original"} row={row} endpoint={endpoint} onSaved={() => setRevision(value => value + 1)} />}
-      </details>)}
+        </div>
+      </details>; })}
       {!personal && data.summary.total > 0 && <details className="group rounded-xl border border-[var(--p-line)] px-3">
         <summary className={disclosure}>Desglose de horas <ChevronDown size={16} className="group-open:rotate-180" aria-hidden /></summary>
         <div className="grid gap-2 pb-3 sm:grid-cols-2">{([["Por empleado", data.byEmployee], ["Por local", data.byStore], ["Por día", data.byDay], ["Por semana (lunes)", data.byWeek], ["Por mes", data.byMonth]] as const).map(([label, values]) =>
