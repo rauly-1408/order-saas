@@ -1,8 +1,8 @@
 "use client";
 
 import NoraSelect from "@/app/components/NoraSelect";
-import { useEffect, useRef, useState, type CSSProperties } from "react";
-import { Activity, Maximize, Minus, Plus, ZoomIn } from "lucide-react";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { Activity, ArrowDown, Maximize, Minus, Plus, ZoomIn } from "lucide-react";
 import { loadLocal, saveLocal } from "../outbox";
 import { Sheet, euros, hhmm, minutesSince, type Fixture, type Table } from "./shared";
 
@@ -139,6 +139,41 @@ function PersonIcon() {
   );
 }
 
+// En móvil el listado sigue el scroll del panel, sin una segunda área de scroll.
+function MobileTableList({ count, children }: { count: number; children: ReactNode }) {
+  const end = useRef<HTMLDivElement>(null);
+  const [moreBelow, setMoreBelow] = useState(false);
+
+  useEffect(() => {
+    const marker = end.current;
+    if (!marker || typeof IntersectionObserver === "undefined") return;
+    const observer = new IntersectionObserver(([entry]) => {
+      if (!entry) return;
+      const top = entry.rootBounds?.top ?? 0;
+      setMoreBelow(!entry.isIntersecting && entry.boundingClientRect.bottom > top);
+    });
+    observer.observe(marker);
+    return () => observer.disconnect();
+  }, []);
+
+  return (
+    <div>
+      {count > 0 && (
+        <div className="flex items-center justify-between gap-2 px-1 pb-1 text-xs text-[var(--p-muted)]">
+          <span>{count} {count === 1 ? "mesa" : "mesas"}</span>
+          {moreBelow && (
+            <span className="inline-flex items-center gap-1 font-semibold text-[var(--p-ink)]">
+              <ArrowDown aria-hidden="true" size={14} /> Desliza para ver más mesas
+            </span>
+          )}
+        </div>
+      )}
+      {children}
+      <div ref={end} aria-hidden="true" className="h-px" />
+    </div>
+  );
+}
+
 export default function SalaView({
   compact = false,
   preferenceKey,
@@ -259,10 +294,11 @@ export default function SalaView({
     ["bill", "Piden la cuenta", tables.filter((t) => t.open?.billRequested).length],
   ];
 
+  const matchingTables = tables.filter(matches);
   const tableList = (
     <div>
-      <div className={compact ? "grid max-h-[50dvh] grid-cols-2 gap-2 overflow-auto p-1" : "grid grid-cols-2 gap-2 sm:grid-cols-3"}>
-        {tables.filter(matches).map(t => (
+      <div className={compact ? "grid grid-cols-2 gap-2 p-1 @min-[66rem]/sala:max-h-[50dvh] @min-[66rem]/sala:overflow-auto" : "grid grid-cols-2 gap-2 sm:grid-cols-3"}>
+        {matchingTables.map(t => (
           <button key={t.id} type="button" onClick={() => tap(t)} className={`min-h-24 rounded-2xl p-3 text-left ${t.open?.billRequested ? "bg-amber-100 text-amber-950" : t.open ? "bg-[var(--p-brand)] text-white" : t.reservation ? "bg-blue-50 text-blue-900 ring-1 ring-blue-300" : "bg-[var(--p-surface)]"}`}>
             <span className="block text-lg font-bold">Mesa {t.name}</span>
             <span className="block text-sm">{t.open?.billRequested ? "Pide la cuenta" : t.open ? "Ocupada" : t.reservation ? "Con reserva" : "Libre"}</span>
@@ -273,7 +309,7 @@ export default function SalaView({
           </button>
         ))}
       </div>
-      {!tables.some(matches) && <p className="rounded-2xl bg-[var(--p-surface)] p-5 text-center text-sm text-[var(--p-muted)]">No hay mesas con este estado.</p>}
+      {matchingTables.length === 0 && <p className="rounded-2xl bg-[var(--p-surface)] p-5 text-center text-sm text-[var(--p-muted)]">No hay mesas con este estado.</p>}
     </div>
   );
 
@@ -438,7 +474,7 @@ export default function SalaView({
         </div>
 
         {/* Panel de sala: mesas abiertas y ficha de la elegida */}
-        {compact && mode === "list" && <div className="min-w-0 @min-[66rem]/sala:hidden">{tableList}</div>}
+        {compact && mode === "list" && <div className="min-w-0 @min-[66rem]/sala:hidden"><MobileTableList count={matchingTables.length}>{tableList}</MobileTableList></div>}
         <aside ref={inlineActivity} className={compact ? "hidden w-[290px] shrink-0 space-y-3 @min-[66rem]/sala:sticky @min-[66rem]/sala:top-4 @min-[66rem]/sala:block" : "w-full shrink-0 space-y-3 xl:sticky xl:top-6 xl:w-[340px]"} aria-label="Actividad de sala">
           {selected && (
             <div className={compact ? "" : "hidden xl:block"}>
