@@ -519,7 +519,7 @@ export default function AdminPanel({ tenant, perms = ALL_PERMS, newOrder = null 
             ) : (
               <ul className="mx-3 space-y-2 rounded-2xl bg-[var(--p-bg)] p-2 sm:mx-4 sm:p-3">
                 {history.map((o) => (
-                  <li key={o.id} className="rounded-2xl bg-[var(--p-surface)] px-3 text-sm shadow-[0_1px_2px_rgba(0,0,0,0.05)] ring-1 ring-black/[0.04]">
+                  <li key={o.id} className={`rounded-2xl bg-[var(--p-surface)] px-3 text-sm shadow-[0_1px_2px_rgba(0,0,0,0.05)] ring-1 ring-black/[0.04] ${openHist === o.id ? "pb-3" : ""}`}>
                     {/* Nombre y hora arriba; de dónde viene y cómo, debajo; importe y estado a la derecha. Nada cortado. */}
                     <button type="button" onClick={() => setOpenHist(openHist === o.id ? null : o.id)} aria-expanded={openHist === o.id} className={`flex min-h-14 w-full items-center gap-3 py-2 text-left ${o.status === "CANCELLED" ? "opacity-60" : ""}`}>
                       <span aria-hidden className={`text-[var(--p-muted)] transition-transform ${openHist === o.id ? "rotate-90" : ""}`}>›</span>
@@ -596,7 +596,7 @@ function HistoryDetail({ o, onPrint, invoiceHref }: { o: Order; onPrint: (kind: 
   const how = howLabel(o);
   const from = o.source === "TABLE" ? `Sala · ${o.customerName}` : fromLabel(o.source);
   return (
-    <div className="mb-2 basis-full rounded-2xl bg-[var(--p-bg)] p-4 text-sm">
+    <div className="basis-full rounded-2xl bg-[var(--p-bg)] p-4 text-sm">
       <ul className="space-y-1.5">
         {o.items.map((l) => (
           <li key={l.id} className="flex gap-2">
