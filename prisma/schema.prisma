@@ -171,6 +171,9 @@ model User {
   cashPinChangedAt   DateTime?
   cashPinAttempts    Int             @default(0)
   cashPinRetryAt     DateTime?
+  employeePhone      String?
+  employeeInviteHash String?         @unique
+  employeeInviteExpiresAt DateTime?
   employeePermissions Json          @default("{}")
   passwordResets     PasswordReset[]
 

@@ -4,6 +4,7 @@ import { randomInt } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/app/lib/prisma";
 import { denyUnlessTenantAdmin, getSessionFromRequest } from "@/app/lib/auth";
+import { createEmployeeInvitation } from "@/app/lib/employeeInvitation";
 import { employeeOperation } from "@/app/lib/employeeAudit";
 import { hashPassword } from "@/app/lib/password";
 import { CASH_PIN, pinSecret } from "@/app/lib/cashTerminal";
@@ -46,6 +47,9 @@ async function stationCategories(tenantId: string, puesto: Puesto | null, raw: u
   return current.length ? current : defaultStationCategories(puesto, cats);
 }
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+const PHONE = /^\+[1-9]\d{6,14}$/;
+const normalizePhone = (value: unknown) => typeof value === "string" ? value.trim().replace(/[\s()-]/g, "") : "";
+const invalidPhone = () => NextResponse.json({ error: "Introduce el teléfono con prefijo internacional, por ejemplo +34." }, { status: 400 });
 
 async function ctx(req: NextRequest) {
   const parts = new URL(req.url).pathname.split("/");
@@ -68,7 +72,7 @@ async function list(tenantId: string, me: string) {
   const users = await prisma.user.findMany({
     where: { tenantId },
     orderBy: [{ role: "asc" }, { createdAt: "asc" }],
-    select: { id: true, email: true, name: true, role: true, position: true, canCharge: true, stationCategoryIds: true, active: true, storeId: true, seesTakings: true, lastLoginAt: true, cashPinHash: true, employeePermissions: true },
+    select: { id: true, email: true, name: true, role: true, position: true, canCharge: true, stationCategoryIds: true, active: true, storeId: true, seesTakings: true, lastLoginAt: true, cashPinHash: true, employeePhone: true, employeeInviteExpiresAt: true, employeePermissions: true },
   });
   const states = await prisma.attendanceState.findMany({ where: { tenantId, userId: { in: users.map(u => u.id) } }, select: { userId: true, status: true, since: true } });
   const byUser = new Map(states.map(s => [s.userId, s]));
@@ -84,7 +88,7 @@ async function list(tenantId: string, me: string) {
     const time = shift ? attendanceTimeline(shift.events, now) : null;
     if (shift && time) totals.set(start.userId, { entry: shift.events[0].occurredAt, work: time.work, breaks: time.breaks });
   }
-  return users.map(({ cashPinHash, ...u }) => ({ ...u, hasCashPin: Boolean(cashPinHash), me: u.id === me, attendanceTotals: totals.get(u.id), attendanceStatus: byUser.get(u.id)?.status ?? "OFF_SHIFT", attendanceSince: byUser.get(u.id)?.since ?? null }));
+  return users.map(({ cashPinHash, ...u }) => ({ ...u, hasCashPin: Boolean(cashPinHash), employeeInviteExpired: Boolean(u.employeeInviteExpiresAt && u.employeeInviteExpiresAt.getTime() <= now), me: u.id === me, attendanceTotals: totals.get(u.id), attendanceStatus: byUser.get(u.id)?.status ?? "OFF_SHIFT", attendanceSince: byUser.get(u.id)?.since ?? null }));
 }
 
 export async function GET(req: NextRequest) {
@@ -108,6 +112,8 @@ export async function POST(req: NextRequest) {
   const c = await ctx(req);
   if ("error" in c) return c.error;
   const b = (await req.json().catch(() => ({}))) as Record<string, unknown>;
+  const employeePhone = normalizePhone(b.phone);
+  if (employeePhone && !PHONE.test(employeePhone)) return invalidPhone();
   const email = typeof b.email === "string" ? b.email.trim().toLowerCase() : "";
   const { role, position } = readPuesto(b) ?? { role: "STORE_MANAGER" as const, position: "CAJA" };
   const name = typeof b.name === "string" ? b.name.trim().slice(0, 80) : "";
@@ -122,6 +128,7 @@ export async function POST(req: NextRequest) {
   const created = await prisma.user.create({
     data: {
       email: email || null,
+      employeePhone: employeePhone || null,
       name: name || null,
       role,
       position,
@@ -134,7 +141,7 @@ export async function POST(req: NextRequest) {
   });
   await employeeOperation(c.session, c.tenantId, storeId, "EMPLOYEE_CREATE", created.id);
   const emailed = Boolean(email && await mailPassword(req, c.tenantId, email, password, false));
-  return NextResponse.json({ users: await list(c.tenantId, c.me), ...(email && { password, emailed }) });
+  return NextResponse.json({ users: await list(c.tenantId, c.me), createdId: created.id, ...(email && { password, emailed }) });
 }
 
 // PATCH { id, puesto?, storeId?, active?, name?, seesTakings?, canCharge?, stationCategoryIds?, resetPassword? }
@@ -144,6 +151,18 @@ export async function PATCH(req: NextRequest) {
   const b = (await req.json().catch(() => ({}))) as Record<string, unknown>;
   const user = typeof b.id === "string" ? await prisma.user.findFirst({ where: { id: b.id, tenantId: c.tenantId } }) : null;
   if (!user) return NextResponse.json({ error: "Usuario no encontrado" }, { status: 404 });
+
+  if (b.invite === true) {
+    const employeePhone = b.phone === undefined ? user.employeePhone : normalizePhone(b.phone) || null;
+    if (employeePhone && !PHONE.test(employeePhone)) return invalidPhone();
+    const { token, ...data } = createEmployeeInvitation();
+    const result = await prisma.user.updateMany({
+      where: { id: user.id, tenantId: c.tenantId, active: true, role: "STORE_MANAGER", email: null, updatedAt: user.updatedAt },
+      data: { ...data, employeePhone },
+    });
+    if (!result.count) return NextResponse.json({ error: "No se pudo generar el enlace. Comprueba el estado del empleado y vuelve a intentarlo." }, { status: 409 });
+    return NextResponse.json({ users: await list(c.tenantId, c.me), invitation: token, employeePhone }, { headers: { "Cache-Control": "no-store" } });
+  }
 
   const changing = b.puesto !== undefined || b.role !== undefined;
   const chosen = changing ? readPuesto(b) : { role: user.role as (typeof ROLES)[number], position: user.position };
@@ -179,6 +198,7 @@ export async function PATCH(req: NextRequest) {
         position,
         stationCategoryIds,
         active,
+        ...(!active && { employeeInviteHash: null, employeeInviteExpiresAt: null }),
         storeId,
         ...(employeePermissions && { employeePermissions }),
         ...(pinChanged && { cashPinHash, cashPinChangedAt: cashPinHash ? new Date() : null, cashPinAttempts: 0, cashPinRetryAt: null }),
