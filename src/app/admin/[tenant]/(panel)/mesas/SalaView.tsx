@@ -177,21 +177,25 @@ export default function SalaView({
   useEffect(() => {
     const element = viewport.current;
     if (!compact || !element) return;
+    const visibleViewport = window.visualViewport;
     const measure = () => {
       if (!element.clientWidth) return;
       const panel = element.closest("main");
       const top = element.getBoundingClientRect().top + (panel?.scrollTop ?? 0) + window.scrollY;
-      const availableHeight = Math.max(100, window.innerHeight - top - 64);
+      const bottom = visibleViewport?.scale === 1 ? visibleViewport.height + visibleViewport.offsetTop : window.innerHeight;
+      const availableHeight = Math.max(100, bottom - top - 64);
       setFittedWidth(Math.floor(Math.min(element.clientWidth, availableHeight * 4 / 3)));
     };
     const observer = new ResizeObserver(measure);
     observer.observe(element);
     if (element.parentElement) observer.observe(element.parentElement);
     window.addEventListener("resize", measure);
+    visibleViewport?.addEventListener("resize", measure);
     measure();
     return () => {
       observer.disconnect();
       window.removeEventListener("resize", measure);
+      visibleViewport?.removeEventListener("resize", measure);
     };
   }, [compact, hasPlan, mode, zone]);
 
@@ -248,6 +252,8 @@ export default function SalaView({
     ["busy", "Ocupadas", tables.filter((t) => t.open).length],
     ["bill", "Piden la cuenta", tables.filter((t) => t.open?.billRequested).length],
   ];
+
+  const activeFilter = FILTERS.find(([key]) => key === filter) ?? FILTERS[0];
 
   const tableList = (
     <div>
@@ -338,13 +344,15 @@ export default function SalaView({
 
       <div className={compact ? "flex min-w-0 items-center justify-between gap-1.5 @min-[28rem]/sala:gap-3" : ""}>
         {compact && (
-          <label className="relative min-w-0 flex-1 @min-[28rem]/sala:max-w-56 @min-[58rem]/sala:hidden">
-            <span className="sr-only">Estado de las mesas</span>
-            <select value={filter} onChange={(event) => setFilter(event.target.value as Filter)}
-              className="h-11 w-full min-w-0 appearance-none truncate rounded-xl border border-[var(--p-line)] bg-[var(--p-surface)] pl-2.5 pr-7 text-sm font-semibold text-[var(--p-ink)]">
+          <label className="relative flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-xl border border-[var(--p-line)] bg-[var(--p-surface)] px-2.5 focus-within:ring-2 focus-within:ring-[var(--p-brand)] @min-[28rem]/sala:max-w-56 @min-[58rem]/sala:hidden">
+            <span className="min-w-0 flex-1 truncate text-sm font-semibold text-[var(--p-ink)]" aria-hidden>
+              {compactFilterLabels[filter] ?? activeFilter[1]} · {activeFilter[2]}
+            </span>
+            <ChevronDown size={16} aria-hidden className="shrink-0 text-[var(--p-brand)]" />
+            <select aria-label="Estado de las mesas" value={filter} onChange={(event) => setFilter(event.target.value as Filter)}
+              className="absolute inset-0 h-full w-full cursor-pointer opacity-0">
               {FILTERS.map(([key, label, count]) => <option key={key} value={key}>{compactFilterLabels[key] ?? label} · {count}</option>)}
             </select>
-            <ChevronDown size={16} aria-hidden className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-[var(--p-brand)]" />
           </label>
         )}
         <div className={compact ? "hidden min-w-0 gap-1 @min-[58rem]/sala:flex" : "mt-4 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap"} role="radiogroup" aria-label="Mostrar">
