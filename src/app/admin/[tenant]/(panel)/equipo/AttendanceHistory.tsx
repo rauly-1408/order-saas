@@ -56,15 +56,15 @@ function HoursBreakdown({ data }: { data: Data }) {
     isDate ? b.localeCompare(a) : hoursB - hoursA || a.localeCompare(b, "es"));
   const label = hourGroups.find(option => option.key === group)?.label;
 
-  return <details className="group/disclosure rounded-2xl border border-[var(--p-line)] bg-[var(--p-surface)]">
+  return <details className="report-disclosure group/disclosure rounded-2xl border border-[var(--p-line)] bg-[var(--p-surface)]">
     <summary className={disclosure + " rounded-t-2xl px-3 py-2 sm:px-4"}>Desglose de horas <DisclosureCue /></summary>
-    <div className="space-y-3 border-t border-[var(--p-line)] p-3 sm:p-4">
+    <div className="report-content space-y-3 border-t border-[var(--p-line)] p-3 sm:p-4">
       <div role="group" aria-label="Agrupar horas por" className="flex flex-wrap gap-1.5 rounded-xl bg-[var(--p-bg)] p-1.5">
         {hourGroups.map(option => <button key={option.key} type="button" aria-pressed={group === option.key} onClick={() => setGroup(option.key)}
-          className={`min-h-11 rounded-lg px-3 text-xs font-semibold sm:text-sm ${group === option.key ? "bg-[var(--workspace-dark,#133c32)] text-white" : "text-[var(--p-ink)] hover:bg-[var(--p-surface)]"}`}>{option.label}</button>)}
+          className={`report-choice min-h-11 rounded-lg px-3 text-xs font-semibold sm:text-sm ${group === option.key ? "bg-[var(--workspace-dark,#133c32)] text-white" : "text-[var(--p-ink)] hover:bg-[var(--p-surface)]"}`}>{option.label}</button>)}
       </div>
       {values.length === 0 ? <p className="px-2 py-3 text-sm text-[var(--p-muted)]">No hay horas para este desglose.</p> :
-        <div className="overflow-hidden rounded-xl border border-[var(--p-line)]">
+        <div key={group} className="report-enter overflow-hidden rounded-xl border border-[var(--p-line)]">
           <table className="w-full table-fixed text-sm">
             <thead className="bg-[var(--p-bg)] text-xs"><tr>
               <th scope="col" className="px-3 py-2 text-left font-semibold">{label}</th>
@@ -227,7 +227,7 @@ export default function AttendanceHistory({ tenant, personal = false }: { tenant
         const today = localParts(new Date(), zone);
         const from = period === "month" ? today.ymd.slice(0, 7) + "-01" : period === "week" ? addDays(today.ymd, 1 - today.isoWeekday) : today.ymd;
         const selected = filters.from === from && filters.to === today.ymd;
-        return <button type="button" key={period} aria-pressed={selected} className={`min-h-11 rounded-lg border px-2.5 text-xs font-semibold ${selected ? "border-[var(--p-brand)] bg-[var(--p-brand)] text-[var(--p-on-brand)]" : "border-[var(--p-line)] bg-[var(--p-surface)]"}`} onClick={() => {
+        return <button type="button" key={period} aria-pressed={selected} className={`report-choice min-h-11 rounded-lg border px-2.5 text-xs font-semibold ${selected ? "border-[var(--p-brand)] bg-[var(--p-brand)] text-[var(--p-on-brand)]" : "border-[var(--p-line)] bg-[var(--p-surface)]"}`} onClick={() => {
           setPage(1); setFilters(current => ({ ...current, from, to: today.ymd }));
         }}>{label}</button>;
       })}</div>
@@ -266,7 +266,7 @@ export default function AttendanceHistory({ tenant, personal = false }: { tenant
         const first = row.events[0];
         const last = row.events.findLast(event => event.action === "CLOCK_OUT");
         const active = row.status === "Abierta";
-        return <details key={row.id} className="group/disclosure overflow-hidden rounded-xl border border-[var(--p-line)] bg-[var(--p-surface)] open:border-[var(--p-brand)]">
+        return <details key={row.id} className="report-disclosure group/disclosure overflow-hidden rounded-xl border border-[var(--p-line)] bg-[var(--p-surface)] open:border-[var(--p-brand)]">
         <summary className={disclosure + " min-h-16 flex-wrap px-3 py-3 hover:bg-[var(--p-bg)] group-open/disclosure:bg-[var(--p-brand-soft)] sm:flex-nowrap sm:px-4"}>
           <div className="min-w-0 flex-1 basis-full sm:basis-auto">
             <p className="break-words first-letter:uppercase">{personal && first ? jornadaDay.format(new Date(first.occurredAt)) : `${row.employee} · ${row.store}`}</p>
@@ -285,7 +285,7 @@ export default function AttendanceHistory({ tenant, personal = false }: { tenant
             <DisclosureCue closed="Ver fichajes" open="Ocultar fichajes" />
           </div>
         </summary>
-        <div className="border-t border-[var(--p-line)] bg-[var(--p-bg)] px-3 py-4 sm:px-4">
+        <div className="report-content border-t border-[var(--p-line)] bg-[var(--p-bg)] px-3 py-4 sm:px-4">
         <p className="mb-3 text-xs font-medium text-[var(--p-muted)]">Presencia {attendanceDuration(row.presence)} · Pausas {attendanceDuration(row.breaks)}</p>
         <Events events={row.events} />
         {row.audit.map(item => <details key={item.id} className="mt-2 rounded-lg bg-[var(--p-bg)] p-2 text-sm"><summary>Corrección · {when(item.createdAt)} · {item.reason}</summary><p>Responsable {item.actorId}</p><p className="font-semibold">Antes</p><Events events={item.previous} /><p className="font-semibold">Después</p><Events events={item.corrected} /></details>)}

@@ -570,7 +570,7 @@ summary {
 
   .panel-navigation .side-item[aria-current="page"] {
     position: relative;
-    margin-inline-end: -0.75rem;
+    margin-inline-end: calc(-0.75rem - 1px);
     padding-inline-end: 0.75rem;
     border-start-end-radius: 0;
     border-end-end-radius: 0;
@@ -583,23 +583,66 @@ summary {
     position: absolute;
     inset-inline-end: 0;
     width: 0.75rem;
-    height: 0.75rem;
+    height: calc(0.75rem + 1px);
     pointer-events: none;
     content: "";
   }
 
   .panel-navigation .side-item[aria-current="page"]::before {
-    bottom: 100%;
+    bottom: calc(100% - 1px);
     background: radial-gradient(circle at top left, transparent 0.72rem, var(--workspace-wash, var(--p-bg)) 0.75rem);
   }
 
   .panel-navigation .side-item[aria-current="page"]::after {
-    top: 100%;
+    top: calc(100% - 1px);
     background: radial-gradient(circle at bottom left, transparent 0.72rem, var(--workspace-wash, var(--p-bg)) 0.75rem);
+  }
+
+  .panel-navigation .side-item[aria-current="page"]:active {
+    transform: none;
   }
 
   .panel-navigation .side-item[aria-current="page"]:focus-visible {
     outline-color: var(--workspace-ink, #173a30);
     outline-offset: -4px;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes panel-content-enter {
+    from { opacity: 0; transform: translateY(5px); }
+    to { opacity: 1; transform: none; }
+  }
+
+  .panel[data-panel-brand] .p-page > * {
+    animation: panel-content-enter 240ms cubic-bezier(0.2, 0.7, 0.25, 1) both;
+  }
+
+  .panel-navigation {
+    transition-duration: 280ms;
+  }
+
+  .report-choice {
+    transition: background-color 160ms ease, color 160ms ease, border-color 160ms ease;
+  }
+
+  .report-enter,
+  .report-disclosure[open] > .report-content {
+    animation: panel-content-enter 180ms ease-out both;
+  }
+
+  .report-disclosure > summary svg {
+    transition: rotate 160ms ease;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .panel-navigation,
+  .panel-navigation .side-item {
+    transition: none;
+  }
+
+  .panel-navigation .side-item:active {
+    transform: none;
   }
 }
