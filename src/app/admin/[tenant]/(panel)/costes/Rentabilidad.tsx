@@ -1,5 +1,6 @@
 "use client";
 
+import { ArrowUpRight, ChevronDown, ListChecks, Pencil, Search, Target } from "lucide-react";
 import { ask } from "@/app/lib/dialog";
 import { useMemo, useState } from "react";
 import { unitCostCents } from "@/app/lib/costs";
@@ -238,14 +239,17 @@ export default function Rentabilidad({ data, api, onSaved, onGoToRecipes }: Prop
       <section id="tus-platos" className="scroll-mt-24 rounded-2xl bg-[var(--p-surface)] shadow-[0_1px_2px_rgba(0,0,0,0.04)]">
         <div className="px-4 pt-4 sm:px-5">
           <h2 className="text-[17px] font-semibold">Tus platos</h2>
-          <p className="text-xs text-[var(--p-muted)]">Tal como salen de cocina. Toca uno para ver de dónde sale su coste.</p>
-          <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Buscar plato…" aria-label="Buscar plato" className="mt-3 min-h-[44px] w-full rounded-xl border border-[var(--p-line)] px-3 text-base md:min-h-0 md:w-64 md:py-1.5 md:text-sm" />
+          <p className="text-xs text-[var(--p-muted)]">Consulta el coste y la rentabilidad de cada plato.</p>
+          <div className="relative mt-3 max-w-sm">
+            <Search size={16} aria-hidden className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[var(--p-muted)]" />
+            <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Buscar plato…" aria-label="Buscar plato" className="min-h-11 w-full rounded-xl border border-[var(--p-line)] pl-9 pr-3 text-base sm:text-sm" />
+          </div>
           <div className="mt-2 grid grid-cols-2 gap-2 md:flex md:flex-wrap md:gap-1.5">
             {(
               [
                 ["all", `Todos (${dishes.length})`],
-                ["below", `No llegan (${below.length})`],
-                ["ok", `Llegan (${reaching.length})`],
+                ["below", `Bajo objetivo (${below.length})`],
+                ["ok", `En objetivo (${reaching.length})`],
                 ["missing", `Sin escandallo (${dishes.length - costed.length})`],
               ] as const
             ).map(([k, l]) => (
@@ -265,7 +269,7 @@ export default function Rentabilidad({ data, api, onSaved, onGoToRecipes }: Prop
               const isOpen = open === d.p.id;
               return (
                 <li key={d.p.id} id={`plato-${d.p.id}`} className="scroll-mt-24">
-                  <button type="button" onClick={() => setOpen(isOpen ? null : d.p.id)} aria-expanded={isOpen} className="grid w-full grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-2 px-4 py-4 text-left hover:bg-black/[0.02] md:flex md:gap-3 md:py-3 sm:px-5">
+                  <button type="button" onClick={() => setOpen(isOpen ? null : d.p.id)} aria-expanded={isOpen} aria-controls={isOpen ? `detalle-plato-${d.p.id}` : undefined} className="grid w-full grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-2 px-4 py-4 text-left hover:bg-black/[0.02] md:flex md:gap-3 md:py-3 sm:px-5">
                     <div className="min-w-0 flex-1">
                       <div className="break-words font-semibold md:truncate">{d.p.name}</div>
                       <div className="hidden text-xs text-[var(--p-muted)] md:block">
@@ -285,9 +289,10 @@ export default function Rentabilidad({ data, api, onSaved, onGoToRecipes }: Prop
                         {m.label} {m.value}
                       </span>
                     )}
-                    <svg viewBox="0 0 20 20" className={`h-4 w-4 shrink-0 text-[var(--p-faint)] transition-transform ${isOpen ? "rotate-90" : ""}`} aria-hidden>
-                      <path d="M7 4l6 6-6 6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-                    </svg>
+                    <span className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg border px-2.5 py-2 text-xs font-semibold ${isOpen ? "border-[var(--p-brand)] bg-[var(--p-brand-soft)] text-[var(--p-brand)]" : "border-[var(--p-line)] text-[var(--p-muted)]"}`}>
+                      <span className="hidden sm:inline">{isOpen ? "Cerrar" : "Ver detalle"}</span>
+                      <ChevronDown size={16} aria-hidden className={isOpen ? "rotate-180" : ""} />
+                    </span>
                     <div className="col-span-3 grid grid-cols-3 gap-2 rounded-xl bg-[var(--p-bg)] p-3 md:hidden">
                       <div><span className="block text-xs text-[var(--p-muted)]">Coste</span><strong className="text-sm tabular-nums">{d.noRecipe ? "—" : euros(d.cost)}</strong></div>
                       <div><span className="block text-xs text-[var(--p-muted)]">Carta</span><strong className="text-sm tabular-nums">{euros(d.price)}</strong></div>
@@ -386,95 +391,76 @@ type Dish = { p: Product; parts: Part[]; cost: number; price: number; noRecipe: 
 
 // Ficha de un plato: de dónde sale el coste y cómo se calcula lo que te queda.
 function DishDetail({ d, form, ingredients, onGoToRecipes, onApply }: { d: Dish; form: CostSettings; ingredients: Map<string, Ingredient>; onGoToRecipes: () => void; onApply: () => void }) {
-  const row = "flex items-baseline justify-between gap-3 py-1 text-sm";
-  return (
-    <div className="grid gap-4 bg-[var(--p-bg)] px-4 pt-1 pb-4 sm:px-5 lg:grid-cols-2">
-      <div className="min-w-0 rounded-xl bg-[var(--p-surface)] p-3">
-        <p className="text-xs font-semibold tracking-wide text-[var(--p-muted)] uppercase">De dónde sale el coste</p>
-        {d.parts.map((part) => (
-          <div key={part.title} className="mt-2">
-            <p className="text-sm font-semibold">{part.title}</p>
-            {part.missing ? (
-              <p className="text-xs text-amber-700">Sin escandallo: no suma coste</p>
-            ) : (
-              part.lines.map((l) => {
-                const i = ingredients.get(l.ingredientId);
-                return (
-                  <div key={l.ingredientId} className={`${row} text-[var(--p-muted)]`}>
-                    <span className="min-w-0 truncate">
-                      {i?.name ?? "Ingrediente borrado"} · {i ? qtyText(l.quantity, i.baseUnit) : ""}
-                      {i?.isPrep && form.prepMarkupPct > 0 && ` (obrador +${form.prepMarkupPct} %)`}
-                    </span>
-                    <span className="shrink-0 tabular-nums">{i ? euros(l.quantity * unitCostCents(i)) : "—"}</span>
-                  </div>
-                );
-              })
-            )}
-          </div>
-        ))}
-        <div className={`${row} mt-2 border-t border-[var(--p-line)] pt-2 font-semibold`}>
-          <span>Coste del plato</span>
-          <span className="tabular-nums">{euros(d.cost)}</span>
-        </div>
-      </div>
+  const current = metric(d.v, form);
+  const target = form.priceMode === "MARKUP" ? form.markupPct : form.priceMode === "MARGIN" ? form.targetMarginPct : form.targetFoodCostPct;
+  const canApply = !d.noRecipe && !d.v.meets && d.v.targetPriceCents > 0;
+  const amounts = [
+    { label: "Precio en carta", value: euros(d.price) },
+    { label: "IVA (10 %)", value: euros(d.v.vatCents) },
+    { label: d.partial ? "Coste calculado" : "Coste del plato", value: d.noRecipe ? "—" : euros(d.cost) },
+  ];
 
-      <div className="min-w-0 rounded-xl bg-[var(--p-surface)] p-3">
-        <p className="text-xs font-semibold tracking-wide text-[var(--p-muted)] uppercase">Cuánto te queda</p>
-        <div className={`${row} mt-2`}>
-          <span>Precio en carta</span>
-          <span className="tabular-nums">{euros(d.price)}</span>
-        </div>
-        <div className={`${row} text-[var(--p-muted)]`}>
-          <span>IVA (10 %)</span>
-          <span className="tabular-nums">−{euros(d.v.vatCents)}</span>
-        </div>
-        <div className={`${row} text-[var(--p-muted)]`}>
-          <span>Coste del plato</span>
-          <span className="tabular-nums">−{euros(d.cost)}</span>
-        </div>
-        <div className={`${row} border-t border-[var(--p-line)] pt-2 font-semibold`}>
-          <span>Te quedan por plato</span>
-          <span className="tabular-nums">{euros(d.v.profitCents)}</span>
-        </div>
-        {!d.noRecipe && (
-          <p className="mt-3 text-sm">
-            {form.priceMode === "MARKUP" ? (
-              <>
-                Recargo sobre el coste: <span className="font-semibold">{pct(d.v.markupPct)}</span> (lo vendes a{" "}
-                {((form.markupIncludesVat ? d.price : d.v.netCents) / d.cost).toLocaleString("es-ES", { maximumFractionDigits: 2 })} veces lo que cuesta{form.markupIncludesVat ? ", con IVA" : ", sin IVA"}).
-              </>
-            ) : form.priceMode === "MARGIN" ? (
-              <>
-                Margen: <span className="font-semibold">{pct(d.v.marginPct)}</span> del precio sin IVA.
-              </>
-            ) : (
-              <>
-                Food cost: <span className="font-semibold">{pct(d.v.foodCostPct)}</span> (el coste es ese % del precio sin IVA).
-              </>
-            )}{" "}
-            {d.v.meets ? (
-              <span className="text-emerald-700">Llega a tu {goalText(form)}.</span>
-            ) : (
-              <span className="text-amber-700">
-                Tu objetivo es un {goalText(form)}: con este coste, el precio sería {euros(d.v.targetPriceCents)}.
-              </span>
-            )}
-          </p>
-        )}
-        {d.partial && <p className="mt-2 text-xs text-amber-700">Alguna opción por defecto no tiene escandallo: el coste real es algo mayor.</p>}
-        <div className="mt-3 flex flex-wrap gap-2">
-          <button type="button" onClick={onGoToRecipes} className="rounded-full border border-[var(--p-line)] px-3 py-1.5 text-xs font-semibold hover:bg-[var(--p-bg)]">
-            {d.noRecipe ? "Hacer el escandallo" : "Editar escandallo"}
+  return <div id={`detalle-plato-${d.p.id}`} className="grid items-start gap-4 border-t border-[var(--p-line)] bg-[var(--p-bg)] p-3 sm:p-5 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
+    <div className="min-w-0 overflow-hidden rounded-2xl border border-[var(--p-line)] bg-[var(--p-surface)]">
+      <div className="bg-[#133c32] p-4 text-white sm:p-5">
+        <p className="text-sm font-medium text-emerald-50/85">{d.noRecipe ? "Rentabilidad por plato" : "Te queda por plato"}</p>
+        <p className="mt-1 text-4xl font-semibold tracking-tight tabular-nums">{d.noRecipe ? "—" : euros(d.v.profitCents)}</p>
+        <p className="mt-1.5 text-xs text-emerald-50/85">{d.noRecipe ? "Añade el escandallo para calcularla." : "Precio en carta, descontando IVA y coste."}</p>
+      </div>
+      <dl className="grid grid-cols-3 gap-2 border-b border-[var(--p-line)] p-3 sm:p-4">
+        {amounts.map(({ label, value }) => <div key={label} className="min-w-0">
+          <dt className="text-xs leading-tight text-[var(--p-muted)]">{label}</dt>
+          <dd className="mt-1 text-sm font-bold tabular-nums">{value}</dd>
+        </div>)}
+      </dl>
+      <div className="space-y-3 p-3 sm:p-4">
+        {!d.noRecipe && <div className={`rounded-xl border p-3 ${d.v.meets ? "border-emerald-200/60 bg-emerald-500/10" : "border-amber-400/40 bg-amber-500/10"}`}>
+          <p className="flex items-center gap-2 text-sm font-semibold"><Target size={17} aria-hidden />{d.v.meets ? "Alcanza el objetivo" : "Por debajo del objetivo"}</p>
+          <p className="mt-1 text-sm text-[var(--p-muted)]">{current.label} {current.value} · Objetivo {pct(target)}{form.priceMode === "MARKUP" ? (form.markupIncludesVat ? " · Con IVA" : " · Sin IVA") : " · Sin IVA"}</p>
+          {canApply && <p className="mt-2 text-sm font-semibold">Precio para alcanzar el objetivo <span className="tabular-nums">{euros(d.v.targetPriceCents)}</span></p>}
+        </div>}
+        {d.partial && <p className="rounded-lg border border-amber-400/40 bg-amber-500/10 px-3 py-2 text-xs">Falta el escandallo de alguna opción por defecto. Los importes son estimados.</p>}
+        <div className="flex flex-wrap gap-2">
+          {canApply && <button type="button" onClick={onApply} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-[var(--p-brand)] px-3 py-2 text-sm font-semibold text-[var(--p-on-brand)]">
+            Aplicar {euros(d.v.targetPriceCents)} en carta <ArrowUpRight size={16} aria-hidden />
+          </button>}
+          <button type="button" onClick={onGoToRecipes} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-[var(--p-line)] px-3 py-2 text-sm font-semibold hover:bg-[var(--p-bg)]">
+            <Pencil size={15} aria-hidden />{d.noRecipe ? "Hacer el escandallo" : "Editar escandallo"}
           </button>
-          {!d.noRecipe && !d.v.meets && d.v.targetPriceCents > 0 && (
-            <button type="button" onClick={onApply} className="rounded-full px-3 py-1.5 text-xs font-semibold text-[var(--p-muted)] hover:bg-[var(--p-bg)] hover:text-[var(--p-ink)]">
-              Poner {euros(d.v.targetPriceCents)} en la carta
-            </button>
-          )}
         </div>
       </div>
     </div>
-  );
+
+    <section className="min-w-0 overflow-hidden rounded-2xl border border-[var(--p-line)] bg-[var(--p-surface)]">
+      <header className="flex items-center justify-between gap-3 border-b border-[var(--p-line)] p-3 sm:p-4">
+        <h3 className="flex items-center gap-2 text-sm font-semibold"><ListChecks size={18} className="text-[var(--p-brand)]" aria-hidden /> Desglose del coste</h3>
+        <span className="text-sm font-bold tabular-nums">{d.noRecipe ? "—" : euros(d.cost)}</span>
+      </header>
+      <div className="space-y-2 p-3 sm:p-4">
+        {d.parts.map((part, index) => (
+          <details key={part.title} open={index === 0 || undefined} className="group rounded-xl border border-[var(--p-line)]">
+            <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 rounded-xl bg-[var(--p-bg)] px-3 py-2 text-sm font-semibold [&::-webkit-details-marker]:hidden">
+              <span className="min-w-0 break-words">{part.title}</span><ChevronDown size={16} className="shrink-0 text-[var(--p-muted)] group-open:rotate-180" aria-hidden />
+            </summary>
+            {part.missing ? <p className="px-3 py-2 text-xs text-[var(--p-muted)]">Sin escandallo</p> : (
+              <ul className="divide-y divide-[var(--p-line)] px-3">
+                {part.lines.map((line) => {
+                  const ingredient = ingredients.get(line.ingredientId);
+                  return <li key={line.ingredientId} className="flex items-center justify-between gap-3 py-2.5 text-sm">
+                    <div className="min-w-0">
+                      <p className="break-words font-medium">{ingredient?.name ?? "Ingrediente borrado"}</p>
+                      {ingredient && <p className="mt-0.5 text-xs text-[var(--p-muted)]">{qtyText(line.quantity, ingredient.baseUnit)}{ingredient.isPrep && form.prepMarkupPct > 0 && ` · Obrador +${form.prepMarkupPct} %`}</p>}
+                    </div>
+                    <span className="shrink-0 font-semibold tabular-nums">{ingredient ? euros(line.quantity * unitCostCents(ingredient)) : "—"}</span>
+                  </li>;
+                })}
+              </ul>
+            )}
+          </details>
+        ))}
+      </div>
+    </section>
+  </div>;
 }
 
 function PctField({ label, value, onChange, min = 0, max }: { label: string; value: number; onChange: (v: number) => void; min?: number; max: number }) {
