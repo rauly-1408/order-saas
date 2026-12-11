@@ -18,6 +18,20 @@ type Revision = { id: string; reason: string; actorId: string; createdAt: string
 type Row = { id: string; employee: string; store: string; events: AttendancePoint[]; audit: Revision[]; status: string; incident: boolean; work: number; breaks: number; presence: number };
 type Data = { restaurant: string; from: string; to: string; rows: Row[]; total: number; page: number; summary: { work: number; breaks: number; incomplete: number; incidents: number; total: number }; employees: { id: string; name: string; position: string | null }[]; stores: { id: string; name: string }[]; byEmployee: Record<string, number>; byStore: Record<string, number>; byDay: Record<string, number>; byWeek: Record<string, number>; byMonth: Record<string, number> };
 
+const dateDisplay = new Intl.DateTimeFormat("es-ES", { timeZone: "UTC", day: "numeric", month: "short", year: "numeric" });
+
+function ReportDate({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) {
+  return <label className="block min-w-0">
+    <span className="mb-1.5 block text-xs font-medium text-[var(--p-muted)]">{label}</span>
+    <span className="relative flex min-h-11 items-center gap-2 rounded-xl border border-[var(--p-line)] bg-[var(--p-surface)] px-2.5 focus-within:ring-2 focus-within:ring-[var(--p-brand)] sm:px-3">
+      <CalendarDays size={16} className="shrink-0 text-[var(--p-brand)]" aria-hidden />
+      <span className="truncate text-sm font-medium tabular-nums text-[var(--p-ink)]" aria-hidden>{value ? dateDisplay.format(new Date(value + "T00:00:00Z")) : "Elegir fecha"}</span>
+      <input type="date" aria-label={label} value={value} onChange={event => onChange(event.target.value)}
+        className="absolute inset-0 h-full w-full min-w-0 cursor-pointer opacity-0 [&::-webkit-calendar-picker-indicator]:absolute [&::-webkit-calendar-picker-indicator]:inset-0 [&::-webkit-calendar-picker-indicator]:h-full [&::-webkit-calendar-picker-indicator]:w-full" />
+    </span>
+  </label>;
+}
+
 function Events({ events }: { events: AttendancePoint[] }) {
   return <ol className="space-y-1 text-sm">{events.map((event, index) => <li key={index}>{attendanceLabels[event.action]} · {when(event.occurredAt)}</li>)}</ol>;
 }
@@ -139,10 +153,10 @@ export default function AttendanceHistory({ tenant, personal = false }: { tenant
     ["Hoy", "day"], ["Semana actual", "week"], ["Mes actual", "month"],
   ] as const;
   const filtered = [filters.employee, filters.store, filters.position].filter(Boolean).length;
-  const dates = (<div className="grid min-w-0 grid-cols-2 gap-2 sm:max-w-md">
-        <label className="min-w-0 text-xs font-medium">Desde<input type="date" className={dateField} value={filters.from} onChange={e => filter("from", e.target.value)} /></label>
-        <label className="min-w-0 text-xs font-medium">Hasta<input type="date" className={dateField} value={filters.to} onChange={e => filter("to", e.target.value)} /></label>
-      </div>);
+  const dates = <div className="grid min-w-0 grid-cols-2 gap-3 sm:max-w-md">
+    <ReportDate label="Desde" value={filters.from} onChange={value => filter("from", value)} />
+    <ReportDate label="Hasta" value={filters.to} onChange={value => filter("to", value)} />
+  </div>;
   return <section className="min-w-0 space-y-4 rounded-2xl border border-[var(--p-line)] bg-[var(--p-surface)] p-3 sm:p-5">
     <div className="flex items-center justify-between gap-2">
       <h2 className="text-sm font-semibold sm:text-base">{personal ? "Mis fichajes" : "Registro de jornadas"}</h2>
