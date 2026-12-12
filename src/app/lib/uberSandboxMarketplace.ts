@@ -83,11 +83,16 @@ export async function receiveUberSandbox(request: Request, conf: Config, d: Depe
     return new Response(null, { status });
   };
   const env = request.headers.get("x-environment")?.trim().toLowerCase();
-  // Only the pinned test app can use its dedicated tenancy or omit this unsigned hint.
+  // X-Environment is not part of Uber's body HMAC. For nonstandard test
+  // labels require the pinned app/store, a signed store ID and a matching
+  // order read from test-api. Never follow the event's resource_href.
   const pinned = conf.clientId === "5iq9hzcnlqPsmXohah9vnzrrcF8xRE94" &&
     conf.uberStoreId === "e4aacad4-c83c-4a09-9458-dd0b41527a5b" &&
     conf.internalStoreId === "norapp-uber-sandbox-store";
-  const environmentAllowed = env === "sandbox" || (pinned && (env === undefined || env === "uber/testing/eats.nora"));
+  const production = env !== undefined && /prod|live/i.test(env);
+  const extended = env !== "sandbox" && pinned && !production &&
+    (env === undefined || /^[a-z0-9._:/-]{1,100}$/.test(env));
+  const environmentAllowed = env === "sandbox" || extended;
   if (!environmentAllowed) {
     // Never log arbitrary header values. Keep production and unknown sources blocked.
     const label = env && ["production", "prod", "test", "testing", "staging", "uber/testing/eats.nora"].includes(env)
@@ -110,6 +115,7 @@ export async function receiveUberSandbox(request: Request, conf: Config, d: Depe
     return respond(401, "environment_rejected");
   }
   if (!primary && !client) return respond(401, "signature_mismatch");
+  if (extended) d.log("pinned_sandbox_requires_order_lookup");
   let meta: Obj, event: Obj;
   try { event = parse(body); meta = object(event.meta); }
   catch { return respond(400, "notification_invalid"); }

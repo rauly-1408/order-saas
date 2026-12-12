@@ -10,25 +10,6 @@
 import { spawnSync } from "node:child_process";
 
 const env = process.env.VERCEL_ENV;
-if (env === "preview") {
-async function verifySandboxRead() {
-  const { VERCEL_GIT_COMMIT_REF, UBER_SANDBOX_CLIENT_ID: client_id, UBER_SANDBOX_CLIENT_SECRET: client_secret, UBER_SANDBOX_UBER_STORE_ID: store } = process.env;
-  if (VERCEL_GIT_COMMIT_REF !== "uber-sandbox-norapp-orders" || client_id !== "5iq9hzcnlqPsmXohah9vnzrrcF8xRE94" || !client_secret || store !== "e4aacad4-c83c-4a09-9458-dd0b41527a5b") return console.log("Sandbox read: configuration mismatch");
-  const opts = () => ({ redirect: "error", signal: AbortSignal.timeout(6000) });
-  const auth = await fetch("https://sandbox-login.uber.com/oauth/v2/token", { ...opts(), method:"POST", body:new URLSearchParams({client_id,client_secret,grant_type:"client_credentials",scope:"eats.order"}) });
-  console.log("Sandbox read: OAuth",auth.status);
-  if (!auth.ok) return;
-  const { access_token } = await auth.json();
-  if (!access_token) return;
-  const id = "10b985ec-1797-44aa-ba72-81c021fec648";
-  const res = await fetch("https://test-api.uber.com/v2/eats/order/"+id,{ ...opts(), headers:{authorization:"Bearer "+access_token} });
-  console.log("Sandbox read: order",res.status);
-  if (!res.ok) return;
-  const o = await res.json();
-  console.log("Sandbox read: identity",o.id===id,o.store?.id===store,o.brand==="UBER_EATS","active",["ACCEPTED","CREATED"].includes(o.current_state),"mapped",!!o.cart?.items?.[0]?.price?.unit_price,!!o.payment?.charges?.total);
-}
-await verifySandboxRead().catch(()=>console.log("Sandbox read: network or parse error"));
-}
 if (env !== "production") {
   console.log(`[migraciones] entorno «${env ?? "local"}»: no se aplican migraciones en el build.`);
   process.exit(0);

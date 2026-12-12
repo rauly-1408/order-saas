@@ -120,3 +120,27 @@ it("accepts a sandbox client HMAC and rejects ambiguous signatures", async () =>
   expect((await POST(request(event, "sha256=" + digest.toUpperCase(), "SANDBOX"))).status).toBe(200);
   expect(createOrder).toHaveBeenCalledTimes(1);
 });
+
+it("requires a signed, pinned store and matching sandbox API result for other environment labels", async () => {
+  const tenantStore = "e4aacad4-c83c-4a09-9458-dd0b41527a5b";
+  const local = "norapp-uber-sandbox-store";
+  const notice = { ...event, meta: { ...event.meta, user_id: tenantStore } };
+  const submit = (env: string, sig?: string) => POST(request(notice, sig, env));
+  expect((await submit("testing")).status).toBe(401);
+  vi.stubEnv("UBER_SANDBOX_CLIENT_ID", "5iq9hzcnlqPsmXohah9vnzrrcF8xRE94");
+  vi.stubEnv("UBER_SANDBOX_UBER_STORE_ID", tenantStore);
+  vi.stubEnv("UBER_SANDBOX_NORAPP_STORE_ID", local);
+  vi.stubEnv("MARKETPLACE_ORDER_CREDENTIALS", JSON.stringify({ [local]: creds[store] }));
+  for (const env of ["production", "prod", "live", "sandbox,production"]) {
+    expect((await submit(env)).status).toBe(401);
+  }
+  expect((await submit("testing", "0".repeat(64))).status).toBe(401);
+  expect((await POST(request(event, undefined, "testing"))).status).toBe(403);
+  expect(fetchMock).not.toHaveBeenCalled();
+  expect((await submit("testing")).status).toBe(422);
+  expect(createOrder).not.toHaveBeenCalled();
+  fetchMock.mockResolvedValueOnce(Response.json({ access_token: "fixture-access-token" }))
+    .mockResolvedValueOnce(Response.json({ ...details(), store: { id: tenantStore } }));
+  expect((await submit("testing")).status).toBe(200);
+  expect(createOrder).toHaveBeenCalledTimes(1);
+});
