@@ -663,7 +663,7 @@ export default function CajaPanel({ tenant, canSeeTakings, newOrder }: { tenant:
 
       {/* 4. Cierres de caja: qué se hizo cada día (informe Z), para verlo o imprimirlo cuando quieras */}
       {canSeeTakings && (
-        <section aria-label="Cierres de caja" className={`${CARD} mt-4 bg-[var(--p-surface)] ring-[var(--p-line)]`}>
+        <section aria-label="Cierres de caja" className={`${CARD} mt-4 bg-[var(--p-surface)] ring-[var(--p-line)] max-sm:px-3`}>
           <h2 className="text-lg font-semibold">Cierres de caja</h2>
           <div className="mt-3 grid gap-2 sm:grid-cols-3">
             {(["from", "to"] as const).map((key) => <label key={key} className="min-w-0 text-xs">{key === "from" ? "Desde" : "Hasta"}<input type="date" className={SELECT} value={historyQuery[key]} onChange={(event) => { setHistoryPage(1); setHistoryQuery({ ...historyQuery, [key]: event.target.value }); }} /></label>)}
@@ -681,7 +681,7 @@ export default function CajaPanel({ tenant, canSeeTakings, newOrder }: { tenant:
           {historyError && <p role="alert" className="mt-3 text-sm">{historyError}</p>}
           {!history && !historyError && <p className="mt-3 text-sm">Cargando jornadas…</p>}
           {history?.rows.length === 0 && <p className="mt-3 text-sm text-[var(--p-muted)]">Sin jornadas cerradas para estos filtros.</p>}
-          <ul className="mt-4 space-y-2 rounded-2xl bg-[var(--p-bg)] p-2">
+          <ul className="mt-4 space-y-2 rounded-2xl bg-[var(--p-bg)] p-2 max-sm:p-1">
             {history?.rows.map((c) => (
               <ClosingCard
                 key={c.id}
@@ -835,7 +835,7 @@ function ClosingCard({ c, activityUrl, open, onToggle, onPrint, onPrintHere, onP
   const diff = c.differenceCents;
   const shifts = c.shifts ?? [];
   return (
-    <li id={`cierre-${c.id}`} className={`rounded-2xl bg-[var(--p-surface)] px-3 text-sm shadow-[0_1px_2px_rgba(0,0,0,0.05)] ring-1 ring-black/[0.04] ${open ? "pb-3" : ""}`}>
+    <li id={`cierre-${c.id}`} className={`rounded-2xl bg-[var(--p-surface)] px-3 text-sm max-sm:px-2 shadow-[0_1px_2px_rgba(0,0,0,0.05)] ring-1 ring-black/[0.04] ${open ? "pb-3 max-sm:pb-2" : ""}`}>
       <button type="button" onClick={onToggle} aria-expanded={open} className="no-print flex min-h-14 w-full items-center gap-3 py-3 text-left">
         <span aria-hidden className={`text-[var(--p-muted)] transition-transform ${open ? "rotate-90" : ""}`}>›</span>
         <span className="min-w-0 flex-1">
@@ -853,7 +853,7 @@ function ClosingCard({ c, activityUrl, open, onToggle, onPrint, onPrintHere, onP
         </span>
       </button>
       {open && (
-        <div className="rounded-2xl bg-[var(--p-bg)] p-4">
+        <div className="rounded-2xl bg-[var(--p-bg)] p-4 max-sm:px-3">
           <JourneyActivity url={activityUrl} />
           <p className="mb-3 hidden text-base font-semibold print:block">Cierre del día (Z) · {dayLabel(c.closedAt)}</p>
           {shifts.length > 0 && (
@@ -942,15 +942,15 @@ function ClosingCard({ c, activityUrl, open, onToggle, onPrint, onPrintHere, onP
             </div>
           </div>
           {c.notes && shifts.length === 0 && <p className="mt-3 rounded-xl bg-amber-50 px-3 py-2 text-amber-900">Nota: {c.notes}</p>}
-          <div className="no-print mt-4 flex flex-wrap gap-2">
-            <button type="button" onClick={() => onPrint(false)} className="inline-flex min-h-11 items-center rounded-full bg-[var(--p-surface)] px-4 text-xs font-semibold ring-1 ring-[var(--p-line)]">
-              🖨 Imprimir resumen
+          <div className="no-print mt-4 grid grid-cols-3 gap-1.5 sm:flex sm:flex-wrap sm:gap-2">
+            <button type="button" onClick={() => onPrint(false)} className="inline-flex min-h-11 min-w-0 items-center justify-center gap-1 rounded-full bg-[var(--p-surface)] px-1 py-1 text-center text-xs font-semibold ring-1 ring-[var(--p-line)] sm:px-4">
+              <span aria-hidden className="hidden sm:inline">🖨</span> Imprimir resumen
             </button>
-            <button type="button" onClick={() => onPrint(true)} className="inline-flex min-h-11 items-center rounded-full bg-[var(--p-surface)] px-4 text-xs font-semibold ring-1 ring-[var(--p-line)]">
-              🖨 Imprimir detallado
+            <button type="button" onClick={() => onPrint(true)} className="inline-flex min-h-11 min-w-0 items-center justify-center gap-1 rounded-full bg-[var(--p-surface)] px-1 py-1 text-center text-xs font-semibold ring-1 ring-[var(--p-line)] sm:px-4">
+              <span aria-hidden className="hidden sm:inline">🖨</span> Imprimir detallado
             </button>
-            <button type="button" onClick={onPrintHere} className="inline-flex min-h-11 items-center rounded-full bg-[var(--p-surface)] px-4 text-xs font-semibold ring-1 ring-[var(--p-line)]">
-              🖨 En este ordenador
+            <button type="button" onClick={onPrintHere} className="inline-flex min-h-11 min-w-0 items-center justify-center gap-1 rounded-full bg-[var(--p-surface)] px-1 py-1 text-center text-xs font-semibold ring-1 ring-[var(--p-line)] sm:px-4">
+              <span aria-hidden className="hidden sm:inline">🖨</span> En este ordenador
             </button>
           </div>
         </div>
