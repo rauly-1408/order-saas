@@ -82,13 +82,24 @@ export async function receiveUberSandbox(request: Request, conf: Config, d: Depe
     d.log(reason, status, eventId, orderId);
     return new Response(null, { status });
   };
-  if (request.headers.get("x-environment") !== "sandbox") return respond(401, "environment_rejected");
-  const signature = request.headers.get("x-uber-signature");
-  if (!signature || !/^[a-f0-9]{64}$/.test(signature)) return respond(401, "signature_missing");
+  const env = request.headers.get("x-environment")?.trim().toLowerCase();
+  // Only the pinned test app can use its dedicated tenancy or omit this unsigned hint.
+  const pinned = conf.clientId === "5iq9hzcnlqPsmXohah9vnzrrcF8xRE94" &&
+    conf.uberStoreId === "e4aacad4-c83c-4a09-9458-dd0b41527a5b" &&
+    conf.internalStoreId === "norapp-uber-sandbox-store";
+  if (env !== "sandbox" && !(pinned && (env === undefined || env === "uber/testing/eats.nora")))
+    return respond(401, "environment_rejected");
+  const header = request.headers.get("x-uber-signature");
+  if (!header) return respond(401, "signature_missing");
+  const signature = /^(?:sha256=)?([a-f0-9]{64})$/i.exec(header.trim())?.[1];
+  if (!signature) return respond(401, "signature_format");
   let body: Buffer;
   try { body = await raw(request, 64 * 1024); }
   catch (error) { return error instanceof RangeError ? respond(413, "body_too_large") : respond(400, "body_invalid"); }
-  if (!timingSafeEqual(createHmac("sha256", conf.signingKey).update(body).digest(), Buffer.from(signature, "hex"))) return respond(401, "signature_mismatch");
+  const matches = (key: string) => timingSafeEqual(createHmac("sha256", key).update(body).digest(), Buffer.from(signature, "hex"));
+  const primary = matches(conf.signingKey);
+  const client = matches(conf.clientSecret);
+  if (!primary && !client) return respond(401, "signature_mismatch");
   let meta: Obj, event: Obj;
   try { event = parse(body); meta = object(event.meta); }
   catch { return respond(400, "notification_invalid"); }
@@ -97,6 +108,7 @@ export async function receiveUberSandbox(request: Request, conf: Config, d: Depe
   const eventId = event.event_id;
   const orderId = meta.resource_id;
   if (typeof eventId !== "string" || !eventKey.test(eventId) || typeof orderId !== "string" || !uuid.test(orderId)) return respond(400, "notification_ids_invalid");
+  d.log(primary && client ? "signature_verified_same_key" : primary ? "signature_verified_primary" : "signature_verified_client", undefined, eventId, orderId);
   try {
     if (!await d.isSandboxStore(conf.internalStoreId)) return respond(503, "internal_sandbox_store_not_ready", eventId, orderId);
     // Never use resource_href from the event or redirect an authenticated request.
@@ -105,11 +117,13 @@ export async function receiveUberSandbox(request: Request, conf: Config, d: Depe
       body: new URLSearchParams({ client_id: conf.clientId, client_secret: conf.clientSecret,
         grant_type: "client_credentials", scope: "eats.order" }),
     });
+    if (!token.ok) d.log("oauth_http", token.status, eventId, orderId);
     if (!token.ok) return respond(502, "uber_sandbox_token_failed", eventId, orderId);
     const bearer = bounded(parse(await raw(token, 16 * 1024)).access_token, 4096);
     const result = await d.fetch(`https://test-api.uber.com/v2/eats/order/${orderId}`, {
       redirect: "error", signal: AbortSignal.timeout(3000), headers: { authorization: `Bearer ${bearer}` },
     });
+    if (!result.ok) d.log("order_http", result.status, eventId, orderId);
     if (!result.ok) return respond(502, "uber_sandbox_order_fetch_failed", eventId, orderId);
     let order;
     try { order = normalize(parse(await raw(result, 512 * 1024)), orderId, conf.uberStoreId); }

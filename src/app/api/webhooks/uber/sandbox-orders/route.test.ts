@@ -111,3 +111,12 @@ describe("Uber sandbox → Norapp's marketplace route", () => {
     expect(createOrder).not.toHaveBeenCalled();
   });
 });
+
+it("accepts a sandbox client HMAC and rejects ambiguous signatures", async () => {
+  const digest = createHmac("sha256", "fixture-api-secret").update(JSON.stringify(event)).digest("hex");
+  expect((await POST(request(event, digest + "," + digest))).status).toBe(401);
+  expect((await POST(request(event, digest, "production"))).status).toBe(401);
+  expect(fetchMock).not.toHaveBeenCalled();
+  expect((await POST(request(event, "sha256=" + digest.toUpperCase(), "SANDBOX"))).status).toBe(200);
+  expect(createOrder).toHaveBeenCalledTimes(1);
+});
