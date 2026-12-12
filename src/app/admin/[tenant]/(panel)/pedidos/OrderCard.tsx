@@ -78,7 +78,11 @@ export default function OrderCard({ order, perms = ALL_PERMS, estimates, now, bu
   const showInvoice = order.paymentStatus === "PAID" && perms.canInvoice;
   const showCancel = canCancel(order) && perms.canCancel && (order.paymentStatus !== "PAID" || perms.canRefund);
   const showReceipt = !perms.station;
+  const showThreeDocumentActions = canPrint && showReceipt && showInvoice;
   const secondaryCount = (canPrint ? (showReceipt ? 2 : 1) : 0) + (showInvoice ? 1 : 0) + (showCancel ? 1 : 0);
+  const secondaryColumns = showThreeDocumentActions
+    ? "grid-cols-3 sm:grid-cols-2 sm:[&>*:last-child:nth-child(odd)]:col-span-2"
+    : secondaryCount === 1 ? "grid-cols-1" : "grid-cols-2 [&>*:last-child:nth-child(odd)]:col-span-2";
   // askPay se abre con el botón o cuando sube payRequest (soltar la tarjeta en «Entregado»).
   const [askPayState, setAskPay] = useState<{ open: boolean; seen: number }>({ open: false, seen: 0 });
   const askPay = askPayState.open || askPayState.seen < payRequest;
@@ -281,18 +285,15 @@ export default function OrderCard({ order, perms = ALL_PERMS, estimates, now, bu
         </button>
       )}
 
-      {/* Acciones secundarias: discretas. Hasta dos en una fila; con más, en
-          cuadrícula de dos (si sobra una, ocupa la fila entera) para que nunca
-          se salgan de la tarjeta en columnas estrechas. */}
       {secondaryCount > 0 && (
-        <div className={`mt-2 grid gap-1.5 ${secondaryCount === 1 ? "grid-cols-1" : "grid-cols-2 [&>*:last-child:nth-child(odd)]:col-span-2"}`}>
+        <div className={`mt-2 grid gap-1.5 ${secondaryColumns}`}>
           {printingEnabled && onPrint && (
             <>
-              <button type="button" onClick={() => onPrint(order.id, "KITCHEN")} disabled={busy} title="Reimprimir la comanda de cocina" className={SECONDARY}>
+              <button type="button" onClick={() => onPrint(order.id, "KITCHEN")} disabled={busy} title="Reimprimir la comanda de cocina" className={`${SECONDARY} max-sm:[&>svg]:hidden`}>
                 <PrinterIcon /> Comanda
               </button>
               {showReceipt && (
-                <button type="button" onClick={() => onPrint(order.id, "RECEIPT")} disabled={busy} title="Imprimir el ticket del cliente" className={SECONDARY}>
+                <button type="button" onClick={() => onPrint(order.id, "RECEIPT")} disabled={busy} title="Imprimir el ticket del cliente" className={`${SECONDARY} max-sm:[&>svg]:hidden`}>
                   <PrinterIcon /> Ticket
                 </button>
               )}
@@ -304,7 +305,7 @@ export default function OrderCard({ order, perms = ALL_PERMS, estimates, now, bu
             </Link>
           )}
           {showCancel && (
-            <button type="button" onClick={handleCancel} disabled={busy} className={`${SECONDARY} hover:!bg-red-50 hover:!text-red-600`}>
+            <button type="button" onClick={handleCancel} disabled={busy} className={`${SECONDARY} ${showThreeDocumentActions ? "max-sm:col-span-3" : ""} hover:!bg-red-50 hover:!text-red-600`}>
               Cancelar
             </button>
           )}

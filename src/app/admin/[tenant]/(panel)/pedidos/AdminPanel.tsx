@@ -586,7 +586,7 @@ export default function AdminPanel({ tenant, perms = ALL_PERMS, newOrder = null 
   );
 }
 
-const HISTORY_ACTION = "inline-flex min-h-11 items-center gap-1 whitespace-nowrap rounded-full bg-black/[0.05] px-2.5 text-xs font-semibold sm:px-4";
+const HISTORY_ACTION = "inline-flex min-h-11 min-w-0 items-center justify-center gap-1 whitespace-nowrap rounded-full bg-black/[0.05] px-1 text-xs font-semibold sm:px-4";
 
 // Detalle de un pedido del historial («Últimas 24 h»): qué llevaba, el cliente,
 // cómo se pagó y reimprimir. Ver docs/PEDIDOS.md
@@ -620,9 +620,9 @@ function HistoryDetail({ o, onPrint, invoiceHref }: { o: Order; onPrint: (kind: 
         {o.coupon && <p><span className="text-[var(--p-muted)]">Cupón:</span> {o.coupon.code}</p>}
       </div>
       {o.notes && <p className="mt-2 rounded-xl bg-amber-50 px-3 py-2 text-amber-900">Nota: {o.notes}</p>}
-      <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+      <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
         <p className="text-base font-semibold">Total {euros(o.totalCents)}</p>
-        <div className="flex items-center gap-1.5 sm:gap-2">
+        <div className={`grid gap-1.5 sm:flex sm:items-center sm:gap-2 ${invoiceHref ? "grid-cols-3" : "grid-cols-2"}`}>
           {invoiceHref && (
             <Link href={invoiceHref} className={HISTORY_ACTION}>
               <span aria-hidden className="hidden sm:inline">🧾</span> Factura
