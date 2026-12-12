@@ -707,11 +707,11 @@ export default function MenuClient({ tenant, tenantName, categories: initialCate
           {categories.map((cat) => {
             const isActive = activeCategory === cat.slug;
             return (
-              <button
+              <a
                 key={cat.slug}
                 data-slug={cat.slug}
-                onClick={() => scrollToCategory(cat.slug)}
-                aria-current={isActive ? "true" : undefined}
+                href={`#categoria-${encodeURIComponent(cat.slug)}`}
+                aria-current={isActive ? "location" : undefined}
                 // Al pasar el ratón se tiñe con el color de la marca (en móvil no hay hover).
                 className={`p-press shrink-0 rounded-full border px-4 py-2.5 text-[14px] transition-colors duration-300 ${
                   isActive
@@ -720,7 +720,7 @@ export default function MenuClient({ tenant, tenantName, categories: initialCate
                 }`}
               >
                 {cat.name}
-              </button>
+              </a>
             );
           })}
         </div>
@@ -845,7 +845,7 @@ export default function MenuClient({ tenant, tenantName, categories: initialCate
         {categories.map((cat) => {
           const combos = cat.products.every((p) => p.isCombo);
           return (
-            <section key={cat.slug} ref={(el) => { sectionRefs.current[cat.slug] = el; }} className="mb-10 scroll-mt-36">
+            <section key={cat.slug} id={`categoria-${cat.slug}`} ref={(el) => { sectionRefs.current[cat.slug] = el; }} className="mb-10 scroll-mt-36">
               <div data-reveal className="mb-4">
                 <div className="flex items-center gap-3 sm:gap-4" style={{ color: cssVars["--heading-color"] }}>
                   <h2 className="min-w-0 break-words text-[28px] sm:text-[38px]" style={heading}>{cat.name}</h2>
