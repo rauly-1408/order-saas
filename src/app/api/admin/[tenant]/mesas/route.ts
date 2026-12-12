@@ -143,6 +143,7 @@ export async function GET(req: NextRequest) {
           shape: t.shape,
           posX: t.posX,
           posY: t.posY,
+          rotation: t.rotation,
           reservation: nextBooking.get(t.id) ?? null,
           open: o
             ? {
@@ -183,7 +184,7 @@ type Body = {
   units?: TableActionBody["units"];
   items?: unknown[];
   shape?: string;
-  positions?: { id?: unknown; posX?: unknown; posY?: unknown }[];
+  positions?: { id?: unknown; posX?: unknown; posY?: unknown; rotation?: unknown }[];
   tableId?: string;
   guests?: number;
   label?: string; // action «open»: a nombre de quién (opcional)
@@ -333,8 +334,33 @@ export async function POST(req: NextRequest) {
       const pct = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? Math.max(0, Math.min(100, Math.round(v * 10) / 10)) : null);
       const list = Array.isArray(b.positions) ? b.positions.slice(0, MAX_TABLES_PER_STORE) : [];
       const ids = list.flatMap((p) => (typeof p?.id === "string" ? [p.id] : []));
-      const mine = new Set((await prisma.diningTable.findMany({ where: { id: { in: ids }, tenantId: tenant.id }, select: { id: true } })).map((t) => t.id));
-      await prisma.$transaction(list.filter((p) => typeof p?.id === "string" && mine.has(p.id as string)).map((p) => prisma.diningTable.update({ where: { id: p.id as string }, data: { posX: pct(p.posX), posY: pct(p.posY) } })));
+      const hasFixtures = Array.isArray(b.items);
+      const storeId = hasFixtures ? await storeForSession(tenant.id, session.storeId, b.storeId) : null;
+      if (hasFixtures && !storeId) return NextResponse.json({ error: "No hay ningún local activo" }, { status: 400 });
+      await prisma.$transaction(async tx => {
+        const mine = new Set((await tx.diningTable.findMany({
+          where: { id: { in: ids }, tenantId: tenant.id, ...(storeId ? { storeId, zone } : {}) },
+          select: { id: true },
+        })).map(t => t.id));
+        await Promise.all(list.filter(p => typeof p?.id === "string" && mine.has(p.id)).map(p => {
+          const angle = p.rotation;
+          const validAngle = typeof angle === "number" && Number.isInteger(angle) && angle >= 0 && angle < 360 && angle % 45 === 0;
+          return tx.diningTable.update({
+            where: { id: p.id as string },
+            data: { posX: pct(p.posX), posY: pct(p.posY), ...(validAngle ? { rotation: angle } : {}) },
+          });
+        }));
+        if (storeId) {
+          const store = await tx.store.findUnique({ where: { id: storeId }, select: { floorPlan: true } });
+          const plan = readFixtures(store?.floorPlan);
+          const fixtures = cleanFixtures(b.items);
+          if (fixtures.length) plan[zone] = fixtures;
+          else delete plan[zone];
+          const tables = await tx.diningTable.findMany({ where: { storeId, isActive: true }, orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }], select: { zone: true } });
+          const zones = readZones(store?.floorPlan, [...new Set(tables.map(t => t.zone))]);
+          await tx.store.update({ where: { id: storeId }, data: { floorPlan: withZones(plan, zones) } });
+        }
+      }, { isolationLevel: "Serializable", timeout: 15_000 });
       return NextResponse.json({ ok: true });
     }
 

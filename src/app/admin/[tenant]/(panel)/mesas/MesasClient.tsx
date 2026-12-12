@@ -420,8 +420,7 @@ const FIXTURE_NEW: Record<Fixture["kind"], Omit<Fixture, "id">> = {
 
 type Drag = { kind: "table" | "move" | "resize"; id: string; startX: number; startY: number; moved: boolean; orig?: Fixture };
 
-// Editar el plano: arrastrar mesas y elementos para colocarlos; la esquina de
-// un elemento lo estira; tocar sin arrastrar abre su ficha.
+// Editar el plano: seleccionar un elemento muestra sus acciones; arrastrarlo lo mueve.
 function PlanEditor({ tables, fixtures, zone, storeId, api, onSaved, onTapTable, onAdd, onDirty }: { tables: Table[]; fixtures: Fixture[]; zone: string; storeId: string | null; api: string; onSaved: () => Promise<void>; onTapTable: (t: Table) => void; onAdd: () => void; onDirty: (dirty: boolean) => void }) {
   const box = useRef<HTMLDivElement>(null);
   // Lo guardado y lo arrastrado; las mesas sin sitio (también las recién creadas) se colocan solas.
@@ -441,13 +440,18 @@ function PlanEditor({ tables, fixtures, zone, storeId, api, onSaved, onTapTable,
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState("");
   const [editFx, setEditFx] = useState<Fixture | null>(null);
+  const [selectedId, setSelectedId] = useState<string>();
+  const [rotations, setRotations] = useState<Record<string, number>>({});
+  const selectedTable = tables.find(t => t.id === selectedId);
+  const selectedFixture = fx.find(f => f.id === selectedId);
   const drag = useRef<Drag | null>(null);
 
   function addFixture(kind: Fixture["kind"]) {
     const f = { ...FIXTURE_NEW[kind], id: `f${Date.now()}` };
     setFx((l) => [...l, f]);
     setMoved(true);
-    if (kind !== "WALL") setEditFx(f);
+    setSelectedId(f.id);
+    setEditFx(f);
   }
 
   function move(e: React.PointerEvent) {
@@ -481,17 +485,12 @@ function PlanEditor({ tables, fixtures, zone, storeId, api, onSaved, onTapTable,
     const d = drag.current;
     drag.current = null;
     if (!d || d.moved) return;
-    if (d.kind === "table") {
-      const t = tables.find((x) => x.id === d.id);
-      if (t) onTapTable(t);
-    } else {
-      const f = fx.find((x) => x.id === d.id);
-      if (f) setEditFx(f);
-    }
+    setSelectedId(d.id);
   }
 
   const start = (kind: Drag["kind"], id: string, e: React.PointerEvent, orig?: Fixture) => {
     e.stopPropagation();
+    setSelectedId(id);
     box.current?.setPointerCapture?.(e.pointerId);
     drag.current = { kind, id, startX: e.clientX, startY: e.clientY, moved: false, orig };
   };
@@ -500,8 +499,10 @@ function PlanEditor({ tables, fixtures, zone, storeId, api, onSaved, onTapTable,
     setSaving(true);
     setMsg("");
     try {
-      await post(api, { action: "layout", positions: Object.entries(shown).filter(([id]) => tables.some((t) => t.id === id)).map(([id, v]) => ({ id, posX: v.x, posY: v.y })) });
-      await post(api, { action: "fixtures", storeId, zone, items: fx });
+      await post(api, {
+        action: "layout", storeId, zone, items: fx,
+        positions: tables.flatMap(({ id }) => shown[id] ? [{ id, posX: shown[id].x, posY: shown[id].y, rotation: rotations[id] }] : []),
+      });
       setPos(shown);
       setMoved(false);
       setMsg("Plano guardado");
@@ -515,7 +516,7 @@ function PlanEditor({ tables, fixtures, zone, storeId, api, onSaved, onTapTable,
 
   return (
     <div className="mt-4">
-      <p className="mb-3 text-sm text-[var(--p-muted)]">Arrastra mesas y elementos a su sitio. La esquina de la barra o la pared la estira. Toca algo para cambiarlo o quitarlo.</p>
+      <p className="mb-3 text-sm text-[var(--p-muted)]">Toca un elemento para seleccionarlo. Arrástralo para moverlo o usa las opciones del elemento seleccionado.</p>
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <button type="button" onClick={onAdd} className="p-press rounded-full bg-[var(--p-surface)] px-4 py-2 text-sm font-semibold shadow-[0_1px_2px_rgba(0,0,0,0.05)]">
           + Mesas
@@ -533,6 +534,25 @@ function PlanEditor({ tables, fixtures, zone, storeId, api, onSaved, onTapTable,
           {saving ? "Guardando…" : "Guardar plano"}
         </button>
       </div>
+      <div className="mb-3 flex min-h-14 flex-wrap items-center gap-2 rounded-xl border border-[var(--p-line)] bg-[var(--p-surface)] px-3 py-1.5">
+        <div className="min-w-[155px] flex-1">
+          <NoraSelect aria-label="Elemento del plano" value={selectedTable || selectedFixture ? selectedId : ""}
+            onChange={event => setSelectedId(event.target.value || undefined)}
+            className="rounded-xl bg-[var(--p-bg)] px-3 text-sm font-semibold">
+            <option value="">Selecciona un elemento</option>
+            {tables.length > 0 && <optgroup label="Mesas">{tables.map(t => <option key={t.id} value={t.id}>Mesa {t.name}</option>)}</optgroup>}
+            {fx.length > 0 && <optgroup label="Elementos">{fx.map((f, index) => <option key={f.id} value={f.id}>
+              {f.kind === "WALL" ? `Pared ${index + 1}` : f.label || (f.kind === "BAR" ? "Barra" : "Texto")}
+            </option>)}</optgroup>}
+          </NoraSelect>
+        </div>
+        {selectedTable?.shape === "SQUARE" && <button type="button" className="min-h-11 rounded-xl bg-[var(--p-brand-soft)] px-3 text-sm font-semibold text-[var(--p-brand)]" onClick={() => {
+          setRotations(current => ({ ...current, [selectedTable.id]: ((current[selectedTable.id] ?? selectedTable.rotation ?? 0) + 45) % 360 }));
+          setMoved(true);
+        }}>Girar 45°</button>}
+        {selectedTable && <button type="button" className="min-h-11 px-2 text-sm font-semibold" onClick={() => onTapTable(selectedTable)}>Editar mesa</button>}
+        {selectedFixture && <button type="button" className="min-h-11 px-2 text-sm font-semibold" onClick={() => setEditFx(selectedFixture)}>{selectedFixture.kind === "LABEL" ? "Editar texto" : "Medidas y giro"}</button>}
+      </div>
       {msg && <p className="mb-2 text-sm text-[var(--p-muted)]" role="status">{msg}</p>}
       <div className="-mx-4 overflow-x-auto px-4 pb-2 sm:mx-0 sm:px-0">
       <div
@@ -540,45 +560,51 @@ function PlanEditor({ tables, fixtures, zone, storeId, api, onSaved, onTapTable,
         onPointerMove={move}
         onPointerUp={end}
         onPointerCancel={() => (drag.current = null)}
-        className="relative mx-auto aspect-[4/3] w-full min-w-[600px] overflow-hidden rounded-3xl bg-[var(--p-surface)] shadow-[0_1px_2px_rgba(0,0,0,0.04)] [background-image:radial-gradient(rgba(0,0,0,0.08)_1px,transparent_1px)] [background-size:24px_24px] lg:max-w-[calc((100vh-19rem)*4/3)]"
+        className="relative mx-auto aspect-[4/3] w-full min-w-0 overflow-hidden rounded-3xl bg-[var(--p-surface)] shadow-[0_1px_2px_rgba(0,0,0,0.04)] [background-image:radial-gradient(rgba(0,0,0,0.08)_1px,transparent_1px)] [background-size:24px_24px] lg:max-w-[calc((100vh-19rem)*4/3)]"
       >
         {fx.map((f) => (
           <div
             key={f.id}
             role="button"
             tabIndex={0}
-            aria-label={`${f.kind === "BAR" ? "Barra" : f.kind === "WALL" ? "Pared" : "Texto"}${f.label ? ` «${f.label}»` : ""}: arrastra para moverla o toca para editarla`}
+            aria-label={`${f.kind === "BAR" ? "Barra" : f.kind === "WALL" ? "Pared" : "Texto"}${f.label ? ` «${f.label}»` : ""}: arrastra para moverla o toca para seleccionarla`}
             onPointerDown={(e) => start("move", f.id, e, f)}
-            onKeyDown={(e) => e.key === "Enter" && setEditFx(f)}
+            aria-pressed={selectedId === f.id}
+            onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setSelectedId(f.id); } }}
             style={{ left: `${f.x}%`, top: `${f.y}%`, width: `${f.w}%`, height: `${f.h}%` }}
-            className={`absolute flex cursor-grab touch-none select-none items-center justify-center text-center text-[10px] font-semibold uppercase tracking-wide ring-2 ring-[var(--p-brand-soft)] sm:text-sm ${f.kind === "BAR" ? "rounded-md bg-[var(--p-brand)] opacity-75 text-white" : f.kind === "WALL" ? "rounded-sm bg-neutral-600" : "rounded-md bg-black/[0.03] text-[var(--p-muted)]"}`}
+            className={`absolute flex ${selectedId === f.id ? "z-10 outline outline-2 outline-offset-2 outline-[var(--p-brand)]" : ""} cursor-grab touch-none select-none items-center justify-center text-center text-[10px] font-semibold uppercase tracking-wide ring-2 ring-[var(--p-brand-soft)] sm:text-sm ${f.kind === "BAR" ? "rounded-md bg-[var(--p-brand)] opacity-75 text-white" : f.kind === "WALL" ? "rounded-sm bg-neutral-600" : "rounded-md bg-black/[0.03] text-[var(--p-muted)]"}`}
           >
+            {f.kind === "WALL" && <span aria-hidden className="absolute left-1/2 top-1/2 h-full min-h-9 w-full min-w-9 -translate-x-1/2 -translate-y-1/2" />}
             {f.kind !== "WALL" && <span className={f.kind === "BAR" && isTall(f) ? "[writing-mode:vertical-rl]" : ""}>{f.label}</span>}
-            {f.kind !== "LABEL" && (
+            {f.kind !== "LABEL" && selectedId === f.id && (
               <span
                 aria-hidden
                 onPointerDown={(e) => start("resize", f.id, e, f)}
-                className="absolute -bottom-2 -right-2 z-20 h-5 w-5 cursor-se-resize touch-none rounded-full border-2 border-white bg-[var(--p-ink)] shadow"
-              />
+                className="absolute bottom-0 right-0 z-20 grid size-11 translate-x-1/3 translate-y-1/3 cursor-se-resize touch-none place-items-center"
+              ><span className="size-4 rounded-full border-2 border-white bg-[var(--p-brand)] shadow" /></span>
             )}
           </div>
         ))}
         {tables.map((t) => {
           const p = shown[t.id];
           if (!p) return null;
+          const angle = t.shape === "ROUND" ? 0 : rotations[t.id] ?? t.rotation ?? 0;
           return (
             <div
               key={t.id}
               role="button"
               tabIndex={0}
-              aria-label={`Mesa ${t.name}: arrastra para moverla o toca para editarla`}
+              aria-label={`Mesa ${t.name}: arrastra para moverla o toca para seleccionarla`}
               onPointerDown={(e) => start("table", t.id, e)}
-              onKeyDown={(e) => e.key === "Enter" && onTapTable(t)}
-              style={{ left: `${p.x}%`, top: `${p.y}%` }}
-              className={`absolute flex ${TILE} -translate-x-1/2 -translate-y-1/2 cursor-grab touch-none select-none flex-col items-center justify-center bg-white text-center shadow-[0_2px_8px_rgba(0,0,0,0.18)] ring-2 ring-[var(--p-brand)] active:cursor-grabbing ${t.shape === "ROUND" ? "rounded-full" : "rounded-xl"}`}
+              aria-pressed={selectedId === t.id}
+              onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setSelectedId(t.id); } }}
+              style={{ left: `${p.x}%`, top: `${p.y}%`, rotate: `${angle}deg` }}
+              className={`absolute flex ${TILE} ${selectedId === t.id ? "z-10 outline outline-2 outline-offset-2 outline-[var(--p-brand)]" : ""} -translate-x-1/2 -translate-y-1/2 cursor-grab touch-none select-none flex-col items-center justify-center bg-white text-center shadow-[0_2px_8px_rgba(0,0,0,0.18)] ring-2 ring-[var(--p-brand)] active:cursor-grabbing ${t.shape === "ROUND" ? "rounded-full" : "rounded-xl"}`}
             >
-              <span className="text-sm font-semibold leading-none sm:text-base">{t.name}</span>
-              <span className="mt-0.5 hidden text-[10px] text-[var(--p-muted)] sm:block">{t.seats} pax</span>
+              <span style={{ rotate: `${-angle}deg` }}>
+                <span className="block text-sm font-semibold leading-none sm:text-base">{t.name}</span>
+                <span className="mt-0.5 hidden text-[10px] text-[var(--p-muted)] sm:block">{t.seats} pax</span>
+              </span>
             </div>
           );
         })}
@@ -588,8 +614,8 @@ function PlanEditor({ tables, fixtures, zone, storeId, api, onSaved, onTapTable,
         <FixtureSheet
           f={editFx}
           onClose={() => setEditFx(null)}
-          onSave={(label) => {
-            setFx((l) => l.map((x) => (x.id === editFx.id ? { ...x, label } : x)));
+          onSave={(fixture) => {
+            setFx((l) => l.map((x) => (x.id === editFx.id ? fixture : x)));
             setMoved(true);
             setEditFx(null);
           }}
@@ -604,8 +630,18 @@ function PlanEditor({ tables, fixtures, zone, storeId, api, onSaved, onTapTable,
   );
 }
 
-function FixtureSheet({ f, onClose, onSave, onRemove }: { f: Fixture; onClose: () => void; onSave: (label: string) => void; onRemove: () => void }) {
+function FixtureSheet({ f, onClose, onSave, onRemove }: { f: Fixture; onClose: () => void; onSave: (fixture: Fixture) => void; onRemove: () => void }) {
   const [label, setLabel] = useState(f.label);
+  const [draft, setDraft] = useState(f);
+  function dimensions(w: number, h: number, preserveCenter = false) {
+    w = Math.max(1, Math.min(100, w));
+    h = Math.max(1, Math.min(100, h));
+    setDraft(current => ({
+      ...current, w, h,
+      x: Math.max(0, Math.min(100 - w, preserveCenter ? current.x + (current.w - w) / 2 : current.x)),
+      y: Math.max(0, Math.min(100 - h, preserveCenter ? current.y + (current.h - h) / 2 : current.y)),
+    }));
+  }
   const name = f.kind === "BAR" ? "Barra" : f.kind === "WALL" ? "Pared" : "Texto";
   return (
     <Sheet
@@ -613,20 +649,32 @@ function FixtureSheet({ f, onClose, onSave, onRemove }: { f: Fixture; onClose: (
       onClose={onClose}
       footer={
         <div className="flex flex-wrap gap-2">
-          {f.kind !== "WALL" && (
-            <button type="button" onClick={() => onSave(label.trim().slice(0, 30))} className="p-press flex-1 rounded-2xl bg-[var(--p-brand)] py-3 text-sm font-semibold text-white">
+            <button type="button" onClick={() => onSave({ ...draft, label: label.trim().slice(0, 30) })} className="p-press flex-1 rounded-2xl bg-[var(--p-brand)] py-3 text-sm font-semibold text-white">
               Aplicar
             </button>
-          )}
           <button type="button" onClick={onRemove} className="p-press whitespace-nowrap rounded-2xl px-4 py-3 text-sm font-medium text-[var(--p-accent)] hover:bg-[var(--p-accent-soft)]">
             Quitar {name.toLowerCase()}
           </button>
         </div>
       }
     >
-      {f.kind === "WALL" ? (
-        <p className="text-sm text-[var(--p-muted)]">Arrástrala para moverla y estírala desde la esquina.</p>
-      ) : (
+      {f.kind !== "LABEL" && <div className="mb-4 space-y-3">
+        <div className="grid gap-3">
+          <label className="text-sm font-medium">
+            <span className="flex items-center justify-between">Ancho <span className="tabular-nums">{Number(draft.w.toFixed(1))} %</span></span>
+            <input aria-label="Ancho" type="range" min={1} max={100} step={0.1} value={Number(draft.w.toFixed(1))}
+              onChange={event => dimensions(event.target.valueAsNumber, draft.h)} className="h-9 w-full accent-[var(--p-brand)]" />
+          </label>
+          <label className="text-sm font-medium">
+            <span className="flex items-center justify-between">Alto <span className="tabular-nums">{Number(draft.h.toFixed(1))} %</span></span>
+            <input aria-label="Alto" type="range" min={1} max={100} step={0.1} value={Number(draft.h.toFixed(1))}
+              onChange={event => dimensions(draft.w, event.target.valueAsNumber)} className="h-9 w-full accent-[var(--p-brand)]" />
+          </label>
+        </div>
+        <button type="button" onClick={() => dimensions(draft.h * 0.75, draft.w * 4 / 3, true)}
+          className="min-h-11 rounded-xl bg-[var(--p-brand-soft)] px-3 text-sm font-semibold text-[var(--p-brand)]">Girar 90°</button>
+      </div>}
+      {f.kind !== "WALL" && (
         <label className="block text-[13px] font-medium text-[var(--p-muted)]">
           Texto
           <input value={label} onChange={(e) => setLabel(e.target.value)} maxLength={30} placeholder={f.kind === "BAR" ? "Barra" : "Entrada, Cocina, Baños…"} className="mt-1 w-full rounded-xl border border-[var(--p-line)] px-3 py-2.5 text-sm outline-none focus:border-[var(--p-brand)]" />

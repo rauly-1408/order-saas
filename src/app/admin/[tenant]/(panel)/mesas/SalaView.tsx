@@ -88,10 +88,14 @@ function TableTile({ t, now, selected, dimmed, compact = false, onTap }: { t: Ta
       style={{ left: `${t.posX}%`, top: `${t.posY}%` }}
       className={`p-press absolute aspect-square -translate-x-1/2 -translate-y-1/2 transition-opacity ${compact ? (round ? "min-h-0 w-[min(7%,calc(var(--floor-height,600px)*0.12))] min-w-7 max-w-[80px]" : "min-h-0 w-[min(10%,calc(var(--floor-height,600px)*0.16))] min-w-8 max-w-[120px]") : round ? "w-[7%] min-w-[44px] max-w-[80px]" : "w-[10%] min-w-[56px] max-w-[120px]"} ${dimmed ? "opacity-30" : ""}`}
     >
-      {!round && chairSlots(t.seats).map((c, i) => <Chair key={i} side={c.side} at={c.at} busy={Boolean(o)} />)}
+      {!round && <span className="pointer-events-none absolute inset-0" style={{ rotate: `${t.rotation ?? 0}deg` }}>
+        {chairSlots(t.seats).map((c, i) => <Chair key={i} side={c.side} at={c.at} busy={Boolean(o)} />)}
+      </span>}
       <span
+        style={{ rotate: round ? undefined : `${t.rotation ?? 0}deg` }}
         className={`absolute flex flex-col items-center justify-center overflow-hidden text-center shadow-[0_3px_10px_-3px_rgba(0,0,0,0.3)] ${round ? "inset-0 rounded-full" : "inset-[15%] rounded-xl"} ${surface} ${selected ? "outline outline-[3px] outline-offset-2 outline-[var(--p-ink)]" : ""}`}
       >
+        <span className="flex flex-col items-center" style={{ rotate: round ? undefined : `${-(t.rotation ?? 0)}deg` }}>
         <span className="text-[13px] font-bold leading-none sm:text-base">{t.name}</span>
         {o ? (
           !joined && <span className="mt-0.5 flex items-center gap-0.5 text-[9px] font-semibold leading-none opacity-90 sm:text-[11px]">
@@ -101,6 +105,7 @@ function TableTile({ t, now, selected, dimmed, compact = false, onTap }: { t: Ta
         ) : (
           !round && <span className={`mt-0.5 whitespace-nowrap text-[9px] leading-none text-[var(--p-faint)] sm:text-[11px] ${compact ? "hidden @min-[34rem]/floor:block" : ""}`}>{t.seats} pax</span>
         )}
+        </span>
       </span>
       {!o && t.reservation && (
         <span className="absolute -top-1 left-1/2 z-10 -translate-x-1/2 whitespace-nowrap rounded-full bg-blue-600 px-1.5 py-0.5 text-[9px] font-bold tabular-nums leading-none text-white shadow sm:text-[10px]">📅 {hhmm(t.reservation.at)}</span>
