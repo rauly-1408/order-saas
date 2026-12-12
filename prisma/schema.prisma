@@ -714,6 +714,7 @@ model DiningTable {
   // Plano: posición del centro en % del plano de su zona (null = sin colocar) y forma
   posX      Float?
   posY      Float?
+  rotation  Int        @default(0)
   shape     TableShape @default(SQUARE)
 
   orders       Order[]
