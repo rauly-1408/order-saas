@@ -87,8 +87,13 @@ export async function receiveUberSandbox(request: Request, conf: Config, d: Depe
   const pinned = conf.clientId === "5iq9hzcnlqPsmXohah9vnzrrcF8xRE94" &&
     conf.uberStoreId === "e4aacad4-c83c-4a09-9458-dd0b41527a5b" &&
     conf.internalStoreId === "norapp-uber-sandbox-store";
-  if (env !== "sandbox" && !(pinned && (env === undefined || env === "uber/testing/eats.nora")))
-    return respond(401, "environment_rejected");
+  const environmentAllowed = env === "sandbox" || (pinned && (env === undefined || env === "uber/testing/eats.nora"));
+  if (!environmentAllowed) {
+    // Never log arbitrary header values. Keep production and unknown sources blocked.
+    const label = env && ["production", "prod", "test", "testing", "staging", "uber/testing/eats.nora"].includes(env)
+      ? env : "unrecognized";
+    d.log("environment_" + label + (pinned ? "_pinned" : "_not_pinned"));
+  }
   const header = request.headers.get("x-uber-signature");
   if (!header) return respond(401, "signature_missing");
   const signature = /^(?:sha256=)?([a-f0-9]{64})$/i.exec(header.trim())?.[1];
@@ -99,6 +104,11 @@ export async function receiveUberSandbox(request: Request, conf: Config, d: Depe
   const matches = (key: string) => timingSafeEqual(createHmac("sha256", key).update(body).digest(), Buffer.from(signature, "hex"));
   const primary = matches(conf.signingKey);
   const client = matches(conf.clientSecret);
+  if (!environmentAllowed) {
+    d.log(primary && client ? "blocked_hmac_same_key" : primary ? "blocked_hmac_primary" :
+      client ? "blocked_hmac_client" : "blocked_hmac_mismatch");
+    return respond(401, "environment_rejected");
+  }
   if (!primary && !client) return respond(401, "signature_mismatch");
   let meta: Obj, event: Obj;
   try { event = parse(body); meta = object(event.meta); }
