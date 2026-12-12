@@ -112,12 +112,14 @@ describe("Uber sandbox → Norapp's marketplace route", () => {
   });
 });
 
-it("accepts a sandbox client HMAC and rejects ambiguous signatures", async () => {
+it("rejects OAuth credentials as signing keys and rejects ambiguous signatures", async () => {
   const digest = createHmac("sha256", "fixture-api-secret").update(JSON.stringify(event)).digest("hex");
   expect((await POST(request(event, digest + "," + digest))).status).toBe(401);
   expect((await POST(request(event, digest, "production"))).status).toBe(401);
+  expect((await POST(request(event, digest))).status).toBe(401);
   expect(fetchMock).not.toHaveBeenCalled();
-  expect((await POST(request(event, "sha256=" + digest.toUpperCase(), "SANDBOX"))).status).toBe(200);
+  const valid = createHmac("sha256", key).update(JSON.stringify(event)).digest("hex");
+  expect((await POST(request(event, "sha256=" + valid.toUpperCase(), "SANDBOX"))).status).toBe(200);
   expect(createOrder).toHaveBeenCalledTimes(1);
 });
 
@@ -131,16 +133,16 @@ it("requires a signed, pinned store and matching sandbox API result for other en
   vi.stubEnv("UBER_SANDBOX_UBER_STORE_ID", tenantStore);
   vi.stubEnv("UBER_SANDBOX_NORAPP_STORE_ID", local);
   vi.stubEnv("MARKETPLACE_ORDER_CREDENTIALS", JSON.stringify({ [local]: creds[store] }));
-  for (const env of ["production", "prod", "live", "sandbox,production"]) {
+  for (const env of ["prod", "live", "sandbox,production", "unknown"]) {
     expect((await submit(env)).status).toBe(401);
   }
-  expect((await submit("testing", "0".repeat(64))).status).toBe(401);
-  expect((await POST(request(event, undefined, "testing"))).status).toBe(403);
+  expect((await submit("production", "0".repeat(64))).status).toBe(401);
+  expect((await POST(request(event, undefined, "production"))).status).toBe(403);
   expect(fetchMock).not.toHaveBeenCalled();
-  expect((await submit("testing")).status).toBe(422);
+  expect((await submit("production")).status).toBe(422);
   expect(createOrder).not.toHaveBeenCalled();
   fetchMock.mockResolvedValueOnce(Response.json({ access_token: "fixture-access-token" }))
     .mockResolvedValueOnce(Response.json({ ...details(), store: { id: tenantStore } }));
-  expect((await submit("testing")).status).toBe(200);
+  expect((await submit("production")).status).toBe(200);
   expect(createOrder).toHaveBeenCalledTimes(1);
 });
