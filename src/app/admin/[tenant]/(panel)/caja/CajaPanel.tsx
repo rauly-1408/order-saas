@@ -540,7 +540,7 @@ export default function CajaPanel({ tenant, canSeeTakings, newOrder }: { tenant:
                 const isOpen = openId === o.id;
                 const d = details[o.id];
                 return (
-                  <li key={o.id} className="rounded-2xl bg-[var(--p-surface)] px-3 text-sm shadow-[0_1px_2px_rgba(0,0,0,0.05)] ring-1 ring-black/[0.04]">
+                  <li key={o.id} className={`rounded-2xl bg-[var(--p-surface)] px-3 text-sm shadow-[0_1px_2px_rgba(0,0,0,0.05)] ring-1 ring-black/[0.04] ${isOpen ? "pb-3" : ""}`}>
                     <button type="button" onClick={() => toggle(o)} aria-expanded={isOpen} className={`flex min-h-14 w-full items-center gap-3 py-2 text-left ${cancelled ? "opacity-60" : ""}`}>
                       <span aria-hidden className={`text-[var(--p-muted)] transition-transform ${isOpen ? "rotate-90" : ""}`}>›</span>
                       <span className="min-w-0 flex-1">
@@ -569,7 +569,7 @@ export default function CajaPanel({ tenant, canSeeTakings, newOrder }: { tenant:
                       </span>
                     </button>
                     {isOpen && (
-                      <div className="mb-3 rounded-2xl bg-[var(--p-bg)] p-4">
+                      <div className="rounded-2xl bg-[var(--p-bg)] p-4">
                         {!d ? (
                           <p className="text-center text-sm text-[var(--p-muted)]">Cargando…</p>
                         ) : (
@@ -835,7 +835,7 @@ function ClosingCard({ c, activityUrl, open, onToggle, onPrint, onPrintHere, onP
   const diff = c.differenceCents;
   const shifts = c.shifts ?? [];
   return (
-    <li id={`cierre-${c.id}`} className="rounded-2xl bg-[var(--p-surface)] px-3 text-sm shadow-[0_1px_2px_rgba(0,0,0,0.05)] ring-1 ring-black/[0.04]">
+    <li id={`cierre-${c.id}`} className={`rounded-2xl bg-[var(--p-surface)] px-3 text-sm shadow-[0_1px_2px_rgba(0,0,0,0.05)] ring-1 ring-black/[0.04] ${open ? "pb-3" : ""}`}>
       <button type="button" onClick={onToggle} aria-expanded={open} className="no-print flex min-h-14 w-full items-center gap-3 py-3 text-left">
         <span aria-hidden className={`text-[var(--p-muted)] transition-transform ${open ? "rotate-90" : ""}`}>›</span>
         <span className="min-w-0 flex-1">
@@ -853,7 +853,7 @@ function ClosingCard({ c, activityUrl, open, onToggle, onPrint, onPrintHere, onP
         </span>
       </button>
       {open && (
-        <div className="mb-3 rounded-2xl bg-[var(--p-bg)] p-4">
+        <div className="rounded-2xl bg-[var(--p-bg)] p-4">
           <JourneyActivity url={activityUrl} />
           <p className="mb-3 hidden text-base font-semibold print:block">Cierre del día (Z) · {dayLabel(c.closedAt)}</p>
           {shifts.length > 0 && (
