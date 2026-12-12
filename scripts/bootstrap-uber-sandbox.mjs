@@ -1,9 +1,13 @@
 import { spawnSync } from "node:child_process";
 import { PrismaClient } from "@prisma/client";
 
-if (process.env.VERCEL_ENV !== "preview" ||
-    process.env.VERCEL_GIT_COMMIT_REF !== "uber-sandbox-norapp-orders" ||
-    process.env.UBER_SANDBOX_BOOTSTRAP !== "1") process.exit(0);
+if (process.env.VERCEL_ENV !== "preview") process.exit(0);
+if (process.env.UBER_SANDBOX_BOOTSTRAP !== "1") {
+  console.log("NORAPP sandbox bootstrap skipped: no opt-in in this preview.");
+  process.exit(0);
+}
+if (process.env.VERCEL_GIT_COMMIT_REF && process.env.VERCEL_GIT_COMMIT_REF !== "uber-sandbox-norapp-orders") throw new Error("Wrong branch for sandbox bootstrap");
+console.log("NORAPP sandbox bootstrap opted in.");
 
 const target = new URL(process.env.DATABASE_URL ?? "");
 const expected = "ep-delicate-cake-bhi4drll.c-10.eu-central-1.aws.neon.tech";
