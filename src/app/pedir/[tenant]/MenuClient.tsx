@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 "use client";
 
+import Link from "next/link";
 import { ESTAFETEN_CATEGORIES } from "@/app/lib/estafetenSeo";
 import NoraSelect from "@/app/components/NoraSelect";
 
@@ -709,9 +710,9 @@ export default function MenuClient({ tenant, tenantName, categories: initialCate
             <SearchIcon />
           </button>
           {categoryPageSlug && (
-            <a href="/pedir" className="p-press shrink-0 rounded-full border border-[var(--border)] px-4 py-2.5 text-[14px] font-medium text-[var(--text-secondary)]">
+            <Link href="/pedir" className="p-press shrink-0 rounded-full border border-[var(--border)] px-4 py-2.5 text-[14px] font-medium text-[var(--text-secondary)]">
               {lang === "en" ? "Full menu" : "Carta completa"}
-            </a>
+            </Link>
           )}
           {categories.map((cat) => {
             const isActive = (categoryPageSlug ?? activeCategory) === cat.slug;
