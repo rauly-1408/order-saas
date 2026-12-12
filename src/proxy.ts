@@ -1,4 +1,4 @@
-import { ESTAFETEN_SEO } from "@/app/lib/estafetenSeo";
+import { estafetenCategory, ESTAFETEN_SEO } from "@/app/lib/estafetenSeo";
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { SESSION_COOKIE } from "@/app/lib/session";
@@ -45,10 +45,14 @@ export async function proxy(req: NextRequest) {
       url.pathname = ESTAFETEN_SEO.path;
       return NextResponse.redirect(url, 308);
     }
-    if (pathname === ESTAFETEN_SEO.path) {
+    const segment = pathname.startsWith("/pedir/") ? pathname.slice("/pedir/".length) : "";
+    const category = estafetenCategory(segment);
+    if (pathname === ESTAFETEN_SEO.path || category) {
       const url = req.nextUrl.clone();
       url.pathname = storePath;
-      return NextResponse.rewrite(url);
+      const requestHeaders = new Headers(req.headers);
+      requestHeaders.set("x-estafeten-category", category ? segment : "");
+      return NextResponse.rewrite(url, { request: { headers: requestHeaders } });
     }
   }
 

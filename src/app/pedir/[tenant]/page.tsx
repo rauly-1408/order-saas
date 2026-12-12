@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { ESTAFETEN_CANONICAL, ESTAFETEN_SEO } from "@/app/lib/estafetenSeo";
+import { estafetenCategory, ESTAFETEN_CANONICAL, ESTAFETEN_SEO } from "@/app/lib/estafetenSeo";
 import { notFound } from "next/navigation";
 import MenuClient from "./MenuClient";
 import { loadMenu } from "@/app/lib/menu";
@@ -14,7 +14,13 @@ export const dynamic = "force-dynamic";
 
 export async function generateMetadata({ params }: { params: Promise<{ tenant: string }> }): Promise<Metadata> {
   const { tenant } = await params;
-  return tenant === ESTAFETEN_SEO.slug ? { alternates: { canonical: ESTAFETEN_CANONICAL } } : {};
+  if (tenant !== ESTAFETEN_SEO.slug) return {};
+  const request = await headers();
+  const segment = request.get("x-estafeten-category") ?? "";
+  const category = request.get("host") === new URL(ESTAFETEN_SEO.origin).host ? estafetenCategory(segment) : undefined;
+  return category
+    ? { title: `${category.title} | EstáFetén Granada`, alternates: { canonical: `${ESTAFETEN_CANONICAL}/${segment}` } }
+    : { alternates: { canonical: ESTAFETEN_CANONICAL } };
 }
 
 export default async function PedirPage({
@@ -30,6 +36,9 @@ export default async function PedirPage({
   // Ficha de restaurante para Google (datos estructurados schema.org).
   const h = await headers();
   const origin = `${h.get("x-forwarded-proto") ?? "https"}://${h.get("host") ?? ""}`;
+  const useCategoryPaths = tenant === ESTAFETEN_SEO.slug && h.get("host") === new URL(ESTAFETEN_SEO.origin).host;
+  const category = useCategoryPaths ? estafetenCategory(h.get("x-estafeten-category") ?? "") : undefined;
+  if (category && !menu.categories.some((item) => item.slug === category.slug)) notFound();
   const seo = tenant === ESTAFETEN_SEO.slug ? ESTAFETEN_SEO : null;
   const image = menu.online.shareImageUrl ?? marketing.banners[0]?.url ?? menu.theme.heroImageUrl ?? null;
   const ld = restaurantJsonLd({
@@ -52,6 +61,8 @@ export default async function PedirPage({
       tenant={tenant}
       tenantName={menu.tenant.name}
       categories={menu.categories}
+      categoryPageSlug={category?.slug}
+      useCategoryPaths={useCategoryPaths}
       theme={menu.theme}
       marketing={marketing}
       settings={menu.settings}

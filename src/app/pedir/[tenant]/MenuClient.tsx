@@ -1,5 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 "use client";
+
+import { ESTAFETEN_CATEGORIES } from "@/app/lib/estafetenSeo";
 import NoraSelect from "@/app/components/NoraSelect";
 
 import { mixBg } from "@/app/lib/cssCompat";
@@ -65,6 +67,8 @@ type MenuCategory = {
 type MenuClientProps = {
   tenant: string;
   tenantName: string;
+  categoryPageSlug?: string;
+  useCategoryPaths?: boolean;
   categories: MenuCategory[];
   theme?: TenantTheme;
   marketing?: StorefrontMarketing;
@@ -85,7 +89,7 @@ type MenuClientProps = {
 const euros = (cents: number) =>
   (cents / 100).toLocaleString("es-ES", { style: "currency", currency: "EUR" });
 
-export default function MenuClient({ tenant, tenantName, categories: initialCategories, theme, marketing, settings, store, perks, online, deliveryPartners = [], business, hours, lang = "es", languages = ["es"], stores = [], storeId = null, reservations = false }: MenuClientProps) {
+export default function MenuClient({ tenant, tenantName, categories: initialCategories, categoryPageSlug, useCategoryPaths, theme, marketing, settings, store, perks, online, deliveryPartners = [], business, hours, lang = "es", languages = ["es"], stores = [], storeId = null, reservations = false }: MenuClientProps) {
   const T = ui(lang);
   const router = useRouter();
   const [allCategories, setCategories] = useState(initialCategories);
@@ -130,7 +134,7 @@ export default function MenuClient({ tenant, tenantName, categories: initialCate
     router.refresh();
   }
   const { items, addItem, inc, dec, remove, reprice } = useCart();
-  const [activeCategory, setActiveCategory] = useState(categories[0]?.slug ?? "");
+  const [activeCategory, setActiveCategory] = useState(categoryPageSlug ?? categories[0]?.slug ?? "");
   useEffect(() => {
     if (!categories.some((category) => category.slug === activeCategory)) {
       setActiveCategory(categories[0]?.slug ?? "");
@@ -704,13 +708,21 @@ export default function MenuClient({ tenant, tenantName, categories: initialCate
           >
             <SearchIcon />
           </button>
+          {categoryPageSlug && (
+            <a href="/pedir" className="p-press shrink-0 rounded-full border border-[var(--border)] px-4 py-2.5 text-[14px] font-medium text-[var(--text-secondary)]">
+              {lang === "en" ? "Full menu" : "Carta completa"}
+            </a>
+          )}
           {categories.map((cat) => {
-            const isActive = activeCategory === cat.slug;
+            const isActive = (categoryPageSlug ?? activeCategory) === cat.slug;
+            const publicSegment = useCategoryPaths
+              ? Object.keys(ESTAFETEN_CATEGORIES).find((segment) => ESTAFETEN_CATEGORIES[segment].slug === cat.slug)
+              : undefined;
             return (
               <a
                 key={cat.slug}
                 data-slug={cat.slug}
-                href={`#categoria-${encodeURIComponent(cat.slug)}`}
+                href={publicSegment ? `/pedir/${publicSegment}` : `${categoryPageSlug ? "/pedir" : ""}#categoria-${encodeURIComponent(cat.slug)}`}
                 aria-current={isActive ? "location" : undefined}
                 // Al pasar el ratón se tiñe con el color de la marca (en móvil no hay hover).
                 className={`p-press shrink-0 rounded-full border px-4 py-2.5 text-[14px] transition-colors duration-300 ${
@@ -842,7 +854,7 @@ export default function MenuClient({ tenant, tenantName, categories: initialCate
           </section>
         )}
 
-        {categories.map((cat) => {
+        {categories.filter((cat) => !categoryPageSlug || cat.slug === categoryPageSlug).map((cat) => {
           const combos = cat.products.every((p) => p.isCombo);
           return (
             <section key={cat.slug} id={`categoria-${cat.slug}`} ref={(el) => { sectionRefs.current[cat.slug] = el; }} className="mb-10 scroll-mt-36">
