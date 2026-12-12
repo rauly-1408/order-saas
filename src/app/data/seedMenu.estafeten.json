@@ -206,6 +206,11 @@
           "name": "Boniato",
           "priceDeltaCents": 120,
           "sortOrder": 2
+        },
+        {
+          "name": "Sin guarnición",
+          "priceDeltaCents": 0,
+          "sortOrder": 3
         }
       ]
     },
