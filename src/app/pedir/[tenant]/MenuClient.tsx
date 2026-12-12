@@ -168,6 +168,11 @@ export default function MenuClient({ tenant, tenantName, categories: initialCate
   const navRef = useRef<HTMLDivElement>(null);
   const sectionRefs = useRef<Record<string, HTMLElement | null>>({});
 
+  useEffect(() => {
+    if (!categoryPageSlug) return;
+    sectionRefs.current[categoryPageSlug]?.scrollIntoView({ behavior: "instant", block: "start" });
+  }, [categoryPageSlug]);
+
   // Usar el theme del tenant o los defaults del sistema
   const t = theme ?? SYSTEM_DEFAULT_THEME;
   const cssVars = themeToCssVars(t);
@@ -715,7 +720,7 @@ export default function MenuClient({ tenant, tenantName, categories: initialCate
             </Link>
           )}
           {categories.map((cat) => {
-            const isActive = (categoryPageSlug ?? activeCategory) === cat.slug;
+            const isActive = activeCategory === cat.slug;
             const publicSegment = useCategoryPaths
               ? Object.keys(ESTAFETEN_CATEGORIES).find((segment) => ESTAFETEN_CATEGORIES[segment].slug === cat.slug)
               : undefined;
@@ -724,6 +729,13 @@ export default function MenuClient({ tenant, tenantName, categories: initialCate
                 key={cat.slug}
                 data-slug={cat.slug}
                 href={publicSegment ? `/pedir/${publicSegment}` : `${categoryPageSlug ? "/pedir" : ""}#categoria-${encodeURIComponent(cat.slug)}`}
+                onClick={(event) => {
+                  if (!publicSegment || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+                  event.preventDefault();
+                  const path = `/pedir/${publicSegment}`;
+                  if (window.location.pathname !== path) window.history.pushState(null, "", path + window.location.search);
+                  scrollToCategory(cat.slug);
+                }}
                 aria-current={isActive ? "location" : undefined}
                 // Al pasar el ratón se tiñe con el color de la marca (en móvil no hay hover).
                 className={`p-press shrink-0 rounded-full border px-4 py-2.5 text-[14px] transition-colors duration-300 ${
@@ -855,7 +867,7 @@ export default function MenuClient({ tenant, tenantName, categories: initialCate
           </section>
         )}
 
-        {categories.filter((cat) => !categoryPageSlug || cat.slug === categoryPageSlug).map((cat) => {
+        {categories.map((cat) => {
           const combos = cat.products.every((p) => p.isCombo);
           return (
             <section key={cat.slug} id={`categoria-${cat.slug}`} ref={(el) => { sectionRefs.current[cat.slug] = el; }} className="mb-10 scroll-mt-36">
