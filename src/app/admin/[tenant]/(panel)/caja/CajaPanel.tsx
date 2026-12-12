@@ -620,26 +620,26 @@ export default function CajaPanel({ tenant, canSeeTakings, newOrder }: { tenant:
                               <CashRefundForm tenant={tenant} orderId={o.id} sessionId={open.id} originalCash={Math.max(0, (o.paymentMethod === "CASH" ? o.totalCents : o.cashPartCents) - (o.returnedCashCents ?? 0))} originalOther={Math.max(0, (o.paymentMethod === "CASH" ? 0 : o.totalCents - o.cashPartCents) - (o.returnedOtherCents ?? 0))} onDone={refresh} />
                             )}
                             {d.notes && <p className="mt-2 rounded-xl bg-amber-50 px-3 py-2 text-amber-900">Nota: {d.notes}</p>}
-                            <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+                            <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
                               <p className="text-base font-semibold">Total {euros(o.totalCents)}</p>
-                              <span className="flex flex-wrap gap-2">
+                              <div className="grid auto-rows-fr grid-cols-2 gap-2 sm:flex sm:flex-wrap">
                                 {o.paid && !cancelled && day?.canMethod && (o.paymentMethod === "CASH" || o.paymentMethod === "CARD_TERMINAL" || o.paymentMethod === "BIZUM") && (
-                                  <button type="button" onClick={() => setTicket(o)} className="inline-flex min-h-11 items-center rounded-full bg-black/[0.05] px-4 text-xs font-semibold">
+                                  <button type="button" onClick={() => setTicket(o)} className="inline-flex min-h-11 items-center justify-center rounded-full bg-black/[0.05] px-2 py-1 text-center text-xs font-semibold sm:px-4">
                                     Cambiar cómo pagó
                                   </button>
                                 )}
                                 {o.paid && !cancelled && o.totalCents > 0 && (
-                                  <Link href={`/admin/${tenant}/facturas?pedido=${o.id}`} className="inline-flex min-h-11 items-center rounded-full bg-black/[0.05] px-4 text-xs font-semibold">
+                                  <Link href={`/admin/${tenant}/facturas?pedido=${o.id}`} className="inline-flex min-h-11 items-center justify-center rounded-full bg-black/[0.05] px-2 py-1 text-center text-xs font-semibold sm:px-4">
                                     🧾 Factura
                                   </Link>
                                 )}
-                                <button type="button" onClick={() => printer.print(o.id, "KITCHEN", `#${o.orderNumber}`)} className="inline-flex min-h-11 items-center rounded-full bg-black/[0.05] px-4 text-xs font-semibold">
+                                <button type="button" onClick={() => printer.print(o.id, "KITCHEN", `#${o.orderNumber}`)} className="inline-flex min-h-11 items-center justify-center rounded-full bg-black/[0.05] px-2 py-1 text-center text-xs font-semibold sm:px-4">
                                   🖨 Comanda
                                 </button>
-                                <button type="button" onClick={() => printer.print(o.id, "RECEIPT", `#${o.orderNumber}`)} className="inline-flex min-h-11 items-center rounded-full bg-black/[0.05] px-4 text-xs font-semibold">
+                                <button type="button" onClick={() => printer.print(o.id, "RECEIPT", `#${o.orderNumber}`)} className="inline-flex min-h-11 items-center justify-center rounded-full bg-black/[0.05] px-2 py-1 text-center text-xs font-semibold sm:px-4">
                                   🖨 Ticket
                                 </button>
-                              </span>
+                              </div>
                             </div>
                           </>
                         )}
