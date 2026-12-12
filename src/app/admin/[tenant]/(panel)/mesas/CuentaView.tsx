@@ -445,18 +445,14 @@ export default function CuentaView({ tenant, table, overlay, offlineFreeTables, 
       {/* Móvil: barra fija abajo con el total y botones grandes para el dedo */}
       {!closed && !panel && portal && createPortal(
         <div data-panel-bottom-bar style={STORE_VARS} className="fixed inset-x-0 bottom-0 z-30 border-t border-[var(--p-line)] bg-[var(--p-surface)] px-4 pt-3 pb-[max(12px,env(safe-area-inset-bottom))] text-[var(--p-ink)] shadow-[0_-8px_24px_-12px_rgba(0,0,0,0.2)] lg:left-64 lg:[.menu-mini_&]:left-[4.5rem]">
-          <div className="mx-auto flex max-w-6xl flex-col gap-2.5">
-            <div className="flex items-center gap-3">
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-xs text-[var(--p-muted)]">{summary}</p>
-                <p className="text-2xl font-semibold tabular-nums">{euros(o.totalCents)}</p>
-              </div>
-              {billBtn("min-h-14 shrink-0 px-4 text-base", o.billRequestedAt ? "Repetir cuenta" : "Pedir cuenta")}
+          <div className="mx-auto grid max-w-6xl grid-cols-2 items-center gap-2.5">
+            <div className="min-w-0">
+              <p className="truncate text-xs text-[var(--p-muted)]">{summary}</p>
+              <p className="text-2xl font-semibold tabular-nums">{euros(o.totalCents)}</p>
             </div>
-            <div className="grid grid-cols-2 gap-2.5">
-              {roundBtn("min-h-16 px-3 text-lg")}
-              {payBtn("min-h-16 px-3 text-lg")}
-            </div>
+            {billBtn("min-h-14 min-w-0 px-3 text-base", o.billRequestedAt ? "Repetir cuenta" : "Pedir cuenta")}
+            {roundBtn("min-h-16 px-3 text-lg")}
+            {payBtn("min-h-16 px-3 text-lg")}
           </div>
         </div>,
         portal
