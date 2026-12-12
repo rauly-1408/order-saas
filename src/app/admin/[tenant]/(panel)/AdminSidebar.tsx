@@ -251,7 +251,8 @@ export default function AdminSidebar({
   const currentPath = usePathname();
   const pathname = currentPath === "/manager" ? `/admin/${tenant}/home` : currentPath;
   const router = useRouter();
-  const nav = buildNav(tenant).filter((item) => (canManage || !item.managerOnly) && (seesTakings || !item.takingsOnly) && (!item.area || areas[item.area]));
+  const sections = buildNav(tenant);
+  const nav = sections.filter((item) => (canManage || !item.managerOnly) && (seesTakings || !item.takingsOnly) && (!item.area || areas[item.area]));
   const [open, setOpen] = useState(false);
   const [menu, setMenu] = useState(false);
   const mini = useSyncExternalStore(subscribeMini, readMini, () => false);
@@ -314,7 +315,83 @@ export default function AdminSidebar({
   // Configuración va a pantalla completa (como Shopify): sin barra lateral.
   const inSettings = pathname.startsWith(`/admin/${tenant}/configuracion`);
 
-  const isActive = (item: NavItem) => (item.exact ? pathname === item.href : pathname.startsWith(item.href));
+  const isActive = (item: NavItem) => pathname === item.href || (!item.exact && pathname.startsWith(item.href + "/"));
+  const base = `/admin/${tenant}`;
+  const pageTitle = pathname === `${base}/pedidos/telefono` ? "Pedido telefónico"
+    : pathname === `${base}/personalizacion` ? "Personalización"
+    : pathname === `${base}/cuenta` ? "Mi cuenta"
+    : pathname === `${base}/ayuda` ? "Ayuda"
+    : sections.find(isActive)?.label ?? "Inicio";
+
+  const mobileToggle = useRef<HTMLButtonElement>(null);
+  const mobileClose = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (inSettings) return;
+    const mobile = window.matchMedia("(width < 64rem)");
+    let gesture: { x: number; y: number; id: number } | null = null;
+
+    function start(event: TouchEvent) {
+      gesture = null;
+      if (!mobile.matches || event.touches.length !== 1) return;
+      const touch = event.touches[0];
+      const target = event.target instanceof Element ? event.target : null;
+      if (open ? !target?.closest("#panel-navigation") : touch.clientX > 28) return;
+      if (target?.closest("input, textarea, select, [contenteditable], [role=slider]")) return;
+      gesture = { x: touch.clientX, y: touch.clientY, id: touch.identifier };
+    }
+
+    function move(event: TouchEvent) {
+      if (!gesture) return;
+      const touch = event.touches[0];
+      if (event.touches.length !== 1 || touch.identifier !== gesture.id ||
+        Math.abs(touch.clientY - gesture.y) > 24 && Math.abs(touch.clientY - gesture.y) > Math.abs(touch.clientX - gesture.x)) {
+        gesture = null;
+      }
+    }
+
+    function end(event: TouchEvent) {
+      const touch = Array.from(event.changedTouches).find((point) => point.identifier === gesture?.id);
+      if (gesture && touch && mobile.matches) {
+        const distance = (touch.clientX - gesture.x) * (open ? -1 : 1);
+        if (distance >= 64 && distance > Math.abs(touch.clientY - gesture.y) * 1.6) {
+          setOpen(!open);
+          if (open) mobileToggle.current?.focus({ preventScroll: true });
+        }
+      }
+      gesture = null;
+    }
+
+    function cancel() {
+      gesture = null;
+    }
+
+    function keydown(event: KeyboardEvent) {
+      if (event.key === "Escape" && open && !menu && mobile.matches) {
+        setOpen(false);
+        mobileToggle.current?.focus({ preventScroll: true });
+      }
+    }
+
+    window.addEventListener("touchstart", start, { passive: true });
+    window.addEventListener("touchmove", move, { passive: true });
+    window.addEventListener("touchend", end, { passive: true });
+    window.addEventListener("touchcancel", cancel);
+    window.addEventListener("keydown", keydown);
+    return () => {
+      window.removeEventListener("touchstart", start);
+      window.removeEventListener("touchmove", move);
+      window.removeEventListener("touchend", end);
+      window.removeEventListener("touchcancel", cancel);
+      window.removeEventListener("keydown", keydown);
+    };
+  }, [inSettings, open, menu]);
+
+  useEffect(() => {
+    if (open && !inSettings && window.matchMedia("(width < 64rem)").matches) {
+      mobileClose.current?.focus({ preventScroll: true });
+    }
+  }, [inSettings, open]);
 
   const brandMark = logoUrl ? (
     // eslint-disable-next-line @next/next/no-img-element
@@ -350,23 +427,28 @@ export default function AdminSidebar({
           <button type="button" onClick={() => setNueva(null)} aria-label="Cerrar el aviso" className="shrink-0 rounded-full px-2 py-1 text-sm text-[var(--p-muted)] hover:bg-black/[0.05]">✕</button>
         </div>
       )}
-      {/* Móvil: barra superior translúcida con botón de menú */}
+      {/* Móvil: acceso al menú y referencia de la sección actual. */}
       <div className="panel-mobile-bar p-glass fixed inset-x-0 top-0 z-40 flex h-14 items-center gap-3 border-b border-[var(--p-line)] px-4 lg:hidden">
-        <button onClick={() => setOpen(true)} aria-label={anyBadge ? "Abrir menú (hay avisos)" : "Abrir menú"} className="p-press relative flex h-9 w-9 items-center justify-center rounded-full text-[var(--p-ink)] hover:bg-black/5">
+        <button ref={mobileToggle} type="button" onClick={() => setOpen(true)} aria-expanded={open} aria-controls="panel-navigation" aria-label={anyBadge ? "Abrir menú (hay avisos)" : "Abrir menú"} className="p-press relative flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-white/10 ring-1 ring-inset ring-white/15">
           {anyBadge && <span aria-hidden className="absolute right-1 top-1 h-2.5 w-2.5 rounded-full bg-[var(--p-accent)] ring-2 ring-white" />}
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden>
-            <path d="M4 7h16M4 12h16M4 17h16" />
+            <path d="M4 8h16M4 15h11" />
           </svg>
         </button>
-        <span className="min-w-0 flex-1 truncate text-[15px] font-semibold">{tenantName}</span>
+        <div className="min-w-0 flex-1">
+          <div className="truncate text-[15px] font-semibold leading-tight">{pageTitle}</div>
+          <div className="truncate text-xs leading-tight text-[var(--nav-muted)]">{tenantName}</div>
+        </div>
       </div>
 
-      {open && <button aria-label="Cerrar menú" onClick={() => setOpen(false)} className="fixed inset-0 z-40 bg-black/25 backdrop-blur-[2px] lg:hidden" />}
+      {open && <button type="button" tabIndex={-1} aria-label="Cerrar menú tocando fuera" onClick={() => { setOpen(false); mobileToggle.current?.focus({ preventScroll: true }); }} className="fixed inset-0 z-40 bg-black/25 backdrop-blur-[2px] lg:hidden" />}
 
       {/* Escritorio: barra fija. Móvil: panel deslizante. */}
       <aside
-        className={`panel-navigation p-glass fixed inset-y-0 left-0 z-50 flex h-screen w-64 min-w-64 flex-col border-r border-[var(--p-line)] transition-[transform,width,min-width] duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] lg:sticky lg:top-0 lg:z-auto lg:translate-x-0 ${
-          open ? "translate-x-0" : "-translate-x-full"
+        id="panel-navigation"
+        aria-label="Menú del panel"
+        className={`panel-navigation p-glass fixed inset-y-0 left-0 z-50 flex h-screen w-64 min-w-64 flex-col border-r border-[var(--p-line)] transition-[transform,width,min-width,visibility] duration-500 motion-reduce:transition-none ease-[cubic-bezier(0.16,1,0.3,1)] lg:sticky lg:top-0 lg:z-auto lg:translate-x-0 ${
+          open ? "translate-x-0" : "-translate-x-full max-lg:invisible"
         } ${mini ? "side-mini" : ""}`}
         onFocus={(e) => showTip(e.target)}
         onBlur={() => setTip(null)}
@@ -395,6 +477,11 @@ export default function AdminSidebar({
           </div>
         )}
         </div>
+        <button ref={mobileClose} type="button" aria-label="Cerrar menú" onClick={() => { setOpen(false); mobileToggle.current?.focus({ preventScroll: true }); }} className="p-press mt-3 mr-3 flex size-11 shrink-0 items-center justify-center rounded-2xl bg-white/10 lg:hidden">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden>
+            <path d="m14 6-6 6 6 6" />
+          </svg>
+        </button>
         {/* Plegar o desplegar el menú (solo en pantallas grandes) */}
         <button
           type="button"
