@@ -1,0 +1,117 @@
+import { readFile } from "node:fs/promises";
+import { PrismaClient } from "@prisma/client";
+
+const branch = "uber-sandbox-basic-validation";
+const clientId = "5iq9hzcnlqPsmXohah9vnzrrcF8xRE94";
+const uberStore = "e4aacad4-c83c-4a09-9458-dd0b41527a5b";
+const norappStore = "norapp-uber-sandbox-store";
+const eats = `/v1/eats/stores/${uberStore}/pos_data`;
+const delivery = `/v1/delivery/store/${uberStore}`;
+const menu = `/v2/eats/stores/${uberStore}/menus`;
+const orderIdPattern = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
+
+const operations = {
+  "eats-stores": ["GET", "/v1/eats/stores"],
+  "delivery-stores": ["GET", "/v1/delivery/stores"],
+  "store": ["GET", delivery],
+  "pos-get": ["GET", eats],
+  "pos-link": ["POST", eats, true],
+  "pos-patch": ["PATCH", eats, true],
+  "pos-unlink": ["DELETE", eats],
+  menu: ["PUT", menu, true],
+  item: ["POST", (id) => `${menu}/items/${encodeURIComponent(id)}`, true],
+  status: ["GET", delivery + "/status"],
+  "set-status": ["POST", delivery + "/update-store-status", true],
+  "eats-order": ["GET", (id) => `/v2/eats/order/${id}`],
+  "delivery-order": ["GET", (id) => `/v1/delivery/order/${id}`],
+  "accept-pos": ["POST", (id) => `/v1/eats/orders/${id}/accept_pos_order`, true],
+  ...Object.fromEntries(["accept", "deny", "cancel", "ready"].map((action) => [
+    action, ["POST", (id) => `/v1/delivery/order/${id}/${action}`, false],
+  ])),
+};
+
+class ValidationError extends Error {}
+
+async function main() {
+  const [operation, scope, id = "-", file = "-"] = process.argv.slice(2);
+  if (!Object.hasOwn(operations, operation) || !/^[a-z][a-z0-9_.]*(?: [a-z][a-z0-9_.]*)*$/.test(scope ?? "")) {
+    throw new ValidationError("Usage: node scripts/validate-uber-sandbox.mjs OPERATION 'DOCUMENTED_SCOPE' [ID|-] [JSON_FILE|-]");
+  }
+  const [method, path, needsBody] = operations[operation];
+  const orderOperation = typeof path === "function" && operation !== "item";
+  if ((orderOperation && !orderIdPattern.test(id)) || (operation === "item" && !/^[a-zA-Z0-9._:-]{1,128}$/.test(id))) {
+    throw new ValidationError("Missing or invalid sandbox order/item ID");
+  }
+  const env = process.env;
+  if (env.VERCEL_ENV === "production" || env.UBER_SANDBOX_VALIDATION_BRANCH !== branch ||
+      env.UBER_SANDBOX_CLIENT_ID !== clientId || env.UBER_SANDBOX_UBER_STORE_ID !== uberStore ||
+      env.UBER_SANDBOX_NORAPP_STORE_ID !== norappStore || !env.UBER_SANDBOX_CLIENT_SECRET ||
+      !env.UBER_SANDBOX_EXPECTED_DB_HOST || new URL(env.DATABASE_URL).hostname !== env.UBER_SANDBOX_EXPECTED_DB_HOST) {
+    throw new ValidationError("Sandbox identity or database configuration mismatch");
+  }
+  if (method !== "GET" && env.UBER_SANDBOX_CONFIRM_WRITE !== uberStore) {
+    throw new ValidationError("Confirm this write using UBER_SANDBOX_CONFIRM_WRITE with the sandbox store ID");
+  }
+  if (needsBody && file === "-") throw new ValidationError("A documented JSON payload file is required");
+  if ((method === "GET" || method === "DELETE") && file !== "-") throw new ValidationError("This operation takes no body");
+  const body = file === "-" ? undefined : JSON.parse(await readFile(file, "utf8"));
+  if (body !== undefined && (!body || typeof body !== "object" || Array.isArray(body))) {
+    throw new ValidationError("The JSON payload must be an object");
+  }
+  // The exact field for the 0.1 contract must be confirmed before a relink.
+  // Never run an unlink when the corresponding relink has not been preflighted.
+  if (operation === "pos-unlink" && env.UBER_SANDBOX_RELINK_VERIFIED !== "0.1") {
+    throw new ValidationError("Unlink blocked until the 0.1 relink contract and permissions have been verified");
+  }
+
+  const prisma = new PrismaClient();
+  try {
+    const tenants = await prisma.tenant.findMany({ take: 2, select: { id: true, slug: true } });
+    if (tenants.length !== 1 || tenants[0].slug !== "norapp-sandbox" || !await prisma.store.findFirst({
+      where: { id: norappStore, tenantId: tenants[0].id, active: true }, select: { id: true },
+    })) throw new ValidationError("Isolated NORAPP Sandbox tenant and store could not be verified");
+    const settings = JSON.parse(env.MARKETPLACE_ORDER_CREDENTIALS ?? "{}");
+    if (settings[norappStore]?.UBER_EATS?.printKitchen !== false) throw new ValidationError("Physical printing is not explicitly disabled");
+  } finally {
+    await prisma.$disconnect();
+  }
+
+  const request = (url, init) => fetch(url, { ...init, redirect: "error", signal: AbortSignal.timeout(10_000) });
+  const result = await request("https://sandbox-login.uber.com/oauth/v2/token", {
+    method: "POST",
+    body: new URLSearchParams({ client_id: clientId, client_secret: env.UBER_SANDBOX_CLIENT_SECRET, grant_type: "client_credentials", scope }),
+  });
+  const evidence = (stage, response) => console.log(JSON.stringify({
+    time: new Date().toISOString(), operation, stage, status: response.status, storeId: uberStore,
+    ...(orderOperation ? { orderId: id } : {}),
+  }));
+  evidence("oauth", result);
+  if (!result.ok) throw new ValidationError("Sandbox OAuth rejected the requested scope or credentials");
+  const { access_token: bearer } = await result.json();
+  if (typeof bearer !== "string" || !bearer) throw new ValidationError("Sandbox OAuth response has no access token");
+
+  async function call(pathname, verb = "GET", data, stage = "api") {
+    const response = await request("https://test-api.uber.com" + pathname, {
+      method: verb, headers: { authorization: `Bearer ${bearer}`, "content-type": "application/json" },
+      body: data === undefined ? undefined : JSON.stringify(data),
+    });
+    evidence(stage, response);
+    if (!response.ok) throw new ValidationError(`Uber sandbox ${stage} failed with HTTP ${response.status}`);
+    const value = await response.text();
+    return value ? JSON.parse(value) : null;
+  }
+
+  if (method !== "GET") {
+    const identity = await call(orderOperation ? `/v2/eats/order/${id}` : delivery, "GET", undefined, "identity");
+    if (orderOperation ? identity?.id !== id || identity?.store?.id !== uberStore || identity?.brand !== "UBER_EATS"
+      : (identity?.store_id ?? identity?.id) !== uberStore) {
+      throw new ValidationError("Uber sandbox resource identity mismatch");
+    }
+  }
+  await call(typeof path === "function" ? path(id) : path, method, body);
+}
+
+main().catch((error) => {
+  console.error(error instanceof ValidationError ? error.message : "Sandbox validation stopped before completion. Check the last recorded stage.");
+  process.exitCode = 1;
+});

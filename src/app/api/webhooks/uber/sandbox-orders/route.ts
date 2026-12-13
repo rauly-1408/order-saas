@@ -13,6 +13,9 @@ export async function POST(request: Request) {
       !UBER_SANDBOX_SIGNING_KEY || !UBER_SANDBOX_CLIENT_ID || !UBER_SANDBOX_CLIENT_SECRET ||
       !UBER_SANDBOX_UBER_STORE_ID || !UBER_SANDBOX_NORAPP_STORE_ID || !UBER_SANDBOX_EXPECTED_DB_HOST ||
       !DATABASE_URL || !MARKETPLACE_ORDER_CREDENTIALS) return new Response(null, { status: 404 });
+  if (UBER_SANDBOX_CLIENT_ID !== "5iq9hzcnlqPsmXohah9vnzrrcF8xRE94" ||
+      UBER_SANDBOX_UBER_STORE_ID !== "e4aacad4-c83c-4a09-9458-dd0b41527a5b" ||
+      UBER_SANDBOX_NORAPP_STORE_ID !== "norapp-uber-sandbox-store") return new Response(null, { status: 404 });
   let internalToken: string;
   try {
     if (new URL(DATABASE_URL).hostname !== UBER_SANDBOX_EXPECTED_DB_HOST) return new Response(null, { status: 404 });
@@ -35,6 +38,14 @@ export async function POST(request: Request) {
       method: "POST", headers: { authorization: `Bearer ${c.internalToken}`, "content-type": "application/json" },
       body: JSON.stringify(order),
     }), { params: Promise.resolve({ storeId: c.internalStoreId, source: "UBER_EATS" }) }),
+    recordStoreEvent: async ({ eventId, eventType, uberStoreId }) => {
+      const inserted = await prisma.$executeRaw`
+        INSERT INTO "UberSandboxStoreEvent" ("eventId", "eventType", "uberStoreId")
+        VALUES (${eventId}, ${eventType}, ${uberStoreId})
+        ON CONFLICT ("eventId") DO NOTHING
+      `;
+      return inserted === 1;
+    },
     log: (reason, status, eventId, orderId) => console.info("Uber Eats sandbox webhook", { reason, status, eventId, orderId }),
   });
 }
