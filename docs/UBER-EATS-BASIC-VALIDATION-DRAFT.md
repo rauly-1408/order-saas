@@ -10,5 +10,7 @@ Could you confirm the OAuth grants enabled for the NORAPP TEST APP for each endp
 
 Please keep this case open while we complete the sandbox checks. This request is for validation only. Please leave the live EstáFetén Arabial store and its tablet unchanged.
 
+We also compared order 407D9 in both interfaces on December 13. Uber Eats Orders showed “Not accepted,” while NORAPP Sandbox showed “Delivered” locally. This confirms that webhook receipt passed and that acceptance and lifecycle synchronization still need separate sandbox validation on a new order. The status comparison was made in the interfaces, without a new API response.
+
 Thank you,
 Rauly Valenzuela
