@@ -1865,4 +1865,6 @@ model UberSandboxStoreEvent {
   eventType   String
   uberStoreId String
   receivedAt  DateTime @default(now())
+  processedAt DateTime?
+  responseStatus Int?
 }
