@@ -6,6 +6,7 @@ type Dependencies = {
   fetch: typeof fetch;
   isSandboxStore: (id: string) => Promise<boolean>;
   ingest: (order: unknown, config: Config) => Promise<Response>;
+  recordStoreEvent?: (event: { eventId: string; eventType: string; uberStoreId: string }) => Promise<boolean>;
   log: (reason: string, code?: number, eventId?: string, orderId?: string) => void;
 };
 const uuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
@@ -82,19 +83,8 @@ export async function receiveUberSandbox(request: Request, conf: Config, d: Depe
     d.log(reason, status, eventId, orderId);
     return new Response(null, { status });
   };
-  const env = request.headers.get("x-environment")?.trim().toLowerCase();
-  // X-Environment is not part of Uber's body HMAC. For nonstandard test
-  // labels require the pinned app/store, a signed store ID and a matching
-  // order read from test-api. Never follow the event's resource_href.
-  const pinned = conf.clientId === "5iq9hzcnlqPsmXohah9vnzrrcF8xRE94" &&
-    conf.uberStoreId === "e4aacad4-c83c-4a09-9458-dd0b41527a5b" &&
-    conf.internalStoreId === "norapp-uber-sandbox-store";
-  // The TEST APP delivered 71585 with the literal "production" header.
-  // Never select credentials or API hosts from that unsigned header.
-  const extended = env !== "sandbox";
-  if (extended && (!pinned || (env !== undefined &&
-      !["production", "testing", "test", "uber/testing/eats.nora"].includes(env))))
-    return respond(401, "environment_rejected");
+  // Uber can label a sandbox delivery "production". The route pins the app,
+  // store and database and all authenticated calls use the sandbox hosts.
   const header = request.headers.get("x-uber-signature");
   if (!header) return respond(401, "signature_missing");
   const signature = /^(?:sha256=)?([a-f0-9]{64})$/i.exec(header.trim())?.[1];
@@ -107,13 +97,29 @@ export async function receiveUberSandbox(request: Request, conf: Config, d: Depe
   // Verified on a real delivery: only the primary webhook signing key
   // authenticates notifications. The client secret is OAuth-only.
   if (!primary) return respond(401, "signature_mismatch");
-  if (extended) d.log("pinned_sandbox_requires_order_lookup");
   let meta: Obj, event: Obj;
   try { event = parse(body); meta = object(event.meta); }
   catch { return respond(400, "notification_invalid"); }
-  if (meta.user_id !== conf.uberStoreId) return respond(403, "sandbox_store_mismatch");
-  if (event.event_type !== "orders.notification") return respond(200, "other_signed_event_ignored");
   const eventId = event.event_id;
+  const eventType = event.event_type;
+  const storeEvent = typeof eventType === "string" && [
+    "store.provisioned", "store.deprovisioned", "store.menu_refresh_request", "store.status.changed",
+  ].includes(eventType);
+  const eventStoreId = meta.user_id ?? (storeEvent ? meta.resource_id : undefined);
+  if (eventStoreId !== conf.uberStoreId) return respond(403, "sandbox_store_mismatch");
+  if (storeEvent) {
+    if (typeof eventId !== "string" || !eventKey.test(eventId)) return respond(400, "notification_ids_invalid");
+    try {
+      if (!d.recordStoreEvent || !await d.isSandboxStore(conf.internalStoreId)) {
+        return respond(503, "internal_sandbox_store_not_ready", eventId);
+      }
+      const inserted = await d.recordStoreEvent({ eventId, eventType, uberStoreId: conf.uberStoreId });
+      return respond(200, inserted ? "sandbox_store_event_recorded" : "sandbox_store_event_already_exists", eventId);
+    } catch {
+      return respond(503, "sandbox_store_event_record_failed", eventId);
+    }
+  }
+  if (eventType !== "orders.notification") return respond(200, "other_signed_event_ignored");
   const orderId = meta.resource_id;
   if (typeof eventId !== "string" || !eventKey.test(eventId) || typeof orderId !== "string" || !uuid.test(orderId)) return respond(400, "notification_ids_invalid");
   d.log("signature_verified_primary", undefined, eventId, orderId);
