@@ -16,18 +16,18 @@
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.135.0",
-    "@prisma/client": "^6.19.2",
-    "@sentry/nextjs": "^11.8.0",
-    "@vercel/blob": "2.8.0",
+    "@prisma/client": "6.19.3",
+    "@sentry/nextjs": "^11.27.0",
+    "@vercel/blob": "2.9.0",
     "jose": "^5.9.6",
     "lucide-react": "1.55.0",
-    "next": "16.1.3",
-    "node-forge": "^1.3.1",
-    "prisma": "^6.19.2",
+    "next": "16.5.1",
+    "node-forge": "^1.4.5",
+    "prisma": "6.19.3",
     "qrcode": "^1.5.4",
     "react": "19.2.3",
     "react-dom": "19.2.3",
-    "sharp": "^0.34.5",
+    "sharp": "^0.35.6",
     "web-push": "^3.6.7",
     "zustand": "^5.0.10"
   },
@@ -40,11 +40,26 @@
     "@types/react-dom": "^19",
     "@types/web-push": "^3.6.4",
     "eslint": "^9",
-    "eslint-config-next": "16.1.3",
+    "eslint-config-next": "16.5.1",
     "tailwindcss": "^4",
     "ts-node": "^10.9.2",
     "typescript": "^5.9.3",
     "vite": "^8.3.5",
     "vitest": "^5.0.5"
+  },
+  "overrides": {
+    "execa@5.1.1": {
+      "cross-spawn": "7.1.2"
+    },
+    "@vercel/cli-config": {
+      "zod": "4.6.7"
+    },
+    "@anthropic-ai/sdk": {
+      "zod": "4.6.7"
+    },
+    "@prisma/config": {
+      "effect": "3.22.6",
+      "deepmerge-ts": "8.0.2"
+    }
   }
 }
