@@ -8,6 +8,7 @@ import RoundComposer from "./RoundComposer";
 import { OUTBOX_SENT, loadLocal, pendingList, saveLocal, sendOrQueue, subscribe } from "../outbox";
 import { applyQueue, isOffline, planKey } from "./offline";
 import SalaView from "./SalaView";
+import { FIXTURE_FORMS, FIXTURE_NAMES, fixtureCorner, MONTECRISTO_ZONE, type FixtureForm } from "@/app/lib/floorPlanDesign";
 import { Sheet, Stepper, hhmm, post, type Fixture, type MapData, type Shape, type Table, type TableCombo } from "./shared";
 
 // Mesas: el plano de la sala por zonas (Interior, Terraza, Barra…). Libre en
@@ -44,6 +45,7 @@ export default function MesasClient({ tenant, userId }: { tenant: string; userId
   const [opening, setOpening] = useState<Table | null>(null);
   const [editing, setEditing] = useState(false);
   const [adding, setAdding] = useState(false);
+  const [applyingPreset, setApplyingPreset] = useState(false);
   const [editTable, setEditTable] = useState<Table | null>(null);
   const [zoneSheet, setZoneSheet] = useState<"new" | string | null>(null); // nueva zona o la que se edita
   const [combosOpen, setCombosOpen] = useState(false); // combinaciones de mesas para reservas
@@ -234,6 +236,25 @@ export default function MesasClient({ tenant, userId }: { tenant: string; userId
                   <p className="mx-auto mt-1 max-w-md text-sm text-[var(--p-muted)]">
                     {currentZone ? "Crea las mesas de esta zona y colócalas en el plano arrastrándolas." : "El plano está vacío. Agrega una zona o crea las primeras mesas."}
                   </p>
+                  {tenant === "montecristo" && data.storeId && data.tables.length === 0 && !Object.values(data.fixtures).some((items) => items.length > 0) && (
+                    <button type="button" disabled={applyingPreset} className="p-press mr-2 mt-5 rounded-full bg-[var(--p-brand-soft)] px-5 py-2.5 text-sm font-semibold text-[var(--p-brand)]"
+                      onClick={async () => {
+                        if (!await ask("¿Crear el plano de Montecristo con 15 taburetes y 15 mesas?", { confirm: "Crear plano" })) return;
+                        setApplyingPreset(true);
+                        try {
+                          await post(api, { action: "montecristoPlan", storeId: data.storeId });
+                          setZone(MONTECRISTO_ZONE);
+                          setNotice("Plano de Montecristo creado.");
+                          await load();
+                        } catch (e) {
+                          setError(e instanceof Error ? e.message : "No se pudo crear el plano");
+                        } finally {
+                          setApplyingPreset(false);
+                        }
+                      }}>
+                      {applyingPreset ? "Creando plano…" : "Crear plano de Montecristo"}
+                    </button>
+                  )}
                   <button type="button" onClick={() => setAdding(true)} className="p-press mt-5 rounded-full bg-[var(--p-brand)] px-5 py-2.5 text-sm font-semibold text-white">
                     Crear mesas{currentZone ? ` en ${currentZone}` : ""}
                   </button>
@@ -417,7 +438,9 @@ const isTall = (f: Fixture) => f.h * 3 > f.w * 4 * 1.5;
 const FIXTURE_NEW: Record<Fixture["kind"], Omit<Fixture, "id">> = {
   BAR: { kind: "BAR", x: 30, y: 70, w: 35, h: 8, label: "Barra" },
   WALL: { kind: "WALL", x: 5, y: 50, w: 30, h: 1.5, label: "" },
-  LABEL: { kind: "LABEL", x: 40, y: 90, w: 20, h: 6, label: "Entrada" },
+  LABEL: { kind: "LABEL", x: 40, y: 90, w: 20, h: 6, label: "Texto" },
+  DOOR: { kind: "DOOR", x: 5, y: 60, w: 12, h: 8, label: "Puerta", form: "RECTANGLE" },
+  BATHROOM: { kind: "BATHROOM", x: 75, y: 5, w: 20, h: 12, label: "Baño", form: "RECTANGLE" },
 };
 
 type Drag = { kind: "table" | "move" | "resize"; id: string; startX: number; startY: number; moved: boolean; orig?: Fixture };
@@ -532,6 +555,8 @@ function PlanEditor({ tables, fixtures, zone, storeId, api, onSaved, onTapTable,
         <button type="button" onClick={() => addFixture("LABEL")} className="p-press rounded-full bg-[var(--p-surface)] px-4 py-2 text-sm font-semibold shadow-[0_1px_2px_rgba(0,0,0,0.05)]">
           + Texto
         </button>
+        {(["DOOR", "BATHROOM"] as const).map(kind => <button key={kind} type="button" onClick={() => addFixture(kind)}
+          className="p-press rounded-full bg-[var(--p-surface)] px-4 py-2 text-sm font-semibold shadow-[0_1px_2px_rgba(0,0,0,0.05)]">+ {FIXTURE_NAMES[kind]}</button>)}
         <button type="button" onClick={save} disabled={!dirty || saving} className="p-press ml-auto rounded-full bg-[var(--p-brand)] px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">
           {saving ? "Guardando…" : "Guardar plano"}
         </button>
@@ -544,16 +569,16 @@ function PlanEditor({ tables, fixtures, zone, storeId, api, onSaved, onTapTable,
             <option value="">Selecciona un elemento</option>
             {tables.length > 0 && <optgroup label="Mesas">{tables.map(t => <option key={t.id} value={t.id}>Mesa {t.name}</option>)}</optgroup>}
             {fx.length > 0 && <optgroup label="Elementos">{fx.map((f, index) => <option key={f.id} value={f.id}>
-              {f.kind === "WALL" ? `Pared ${index + 1}` : f.label || (f.kind === "BAR" ? "Barra" : "Texto")}
+              {f.kind === "WALL" ? `Pared ${index + 1}` : f.label || FIXTURE_NAMES[f.kind]}
             </option>)}</optgroup>}
           </NoraSelect>
         </div>
-        {selectedTable?.shape === "SQUARE" && <button type="button" className="min-h-11 rounded-xl bg-[var(--p-brand-soft)] px-3 text-sm font-semibold text-[var(--p-brand)]" onClick={() => {
+        {selectedTable && selectedTable.shape !== "ROUND" && <button type="button" className="min-h-11 rounded-xl bg-[var(--p-brand-soft)] px-3 text-sm font-semibold text-[var(--p-brand)]" onClick={() => {
           setRotations(current => ({ ...current, [selectedTable.id]: ((current[selectedTable.id] ?? selectedTable.rotation ?? 0) + 45) % 360 }));
           setMoved(true);
         }}>Girar 45°</button>}
         {selectedTable && <button type="button" className="min-h-11 px-2 text-sm font-semibold" onClick={() => onTapTable(selectedTable)}>Editar mesa</button>}
-        {selectedFixture && <button type="button" className="min-h-11 px-2 text-sm font-semibold" onClick={() => setEditFx(selectedFixture)}>{selectedFixture.kind === "LABEL" ? "Editar texto" : "Medidas y giro"}</button>}
+        {selectedFixture && <button type="button" className="min-h-11 px-2 text-sm font-semibold" onClick={() => setEditFx(selectedFixture)}>Editar elemento</button>}
       </div>
       {msg && <p className="mb-2 text-sm text-[var(--p-muted)]" role="status">{msg}</p>}
       <div className="-mx-4 overflow-x-auto px-4 pb-2 sm:mx-0 sm:px-0">
@@ -562,23 +587,23 @@ function PlanEditor({ tables, fixtures, zone, storeId, api, onSaved, onTapTable,
         onPointerMove={move}
         onPointerUp={end}
         onPointerCancel={() => (drag.current = null)}
-        className="relative mx-auto aspect-[4/3] w-full min-w-0 overflow-hidden rounded-3xl bg-[var(--p-surface)] shadow-[0_1px_2px_rgba(0,0,0,0.04)] [background-image:radial-gradient(rgba(0,0,0,0.08)_1px,transparent_1px)] [background-size:24px_24px] lg:max-w-[calc((100vh-19rem)*4/3)]"
+        className={`relative mx-auto aspect-[4/3] w-full ${tables.length >= 24 ? "min-w-[670px]" : "min-w-0"} overflow-hidden rounded-3xl bg-[var(--p-surface)] shadow-[0_1px_2px_rgba(0,0,0,0.04)] [background-image:radial-gradient(rgba(0,0,0,0.08)_1px,transparent_1px)] [background-size:24px_24px] lg:max-w-[calc((100vh-19rem)*4/3)]`}
       >
         {fx.map((f) => (
           <div
             key={f.id}
             role="button"
             tabIndex={0}
-            aria-label={`${f.kind === "BAR" ? "Barra" : f.kind === "WALL" ? "Pared" : "Texto"}${f.label ? ` «${f.label}»` : ""}: arrastra para moverla o toca para seleccionarla`}
+            aria-label={`${FIXTURE_NAMES[f.kind]}${f.label ? ` «${f.label}»` : ""}: arrastra para moverla o toca para seleccionarla`}
             onPointerDown={(e) => start("move", f.id, e, f)}
             aria-pressed={selectedId === f.id}
             onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setSelectedId(f.id); } }}
-            style={{ left: `${f.x}%`, top: `${f.y}%`, width: `${f.w}%`, height: `${f.h}%` }}
-            className={`absolute flex ${selectedId === f.id ? "z-10 outline outline-2 outline-offset-2 outline-[var(--p-brand)]" : ""} cursor-grab touch-none select-none items-center justify-center text-center text-[10px] font-semibold uppercase tracking-wide ring-2 ring-[var(--p-brand-soft)] sm:text-sm ${f.kind === "BAR" ? "rounded-md bg-[var(--p-brand)] opacity-75 text-white" : f.kind === "WALL" ? "rounded-sm bg-neutral-600" : "rounded-md bg-black/[0.03] text-[var(--p-muted)]"}`}
+            style={{ left: `${f.x}%`, top: `${f.y}%`, width: `${f.w}%`, height: `${f.h}%`, borderRadius: fixtureCorner(f) }}
+            className={`absolute flex ${selectedId === f.id ? "z-10 outline outline-2 outline-offset-2 outline-[var(--p-brand)]" : ""} cursor-grab touch-none select-none items-center justify-center text-center text-[10px] font-semibold uppercase tracking-wide ring-2 ring-[var(--p-brand-soft)] sm:text-sm ${f.kind === "BAR" ? "rounded-md bg-[var(--p-brand)] opacity-75 text-white" : f.kind === "WALL" ? "rounded-sm bg-neutral-600" : f.kind === "DOOR" || f.kind === "BATHROOM" ? "rounded-md bg-sky-100 text-sky-900" : "rounded-md bg-black/[0.03] text-[var(--p-muted)]"}`}
           >
             {f.kind === "WALL" && <span aria-hidden className="absolute left-1/2 top-1/2 h-full min-h-9 w-full min-w-9 -translate-x-1/2 -translate-y-1/2" />}
             {f.kind !== "WALL" && <span className={f.kind === "BAR" && isTall(f) ? "[writing-mode:vertical-rl]" : ""}>{f.label}</span>}
-            {f.kind !== "LABEL" && selectedId === f.id && (
+            {selectedId === f.id && (
               <span
                 aria-hidden
                 onPointerDown={(e) => start("resize", f.id, e, f)}
@@ -601,11 +626,11 @@ function PlanEditor({ tables, fixtures, zone, storeId, api, onSaved, onTapTable,
               aria-pressed={selectedId === t.id}
               onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setSelectedId(t.id); } }}
               style={{ left: `${p.x}%`, top: `${p.y}%`, rotate: `${angle}deg` }}
-              className={`absolute flex ${TILE} ${selectedId === t.id ? "z-10 outline outline-2 outline-offset-2 outline-[var(--p-brand)]" : ""} -translate-x-1/2 -translate-y-1/2 cursor-grab touch-none select-none flex-col items-center justify-center bg-white text-center shadow-[0_2px_8px_rgba(0,0,0,0.18)] ring-2 ring-[var(--p-brand)] active:cursor-grabbing ${t.shape === "ROUND" ? "rounded-full" : "rounded-xl"}`}
+              className={`absolute flex ${t.shape === "RECTANGLE" ? "aspect-[3/2] w-[12%] min-w-[60px] max-w-[130px]" : t.shape === "ROUND" && t.seats === 1 ? "aspect-square w-[4%] min-w-[25px] max-w-[52px]" : TILE} ${selectedId === t.id ? "z-10 outline outline-2 outline-offset-2 outline-[var(--p-brand)]" : ""} -translate-x-1/2 -translate-y-1/2 cursor-grab touch-none select-none flex-col items-center justify-center bg-white text-center shadow-[0_2px_8px_rgba(0,0,0,0.18)] ring-2 ring-[var(--p-brand)] active:cursor-grabbing ${t.shape === "ROUND" ? "rounded-full" : "rounded-xl"}`}
             >
               <span style={{ rotate: `${-angle}deg` }}>
                 <span className="block text-sm font-semibold leading-none sm:text-base">{t.name}</span>
-                <span className="mt-0.5 hidden text-[10px] text-[var(--p-muted)] sm:block">{t.seats} pax</span>
+                {t.seats > 1 && <span className="mt-0.5 hidden text-[10px] text-[var(--p-muted)] sm:block">{t.seats} pax</span>}
               </span>
             </div>
           );
@@ -644,7 +669,7 @@ function FixtureSheet({ f, onClose, onSave, onRemove }: { f: Fixture; onClose: (
       y: Math.max(0, Math.min(100 - h, preserveCenter ? current.y + (current.h - h) / 2 : current.y)),
     }));
   }
-  const name = f.kind === "BAR" ? "Barra" : f.kind === "WALL" ? "Pared" : "Texto";
+  const name = FIXTURE_NAMES[f.kind];
   return (
     <Sheet
       title={name}
@@ -660,7 +685,7 @@ function FixtureSheet({ f, onClose, onSave, onRemove }: { f: Fixture; onClose: (
         </div>
       }
     >
-      {f.kind !== "LABEL" && <div className="mb-4 space-y-3">
+      <div className="mb-4 space-y-3">
         <div className="grid gap-3">
           <label className="text-sm font-medium">
             <span className="flex items-center justify-between">Ancho <span className="tabular-nums">{Number(draft.w.toFixed(1))} %</span></span>
@@ -675,7 +700,15 @@ function FixtureSheet({ f, onClose, onSave, onRemove }: { f: Fixture; onClose: (
         </div>
         <button type="button" onClick={() => dimensions(draft.h * 0.75, draft.w * 4 / 3, true)}
           className="min-h-11 rounded-xl bg-[var(--p-brand-soft)] px-3 text-sm font-semibold text-[var(--p-brand)]">Girar 90°</button>
-      </div>}
+        <label className="block text-sm font-medium">
+          Forma
+          <select aria-label="Forma del elemento" value={draft.form ?? "ROUNDED"}
+            onChange={(e) => setDraft(current => ({ ...current, form: e.target.value as FixtureForm }))}
+            className="mt-1 block min-h-11 w-full rounded-xl border border-[var(--p-line)] bg-[var(--p-surface)] px-3">
+            {FIXTURE_FORMS.map(form => <option key={form} value={form}>{form === "RECTANGLE" ? "Rectangular" : form === "OVAL" ? "Ovalada" : "Bordes redondeados"}</option>)}
+          </select>
+        </label>
+      </div>
       {f.kind !== "WALL" && (
         <label className="block text-[13px] font-medium text-[var(--p-muted)]">
           Texto
@@ -772,7 +805,8 @@ function ShapePicker({ value, onChange }: { value: Shape; onChange: (s: Shape) =
     <div className="mt-1 grid grid-cols-2 gap-2" role="radiogroup" aria-label="Forma">
       {(
         [
-          ["SQUARE", "Mesa", "rounded-md"],
+          ["SQUARE", "Cuadrada", "rounded-md"],
+          ["RECTANGLE", "Rectangular", "rounded-sm scale-x-125"],
           ["ROUND", "Redonda o taburete", "rounded-full"],
         ] as const
       ).map(([k, label, r]) => (

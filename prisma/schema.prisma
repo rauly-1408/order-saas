@@ -696,6 +696,7 @@ model Reservation {
 enum TableShape {
   SQUARE // mesa
   ROUND // taburete de barra o mesa redonda
+  RECTANGLE
 }
 
 // Mesa de la sala (Mesas). Cada local tiene las suyas, agrupadas por zona.

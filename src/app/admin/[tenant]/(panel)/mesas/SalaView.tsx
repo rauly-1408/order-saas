@@ -4,6 +4,7 @@ import NoraSelect from "@/app/components/NoraSelect";
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Activity, ArrowDown, Maximize, Minus, Plus, ZoomIn } from "lucide-react";
 import { loadLocal, saveLocal } from "../outbox";
+import { fixtureCorner } from "@/app/lib/floorPlanDesign";
 import { Sheet, euros, hhmm, minutesSince, type Fixture, type Table } from "./shared";
 
 // La sala en servicio: resumen arriba, filtros, el plano con las mesas dibujadas
@@ -56,7 +57,7 @@ function Chair({ side, at, busy }: { side: "t" | "b" | "l" | "r"; at: number; bu
 
 // Elementos fijos dibujados en el plano (barra con aspecto de madera, pared, texto).
 export function FixtureView({ f, aspect = 4 / 3 }: { f: Fixture; aspect?: number }) {
-  const style = { left: `${f.x}%`, top: `${f.y}%`, width: `${f.w}%`, height: `${f.h}%` };
+  const style = { left: `${f.x}%`, top: `${f.y}%`, width: `${f.w}%`, height: `${f.h}%`, borderRadius: fixtureCorner(f) };
   const tall = f.h > f.w * aspect * 1.5;
   if (f.kind === "LABEL")
     return (
@@ -64,6 +65,9 @@ export function FixtureView({ f, aspect = 4 / 3 }: { f: Fixture; aspect?: number
         {f.label}
       </div>
     );
+  if (f.kind === "DOOR" || f.kind === "BATHROOM") return (
+    <div aria-hidden style={style} className="pointer-events-none absolute grid place-items-center overflow-hidden rounded-lg border border-sky-300 bg-sky-50 text-center text-xs font-semibold text-sky-900">{f.label}</div>
+  );
   if (f.kind === "WALL") return <div aria-hidden style={style} className="pointer-events-none absolute rounded-sm bg-neutral-700/80" />;
   return (
     <div aria-hidden style={style} className="pointer-events-none absolute flex items-center justify-center overflow-hidden rounded-lg bg-gradient-to-br from-[#9a6b4b] to-[#6e4a33] text-center text-[10px] font-bold uppercase tracking-[0.2em] text-[#fbf3ea] shadow-[inset_0_1px_0_rgba(255,255,255,0.25),0_4px_10px_-4px_rgba(0,0,0,0.45)] ring-1 ring-black/20 sm:text-xs">
@@ -86,7 +90,7 @@ function TableTile({ t, now, selected, dimmed, compact = false, onTap }: { t: Ta
       aria-pressed={selected}
       aria-label={`Mesa ${t.name}${o?.label ? ` (${o.label})` : ""}${o?.joinedTo ? `, junta con la mesa ${o.joinedTo}` : ""}: ${o ? `${o.billRequested ? "pide la cuenta" : "ocupada"}, ${o.guests ?? "?"} comensales, ${m} minutos, ${euros(o.totalCents)}` : `libre, ${t.seats} plazas${t.reservation ? `, reservada a las ${hhmm(t.reservation.at)} para ${t.reservation.name}` : ""}`}`}
       style={{ left: `${t.posX}%`, top: `${t.posY}%` }}
-      className={`p-press absolute aspect-square -translate-x-1/2 -translate-y-1/2 transition-opacity ${compact ? (round ? "min-h-0 w-[min(7%,calc(var(--floor-height,600px)*0.12))] min-w-7 max-w-[80px]" : "min-h-0 w-[min(10%,calc(var(--floor-height,600px)*0.16))] min-w-8 max-w-[120px]") : round ? "w-[7%] min-w-[44px] max-w-[80px]" : "w-[10%] min-w-[56px] max-w-[120px]"} ${dimmed ? "opacity-30" : ""}`}
+      className={`p-press absolute ${t.shape === "RECTANGLE" ? "aspect-[3/2]" : "aspect-square"} -translate-x-1/2 -translate-y-1/2 transition-opacity ${round && t.seats === 1 ? "w-[4%] min-w-[25px] max-w-[52px]" : t.shape === "RECTANGLE" ? "w-[12%] min-w-[65px] max-w-[145px]" : compact ? (round ? "min-h-0 w-[min(7%,calc(var(--floor-height,600px)*0.12))] min-w-7 max-w-[80px]" : "min-h-0 w-[min(10%,calc(var(--floor-height,600px)*0.16))] min-w-8 max-w-[120px]") : round ? "w-[7%] min-w-[44px] max-w-[80px]" : "w-[10%] min-w-[56px] max-w-[120px]"} ${dimmed ? "opacity-30" : ""}`}
     >
       {!round && <span className="pointer-events-none absolute inset-0" style={{ rotate: `${t.rotation ?? 0}deg` }}>
         {chairSlots(t.seats).map((c, i) => <Chair key={i} side={c.side} at={c.at} busy={Boolean(o)} />)}
