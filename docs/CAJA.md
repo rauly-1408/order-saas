@@ -115,3 +115,25 @@ Mesas y sala: ver `docs/MESAS.md`. Sin internet la Caja sigue vendiendo: la vent
 - Pantalla `caja/CajaClient.tsx`: lee la carta de `/api/menu/[tenant]` y reutiliza `ProductOptionsSheet` y `ComboSheet` de la tienda (las variables de color de la tienda se mapean a las del panel). La Caja ocupa la pantalla y se desplaza por dentro (en el móvil, entera; en el ordenador, solo la carta), para que la barra de categorías `sticky` funcione: el `<main>` del panel no es quien se desplaza en el móvil.
 - El tablero de Pedidos muestra `source`, `dineIn` y la forma de pago.
 - Cancelar un pedido cobrado en caja (sin pasarela) lo marca como devuelto y avisa «Devuelve el efectivo al cliente en caja» (o por datáfono/Bizum); no se llama a ninguna pasarela.
+
+### Corregir un datáfono registrado por error (validación)
+
+La opción **Caja → Tickets → Anular cobro registrado por error** está desactivada
+por defecto. Para probarla, habilita `NORAPP_VOID_TERMINAL_PAYMENT_ENABLED=1`
+únicamente con datos y caja de prueba aislados. No actives la opción en una
+preview que apunte a la base real.
+
+Un gerente o encargado con acceso a Caja, recaudación, anulación y devoluciones
+puede anular el ticket de sala si comprobó que no hubo ningún cobro real. Debe
+indicar un motivo. La opción descuenta la venta del turno abierto, conserva el
+ticket y registra quién, cuándo y por qué se corrigió. No devuelve dinero, no
+reabre la mesa y no toca stock, pasarelas ni movimientos. No se aplica a
+cierres ya firmados, tickets facturados, locales con facturación activada ni a
+pagos mixtos, divididos, online, con devolución o con otros importes asociados.
+
+Prueba en aislamiento: registra solo en el TPV un ticket ficticio de datáfono
+(ninguna operación externa), abre su detalle, confirma la anulación y comprueba
+que baja la venta y el importe de datáfono, que el ticket aparece cancelado con
+su motivo, que no se genera devolución y que otro ticket de la misma mesa
+queda intacto. Comprueba el control a 375 px y en escritorio. Un operador de
+Caja o sala no debe poder usarlo; tras cerrar su turno debe rechazarse.

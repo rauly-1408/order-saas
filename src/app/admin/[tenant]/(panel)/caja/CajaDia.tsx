@@ -27,6 +27,8 @@ export type TicketDetail = Detail;
 type Detail = {
   lines: { id: string; name: string; quantity: number; totalCents: number; modifiers: string[]; note: string | null }[];
   invoiceNumber: string | null;
+  voidReason?: string | null;
+  voidCashSessionId?: string | null;
   notes: string | null;
   customer: { name: string; phone: string; address: string | null; email: string | null };
   channel: "TAKEAWAY" | "DELIVERY";
