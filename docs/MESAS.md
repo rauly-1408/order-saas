@@ -85,7 +85,7 @@ Primera versión (2026-10-24), hecha para Estafetén, que tiene sala. Mesas y ba
   - `20261024120000_mesas`.
   - `20261024120100_mesas_una_abierta`: índice único parcial, que Prisma no sabe expresar en el esquema. Si una migración futura intenta borrarlo, hay que quitar esa línea.
   - `20261024120200_mesas_plano`.
-  - `Store.floorPlan` guarda también la lista ordenada de zonas en la clave `__zones` (sin migración).
+  - `Store.floorPlan` guarda también la lista ordenada de zonas en la clave `__zones` (sin migración). Si se quita la última zona vacía, se guarda una lista vacía. Se pueden volver a crear zonas o mesas desde el mismo panel.
   - `20261024130000_mesas_elementos`: `Store.floorPlan`, con los elementos fijos por zona: `{ "Interior": [{ id, kind: BAR | WALL | LABEL, x, y, w, h, label }] }` en % del plano. Se guarda la zona entera con la acción `fixtures`.
 - `lib/tables.ts` reúne la lógica:
   - Abrir, añadir ronda, anular, pedir la cuenta, cobrar (entera o por unidades), mover y cerrar.
