@@ -48,7 +48,7 @@ export default function MesasClient({ tenant, userId }: { tenant: string; userId
   const [zoneSheet, setZoneSheet] = useState<"new" | string | null>(null); // nueva zona o la que se edita
   const [combosOpen, setCombosOpen] = useState(false); // combinaciones de mesas para reservas
   const planDirty = useRef(false); // el editor tiene cambios sin guardar
-  const [, setTick] = useState(0);
+  const [now, setNow] = useState(() => Date.now());
 
   // Con internet, el plano del servidor (y se guarda en el aparato); sin
   // internet, el último guardado. Encima, lo que espera en la cola.
@@ -88,7 +88,7 @@ export default function MesasClient({ tenant, userId }: { tenant: string; userId
     if (editing) return () => void (alive = false);
     const t = setInterval(() => {
       run();
-      setTick((n) => n + 1);
+      setNow(Date.now());
     }, POLL_MS);
     return () => {
       alive = false;
@@ -226,12 +226,14 @@ export default function MesasClient({ tenant, userId }: { tenant: string; userId
             </div>
           )}
 
-          {inZone.length === 0 && !editing ? (
+          {(inZone.length === 0 && !editing) || !currentZone ? (
             <div className="mt-6 rounded-2xl border border-dashed border-[var(--p-line)] bg-white/60 px-6 py-12 text-center">
               <p className="text-lg font-semibold">{currentZone ? `Todavía no hay mesas en ${currentZone}` : "Todavía no hay mesas"}</p>
               {data.canManage ? (
                 <>
-                  <p className="mx-auto mt-1 max-w-md text-sm text-[var(--p-muted)]">Crea sus mesas (por ejemplo, del 1 al 11, o B1 a B3 para la barra). Después las colocas en el plano arrastrándolas.</p>
+                  <p className="mx-auto mt-1 max-w-md text-sm text-[var(--p-muted)]">
+                    {currentZone ? "Crea las mesas de esta zona y colócalas en el plano arrastrándolas." : "El plano está vacío. Agrega una zona o crea las primeras mesas."}
+                  </p>
                   <button type="button" onClick={() => setAdding(true)} className="p-press mt-5 rounded-full bg-[var(--p-brand)] px-5 py-2.5 text-sm font-semibold text-white">
                     Crear mesas{currentZone ? ` en ${currentZone}` : ""}
                   </button>
@@ -264,7 +266,7 @@ export default function MesasClient({ tenant, userId }: { tenant: string; userId
               fixtures={data.fixtures?.[currentZone] ?? []}
               sees={data.sees}
               canCharge={data.canCharge !== false}
-              now={Date.now()}
+              now={now}
               onOpenFree={setOpening}
               onAction={async (t, a) => {
                 if (!t.open) return;
@@ -370,7 +372,7 @@ export default function MesasClient({ tenant, userId }: { tenant: string; userId
       {zoneSheet && data && (
         <ZoneSheet
           zone={zoneSheet === "new" ? null : zoneSheet}
-          tables={zoneSheet === "new" ? 0 : data.tables.filter((t) => t.zone === zoneSheet).length}
+          tables={zoneSheet === "new" ? 0 : data.tables.filter((t) => t.zone.toLowerCase() === zoneSheet.toLowerCase()).length}
           onClose={() => setZoneSheet(null)}
           onSave={async (name) => {
             const isNew = zoneSheet === "new";
@@ -516,7 +518,7 @@ function PlanEditor({ tables, fixtures, zone, storeId, api, onSaved, onTapTable,
 
   return (
     <div className="mt-4">
-      <p className="mb-3 text-sm text-[var(--p-muted)]">Toca un elemento para seleccionarlo. Arrástralo para moverlo o usa las opciones del elemento seleccionado.</p>
+      <p className="mb-3 text-sm text-[var(--p-muted)]">Para cambiar o quitar una mesa, selecciónala y toca «Editar mesa». Arrástrala para moverla.</p>
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <button type="button" onClick={onAdd} className="p-press rounded-full bg-[var(--p-surface)] px-4 py-2 text-sm font-semibold shadow-[0_1px_2px_rgba(0,0,0,0.05)]">
           + Mesas

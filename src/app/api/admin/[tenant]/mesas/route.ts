@@ -319,9 +319,9 @@ export async function POST(req: NextRequest) {
       } else if (b.zoneOp === "remove") {
         const from = has(name);
         if (!from) return NextResponse.json({ error: "Esa zona ya no existe" }, { status: 404 });
-        const n = active.filter((t) => t.zone === from).length;
+        const n = active.filter((t) => t.zone.toLowerCase() === from.toLowerCase()).length;
         if (n) return NextResponse.json({ error: `La zona ${from} tiene ${n} ${n === 1 ? "mesa" : "mesas"}: quítalas o pásalas a otra zona antes` }, { status: 400 });
-        if (zones.length <= 1) return NextResponse.json({ error: "El local necesita al menos una zona" }, { status: 400 });
+        // Una lista guardada vacía es un plano vacío, no las zonas iniciales.
         delete plan[from];
         zones = zones.filter((z) => z !== from);
       } else return NextResponse.json({ error: "Acción no válida" }, { status: 400 });
