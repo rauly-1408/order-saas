@@ -323,12 +323,14 @@ export default function AdminSidebar({
     : pathname === `${base}/ayuda` ? "Ayuda"
     : sections.find(isActive)?.label ?? "Inicio";
 
+  const mobileEdge = useRef<HTMLDivElement>(null);
   const mobileToggle = useRef<HTMLButtonElement>(null);
   const mobileClose = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     if (inSettings) return;
     const mobile = window.matchMedia("(width < 64rem)");
+    const edge = mobileEdge.current;
     let gesture: { x: number; y: number; id: number } | null = null;
 
     function start(event: TouchEvent) {
@@ -336,8 +338,10 @@ export default function AdminSidebar({
       if (!mobile.matches || event.touches.length !== 1) return;
       const touch = event.touches[0];
       const target = event.target instanceof Element ? event.target : null;
-      if (open ? !target?.closest("#panel-navigation") : touch.clientX > 28) return;
+      if (open ? !target?.closest("#panel-navigation") : target !== edge) return;
       if (target?.closest("input, textarea, select, [contenteditable], [role=slider]")) return;
+      // En Safari, reservar el toque inicial evita que el gesto active Atrás.
+      if (!open && event.cancelable) event.preventDefault();
       gesture = { x: touch.clientX, y: touch.clientY, id: touch.identifier };
     }
 
@@ -373,7 +377,7 @@ export default function AdminSidebar({
       }
     }
 
-    window.addEventListener("touchstart", start, { passive: true });
+    window.addEventListener("touchstart", start, { passive: false });
     window.addEventListener("touchmove", move, { passive: true });
     window.addEventListener("touchend", end, { passive: true });
     window.addEventListener("touchcancel", cancel);
@@ -427,6 +431,7 @@ export default function AdminSidebar({
           <button type="button" onClick={() => setNueva(null)} aria-label="Cerrar el aviso" className="shrink-0 rounded-full px-2 py-1 text-sm text-[var(--p-muted)] hover:bg-black/[0.05]">✕</button>
         </div>
       )}
+      {!open && <div ref={mobileEdge} aria-hidden="true" className="fixed inset-y-14 left-0 z-30 w-3 touch-none lg:hidden" />}
       {/* Móvil: acceso al menú y referencia de la sección actual. */}
       <div className="panel-mobile-bar p-glass fixed inset-x-0 top-0 z-40 flex h-14 items-center gap-3 border-b border-[var(--p-line)] px-4 lg:hidden">
         <button ref={mobileToggle} type="button" onClick={() => setOpen(true)} aria-expanded={open} aria-controls="panel-navigation" aria-label={anyBadge ? "Abrir menú (hay avisos)" : "Abrir menú"} className="p-press relative flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-white/10 ring-1 ring-inset ring-white/15">
