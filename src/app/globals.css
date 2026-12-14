@@ -387,6 +387,9 @@ summary {
 .nsplash-short .nsplash-word { animation: p-fade 0.3s 0.2s ease-out both; }
 .nsplash-short .nsplash-sub { animation: p-fade 0.3s 0.3s ease-out both; }
 
+/* La carta retira la pantalla cuando termina de cargar. */
+.nsplash-menu .nsplash-paper { animation: nsplash-print 0.9s steps(9, end) both; }
+
 @keyframes nsplash-print { from { transform: translateY(78%); } to { transform: none; } }
 @keyframes nsplash-out { to { opacity: 0; visibility: hidden; } }
 

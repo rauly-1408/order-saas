@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
+import NorappSplash from "@/app/admin/[tenant]/NorappSplash";
 import { estafetenCategory, ESTAFETEN_CANONICAL, ESTAFETEN_SEO } from "@/app/lib/estafetenSeo";
 import { notFound } from "next/navigation";
 import MenuClient from "./MenuClient";
@@ -23,7 +25,15 @@ export async function generateMetadata({ params }: { params: Promise<{ tenant: s
     : { alternates: { canonical: ESTAFETEN_CANONICAL } };
 }
 
-export default async function PedirPage({
+export default function PedirPage({ params }: { params: Promise<{ tenant: string }> }) {
+  return (
+    <Suspense fallback={<NorappSplash mode="menu" />}>
+      <StorefrontMenu params={params} />
+    </Suspense>
+  );
+}
+
+async function StorefrontMenu({
   params,
 }: {
   params: Promise<{ tenant: string }>;
