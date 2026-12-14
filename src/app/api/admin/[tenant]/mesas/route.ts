@@ -4,6 +4,7 @@ import { prisma } from "@/app/lib/prisma";
 import { getSessionFromRequest } from "@/app/lib/auth";
 import { accessOf, canManageTenant } from "@/app/lib/roles";
 import { listStores, storeForSession } from "@/app/lib/stores";
+import { FIXTURE_FORMS, FIXTURE_KINDS, MONTECRISTO_ZONE, montecristoFixtures, montecristoTables, type Fixture } from "@/app/lib/floorPlanDesign";
 import { cleanText } from "@/app/lib/text";
 import { MAX_TABLES_PER_STORE, TableError, addRound, openOn, openTable, setTableLabel, tableLabel, tableNames } from "@/app/lib/tables";
 import { once, requestIdOf } from "@/app/lib/idempotency";
@@ -28,22 +29,22 @@ async function context(req: NextRequest) {
   if (!session) return { error: NextResponse.json({ error: "No autorizado" }, { status: 401 }) };
   if (session.role !== "SUPERADMIN" && session.tenantId !== tenant.id) return { error: NextResponse.json({ error: "Prohibido" }, { status: 403 }) };
   if (!accessOf(session).mesas) return { error: NextResponse.json({ error: "Tu puesto no tiene acceso a Mesas" }, { status: 403 }) };
-  return { tenant, session };
+  return { tenant, session, slug };
 }
 
 // Elementos fijos del plano: barra, pared o texto, en % del plano de su zona.
-type Fixture = { id: string; kind: "BAR" | "WALL" | "LABEL"; x: number; y: number; w: number; h: number; label: string };
-const KINDS = ["BAR", "WALL", "LABEL"] as const;
 const pct = (v: unknown, min: number, max: number, dflt: number) => (typeof v === "number" && Number.isFinite(v) ? Math.max(min, Math.min(max, Math.round(v * 10) / 10)) : dflt);
 function cleanFixtures(raw: unknown): Fixture[] {
   if (!Array.isArray(raw)) return [];
   return raw.slice(0, 40).flatMap((r, i) => {
     const o = (r ?? {}) as Record<string, unknown>;
-    const kind = KINDS.find((k) => k === o.kind);
+    const kind = FIXTURE_KINDS.find((k) => k === o.kind);
+    const form = FIXTURE_FORMS.find((k) => k === o.form);
     if (!kind) return [];
     return [{
       id: typeof o.id === "string" && /^[\w-]{1,40}$/.test(o.id) ? o.id : `f${Date.now()}${i}`,
       kind,
+      ...(form && { form }),
       x: pct(o.x, 0, 99, 10),
       y: pct(o.y, 0, 99, 10),
       w: pct(o.w, 1, 100, 20),
@@ -173,7 +174,7 @@ export async function GET(req: NextRequest) {
 }
 
 type Body = {
-  action?: "open" | "table" | "add" | "update" | "remove" | "layout" | "fixtures" | "zones" | "combos";
+  action?: "open" | "table" | "add" | "update" | "remove" | "layout" | "fixtures" | "zones" | "combos" | "montecristoPlan";
   combos?: unknown[]; // action "combos": la lista entera
   zoneOp?: "add" | "rename" | "remove"; // action "zones"
   newZone?: string; // zoneOp "rename"
@@ -266,7 +267,31 @@ export async function POST(req: NextRequest) {
     if (!canManageTenant(session.role)) return NextResponse.json({ error: "Las mesas las configura el gerente" }, { status: 403 });
     const seats = Math.max(1, Math.min(Math.floor(Number(b.seats) || 4), 50));
     const zone = cleanText(b.zone, 30) || "Sala";
-    const shape = b.shape === "ROUND" ? "ROUND" : "SQUARE";
+    const shape = b.shape === "ROUND" || b.shape === "RECTANGLE" ? b.shape : "SQUARE";
+
+    if (b.action === "montecristoPlan") {
+      if (ctx.slug !== "montecristo") return NextResponse.json({ error: "Plano no disponible" }, { status: 404 });
+      const storeId = await storeForSession(tenant.id, session.storeId, b.storeId);
+      if (!storeId || storeId !== b.storeId) return NextResponse.json({ error: "Selecciona un local válido" }, { status: 400 });
+      return await prisma.$transaction(async (tx) => {
+        const scope = { tenantId: tenant.id, storeId };
+        const store = await tx.store.findFirst({ where: { id: storeId, tenantId: tenant.id }, select: { floorPlan: true } });
+        if (!store || Object.keys(readFixtures(store.floorPlan)).length ||
+            await tx.diningTable.count({ where: { ...scope, isActive: true } }) ||
+            await tx.order.count({ where: { ...scope, status: "OPEN" } }) ||
+            await tx.reservation.count({ where: { ...scope, status: { in: ["PENDING", "CONFIRMED"] }, startsAt: { gte: new Date() } } })) {
+          return NextResponse.json({ error: "El plano debe estar vacío y sin cuentas abiertas ni reservas futuras para aplicar el croquis" }, { status: 409 });
+        }
+        // Reutiliza números desactivados sin borrar sus vínculos históricos.
+        for (const t of montecristoTables) {
+          await tx.diningTable.upsert({ where: { storeId_name: { storeId, name: t.name } },
+            create: { ...scope, ...t }, update: { ...t, isActive: true, rotation: 0 } });
+        }
+        await tx.store.update({ where: { id: storeId },
+          data: { floorPlan: withZones({ [MONTECRISTO_ZONE]: montecristoFixtures }, [MONTECRISTO_ZONE]) } });
+        return NextResponse.json({ ok: true, created: montecristoTables.length, zone: MONTECRISTO_ZONE });
+      }, { isolationLevel: "Serializable", timeout: 15_000 });
+    }
 
     // Plano: la barra, paredes y textos de una zona (se guarda la zona entera).
     if (b.action === "fixtures") {

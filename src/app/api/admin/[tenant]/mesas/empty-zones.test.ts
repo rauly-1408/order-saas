@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const h = vi.hoisted(() => ({
   plan: {} as Record<string, unknown>, tables: [] as { zone: string }[],
-  role: "TENANT_ADMIN", update: vi.fn(),
+  role: "TENANT_ADMIN", update: vi.fn(), upsert: vi.fn(), active: 0, reserved: 0,
 }));
 vi.mock("@/app/lib/auth", () => ({
   getSessionFromRequest: async () => ({ role: h.role, tenantId: "test-tenant", position: "ENCARGADO" }),
@@ -11,13 +11,17 @@ vi.mock("@/app/lib/auth", () => ({
 vi.mock("@/app/lib/stores", () => ({
   storeForSession: async () => "test-store", listStores: async () => [{ id: "test-store", name: "Prueba" }],
 }));
-vi.mock("@/app/lib/prisma", () => ({ prisma: {
-  tenant: { findUnique: async () => ({ id: "test-tenant", addons: [], settings: {} }) },
-  store: { findUnique: async () => ({ floorPlan: h.plan }), update: h.update },
-  diningTable: { findMany: async () => h.tables, updateMany: async () => ({ count: 0 }) },
-  order: { findMany: async () => [] },
-  reservation: { findMany: async () => [] },
-} }));
+vi.mock("@/app/lib/prisma", () => {
+  const prisma = {
+    tenant: { findUnique: async () => ({ id: "test-tenant", addons: [], settings: {} }) },
+    store: { findUnique: async () => ({ floorPlan: h.plan }), findFirst: async () => ({ floorPlan: h.plan }), update: h.update },
+    diningTable: { findMany: async () => h.tables, updateMany: async () => ({ count: 0 }), count: async () => h.active, upsert: h.upsert },
+    order: { findMany: async () => [], count: async () => 0 },
+    reservation: { findMany: async () => [], count: async () => h.reserved },
+    $transaction: async (run: (tx: unknown) => Promise<unknown>) => run(prisma),
+  };
+  return { prisma };
+});
 vi.mock("@/app/lib/tableRound", () => ({}));
 vi.mock("@/app/lib/printing", () => ({}));
 vi.mock("@/app/lib/tableActions", () => ({}));
@@ -29,6 +33,9 @@ const post = (zoneOp: string, zone: string, newZone?: string) =>
 
 beforeEach(() => {
   h.role = "TENANT_ADMIN";
+  h.active = 0;
+  h.reserved = 0;
+  h.upsert.mockReset();
   h.plan = { __zones: ["Salon"], Salon: [{ id: "l1", kind: "LABEL", label: "Salón" }] };
   h.tables = [];
   h.update.mockReset().mockImplementation(async ({ data }) => { h.plan = data.floorPlan; });
@@ -58,5 +65,41 @@ describe("zonas del plano de mesas", () => {
     expect(h.update).not.toHaveBeenCalled();
     h.plan = {};
     expect(await (await GET(new NextRequest(url)))?.json()).toMatchObject({ zones: ["Interior", "Terraza"] });
+  });
+});
+
+function layout(tenant = "montecristo", storeId = "test-store") {
+  return POST(new NextRequest(`https://example.test/api/admin/${tenant}/mesas`, { method: "POST",
+    body: JSON.stringify({ action: "montecristoPlan", storeId }) }));
+}
+
+describe("croquis inicial de Montecristo", () => {
+  it("crea una sola sala con 77 plazas, mesa rectangular y elementos editables", async () => {
+    h.plan = { __zones: [] };
+    expect(await (await layout())?.json()).toMatchObject({ created: 30, zone: "Sala" });
+    const data = h.upsert.mock.calls.map(([args]) => args.create);
+    expect(data.filter(t => t.seats === 1).map(t => t.name)).toEqual(Array.from({ length: 15 }, (_, i) => `T${i + 1}`));
+    expect(data.filter(t => t.seats === 4)).toHaveLength(14);
+    expect(data.filter(t => t.seats === 6)).toMatchObject([{ name: "15", shape: "RECTANGLE" }]);
+    expect(data.reduce((sum, t) => sum + t.seats, 0)).toBe(77);
+    expect(data.every(t => t.tenantId === "test-tenant" && t.storeId === "test-store")).toBe(true);
+    expect(h.plan).toMatchObject({ __zones: ["Sala"], Sala: expect.arrayContaining([
+      expect.objectContaining({ kind: "BATHROOM" }), expect.objectContaining({ kind: "DOOR" }), expect.objectContaining({ kind: "BAR" }),
+    ]) });
+    const persisted = await (await GET(new NextRequest(url)))?.json();
+    expect(persisted.fixtures.Sala).toEqual(expect.arrayContaining([expect.objectContaining({ kind: "BATHROOM", form: "RECTANGLE" })]));
+  });
+
+  it("protege mesas activas, reservas futuras, otros restaurantes y locales no seleccionados", async () => {
+    h.plan = { __zones: [] };
+    h.active = 1;
+    expect((await layout())?.status).toBe(409);
+    h.active = 0;
+    h.reserved = 1;
+    expect((await layout())?.status).toBe(409);
+    expect((await layout("otro"))?.status).toBe(404);
+    expect((await layout("montecristo", "otro-local"))?.status).toBe(400);
+    expect(h.upsert).not.toHaveBeenCalled();
+    expect(h.update).not.toHaveBeenCalled();
   });
 });
