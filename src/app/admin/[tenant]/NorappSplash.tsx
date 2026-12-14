@@ -8,9 +8,9 @@ import { Figtree, Martian_Mono } from "next/font/google";
 const mono = Martian_Mono({ subsets: ["latin"], weight: "800", variable: "--font-norapp-mono", display: "swap" });
 const sans = Figtree({ subsets: ["latin"], weight: "500", variable: "--font-norapp", display: "swap" });
 
-export default function NorappSplash({ mode, id }: { mode: "long" | "short" | "menu"; id?: string }) {
+export default function NorappSplash({ mode, id }: { mode: "long" | "short"; id?: string }) {
   return (
-    <div id={id} suppressHydrationWarning className={`nsplash nsplash-${mode} ${mono.variable} ${sans.variable}`} role="status" aria-label={mode === "menu" ? undefined : "NorApp, cargando"}>
+    <div id={id} suppressHydrationWarning className={`nsplash nsplash-${mode} ${mono.variable} ${sans.variable}`} role="status" aria-label="NorApp, cargando">
       <svg width="112" height="112" viewBox="0 0 100 100" aria-hidden="true">
         <defs>
           <clipPath id={`nsplash-clip-${mode}`}>
@@ -32,7 +32,7 @@ export default function NorappSplash({ mode, id }: { mode: "long" | "short" | "m
       <p className="nsplash-word">
         nor<span>app</span>
       </p>
-      <p className="nsplash-sub">{mode === "menu" ? "Cargando la carta…" : "Cada pedido, al momento."}</p>
+      <p className="nsplash-sub">Cada pedido, al momento.</p>
     </div>
   );
 }
