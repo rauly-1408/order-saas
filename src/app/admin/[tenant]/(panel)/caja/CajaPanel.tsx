@@ -7,6 +7,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import type { HoyOrder, HoyPayment, HoyResponse } from "@/app/api/admin/[tenant]/caja/hoy/route";
 import CashSessionSheet, { type CashState, type Closing, type ShiftView, type ClosingSummaryView } from "./CashSessionSheet";
 import CashRefundForm from "./CashRefundForm";
+import VoidTerminalPaymentForm from "./VoidTerminalPaymentForm";
 import LendCaja from "./LendCaja";
 import CajaDia, { type TicketDetail } from "./CajaDia";
 import Link from "next/link";
@@ -120,14 +121,15 @@ export default function CajaPanel({ tenant, canSeeTakings, newOrder }: { tenant:
       document.getElementById(`cierre-${id}`)?.classList.remove("print-area");
     }, 60);
   };
+  const loadTicket = (id: string) =>
+    fetch(`/api/admin/${tenant}/caja/ticket/${id}`, { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: TicketDetail | null) => d && setDetails((m) => ({ ...m, [id]: d })))
+      .catch(() => {});
   const toggle = (o: HoyOrder) => {
     const next = openId === o.id ? null : o.id;
     setOpenId(next);
-    if (next && !details[o.id])
-      fetch(`/api/admin/${tenant}/caja/ticket/${o.id}`, { cache: "no-store" })
-        .then((r) => (r.ok ? r.json() : null))
-        .then((d: TicketDetail | null) => d && setDetails((m) => ({ ...m, [o.id]: d })))
-        .catch(() => {});
+    if (next && !details[o.id]) void loadTicket(o.id);
   };
 
   async function openDrawer() {
@@ -619,6 +621,11 @@ export default function CajaPanel({ tenant, canSeeTakings, newOrder }: { tenant:
                             {open && cash?.canRefund && o.paid && !cancelled && o.totalCents > 0 && ["CASH", "CARD_TERMINAL", "BIZUM"].includes(o.paymentMethod) && (
                               <CashRefundForm tenant={tenant} orderId={o.id} sessionId={open.id} originalCash={Math.max(0, (o.paymentMethod === "CASH" ? o.totalCents : o.cashPartCents) - (o.returnedCashCents ?? 0))} originalOther={Math.max(0, (o.paymentMethod === "CASH" ? 0 : o.totalCents - o.cashPartCents) - (o.returnedOtherCents ?? 0))} onDone={refresh} />
                             )}
+                            {open && day?.canFix && o.paid && !cancelled && d.voidCashSessionId === open.id && !(o.returnedOtherCents || o.returnedCashCents) && (
+                              <VoidTerminalPaymentForm tenant={tenant} orderId={o.id} sessionId={open.id} total={euros(o.totalCents)}
+                                onDone={() => { refresh(); void loadTicket(o.id); }} />
+                            )}
+                            {d.voidReason && <p role="status" className="mt-2 rounded-xl bg-amber-50 px-3 py-2 text-amber-900">Cobro anulado sin devolución. Motivo: {d.voidReason}</p>}
                             {d.notes && <p className="mt-2 rounded-xl bg-amber-50 px-3 py-2 text-amber-900">Nota: {d.notes}</p>}
                             <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
                               <p className="text-base font-semibold">Total {euros(o.totalCents)}</p>
@@ -636,9 +643,11 @@ export default function CajaPanel({ tenant, canSeeTakings, newOrder }: { tenant:
                                 <button type="button" onClick={() => printer.print(o.id, "KITCHEN", `#${o.orderNumber}`)} className="inline-flex min-h-11 items-center justify-center rounded-full bg-black/[0.05] px-2 py-1 text-center text-xs font-semibold sm:px-4">
                                   🖨 Comanda
                                 </button>
-                                <button type="button" onClick={() => printer.print(o.id, "RECEIPT", `#${o.orderNumber}`)} className="inline-flex min-h-11 items-center justify-center rounded-full bg-black/[0.05] px-2 py-1 text-center text-xs font-semibold sm:px-4">
-                                  🖨 Ticket
-                                </button>
+                                {!d.voidReason && (
+                                  <button type="button" onClick={() => printer.print(o.id, "RECEIPT", `#${o.orderNumber}`)} className="inline-flex min-h-11 items-center justify-center rounded-full bg-black/[0.05] px-2 py-1 text-center text-xs font-semibold sm:px-4">
+                                    🖨 Ticket
+                                  </button>
+                                )}
                               </div>
                             </div>
                           </>

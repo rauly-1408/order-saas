@@ -5,6 +5,8 @@ import { employeeOperation } from "@/app/lib/employeeAudit";
 import { prisma } from "@/app/lib/prisma";
 import { denyUnlessArea, getSessionFromRequest } from "@/app/lib/auth";
 import { accessOf } from "@/app/lib/roles";
+import { readVerifactu } from "@/app/lib/verifactu";
+import { canVoidTerminalPayment, isUnsplitTerminalTablePayment, voidTerminalPaymentInTransaction, voidTerminalPaymentEnabled, VOID_TERMINAL_PAYMENT } from "@/app/lib/voidTerminalPayment";
 import { modifierLabels } from "@/app/lib/menuOptions";
 
 export const runtime = "nodejs";
@@ -18,7 +20,7 @@ const METHODS: PaymentMethod[] = ["CASH", "CARD_TERMINAL", "BIZUM"];
 
 async function load(req: NextRequest, params: Promise<{ tenant: string; orderId: string }>) {
   const { tenant: slug, orderId } = await params;
-  const tenant = await prisma.tenant.findUnique({ where: { slug }, select: { id: true } });
+  const tenant = await prisma.tenant.findUnique({ where: { slug }, select: { id: true, settings: true } });
   if (!tenant) return { error: NextResponse.json({ error: "Tenant no encontrado" }, { status: 404 }) };
   const session = await getSessionFromRequest(req);
   if (!session) return { error: NextResponse.json({ error: "No autorizado" }, { status: 401 }) };
@@ -29,15 +31,25 @@ async function load(req: NextRequest, params: Promise<{ tenant: string; orderId:
   const order = await prisma.order.findFirst({ where: { id: orderId, tenantId: tenant.id } });
   if (!order) return { error: NextResponse.json({ error: "Pedido no encontrado" }, { status: 404 }) };
   if (session.storeId && session.storeId !== order.storeId) return { error: NextResponse.json({ error: "Este pedido es de otro local" }, { status: 403 }) };
-  return { session, order };
+  return { session, order, fiscalEnabled: readVerifactu(tenant.settings).enabled };
 }
 
 export async function GET(req: NextRequest, { params }: { params: Promise<{ tenant: string; orderId: string }> }) {
   const a = await load(req, params);
   if ("error" in a) return a.error;
+  const { tenant: slug } = await params;
   const lines = await prisma.orderLine.findMany({ where: { orderId: a.order.id }, orderBy: { createdAt: "asc" }, select: { id: true, productName: true, quantity: true, totalCents: true, modifiers: true, note: true } });
   const invoice = await prisma.invoice.findFirst({ where: { orderId: a.order.id, invoiceType: "F2" }, select: { numSerie: true } });
+  const voidEntry = a.order.status === "CANCELLED" ? await prisma.employeeOperation.findFirst({
+    where: { tenantId: a.order.tenantId, storeId: a.order.storeId, targetId: a.order.id, action: VOID_TERMINAL_PAYMENT },
+    select: { details: true },
+  }) : null;
+  const details = voidEntry?.details;
+  const voidReason = details && typeof details === "object" && !Array.isArray(details) && typeof details.reason === "string" ? details.reason : null;
   return NextResponse.json({
+    voidReason,
+    voidCashSessionId: voidTerminalPaymentEnabled(slug) && canVoidTerminalPayment(a.session) && !a.fiscalEnabled && !invoice && isUnsplitTerminalTablePayment(a.order)
+      ? a.order.cashSessionId : null,
     lines: lines.map((l) => ({ id: l.id, name: l.productName, quantity: l.quantity, totalCents: l.totalCents, modifiers: modifierLabels(l.modifiers), note: l.note })),
     invoiceNumber: invoice?.numSerie ?? null,
     paidAt: a.order.paidAt,
@@ -83,5 +95,30 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ te
   } catch (err) {
     console.error("[PATCH /api/admin/caja/ticket]", err);
     return NextResponse.json({ error: "Error interno" }, { status: 500 });
+  }
+}
+
+// Anulación contable de un datáfono que no se llegó a cobrar, no devolución.
+export async function POST(req: NextRequest, { params }: { params: Promise<{ tenant: string; orderId: string }> }) {
+  const { tenant: slug } = await params;
+  if (!voidTerminalPaymentEnabled(slug)) return NextResponse.json({ error: "Anulación no disponible" }, { status: 404 });
+  try {
+    const a = await load(req, params);
+    if ("error" in a) return a.error;
+    if (!canVoidTerminalPayment(a.session)) return NextResponse.json({ error: "Avísale al encargado para corregir este ticket" }, { status: 403 });
+    const body = await req.json().catch(() => null);
+    const reason = typeof body?.reason === "string" ? body.reason.trim() : "";
+    if (body?.confirmedNoCharge !== true || reason.length < 5 || reason.length > 160 || typeof body?.sessionId !== "string") {
+      return NextResponse.json({ error: "Confirma que no hubo un cobro real e indica el motivo (de 5 a 160 caracteres)" }, { status: 400 });
+    }
+    const result = await prisma.$transaction((tx) => voidTerminalPaymentInTransaction(
+      tx, { tenantId: a.order.tenantId, storeId: a.session.storeId, userId: a.session.userId },
+      { orderId: a.order.id, storeId: a.order.storeId, sessionId: body.sessionId, reason },
+      (settings) => readVerifactu(settings).enabled, lockCashStore,
+    ));
+    return "error" in result ? NextResponse.json({ error: result.error }, { status: result.status }) : NextResponse.json(result);
+  } catch (error) {
+    console.error("[POST /api/admin/caja/ticket]", error);
+    return NextResponse.json({ error: "No se pudo anular el cobro registrado" }, { status: 500 });
   }
 }
