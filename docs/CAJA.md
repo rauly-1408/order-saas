@@ -119,7 +119,7 @@ Mesas y sala: ver `docs/MESAS.md`. Sin internet la Caja sigue vendiendo: la vent
 ### Corregir un datáfono registrado por error (validación)
 
 La opción **Caja → Tickets → Anular cobro registrado por error** está desactivada
-por defecto. Para probarla, habilita `NORAPP_VOID_TERMINAL_PAYMENT_ENABLED=1`
+por defecto. Para probarla, configura `NORAPP_VOID_TERMINAL_PAYMENT_TENANT` con el slug del restaurante
 únicamente con datos y caja de prueba aislados. No actives la opción en una
 preview que apunte a la base real.
 

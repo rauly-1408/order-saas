@@ -58,7 +58,7 @@ async function submit(confirmedNoCharge = true) {
 }
 
 beforeEach(() => {
-  vi.stubEnv("NORAPP_VOID_TERMINAL_PAYMENT_ENABLED", "1");
+  vi.stubEnv("NORAPP_VOID_TERMINAL_PAYMENT_TENANT", "sandbox");
   Object.assign(h.payment, { status: "DELIVERED", paidAt: h.payment.createdAt, paymentStatus: "PAID" });
   h.audits.length = 0;
   h.actor.position = "ENCARGADO";
@@ -82,7 +82,7 @@ describe("flujo de Caja con datos simulados", () => {
     h.actor.position = "CAJA";
     expect((await submit()).status).toBe(403);
     h.actor.position = "ENCARGADO";
-    vi.stubEnv("NORAPP_VOID_TERMINAL_PAYMENT_ENABLED", "");
+    vi.stubEnv("NORAPP_VOID_TERMINAL_PAYMENT_TENANT", "otro-restaurante");
     expect((await submit()).status).toBe(404);
     expect(h.audits).toHaveLength(0);
   });

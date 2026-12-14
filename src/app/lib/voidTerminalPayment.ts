@@ -3,7 +3,8 @@ import { accessOf, puestoOf } from "@/app/lib/roles";
 
 export const VOID_TERMINAL_PAYMENT = "ORDER_VOID_TERMINAL_PAYMENT";
 
-export const voidTerminalPaymentEnabled = () => process.env.NORAPP_VOID_TERMINAL_PAYMENT_ENABLED === "1";
+export const voidTerminalPaymentEnabled = (tenantSlug: string) =>
+  Boolean(tenantSlug) && process.env.NORAPP_VOID_TERMINAL_PAYMENT_TENANT === tenantSlug;
 
 export function canVoidTerminalPayment(user: Parameters<typeof accessOf>[0]) {
   const role = puestoOf(user);

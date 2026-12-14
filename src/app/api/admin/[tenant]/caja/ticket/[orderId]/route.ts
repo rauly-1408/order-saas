@@ -37,6 +37,7 @@ async function load(req: NextRequest, params: Promise<{ tenant: string; orderId:
 export async function GET(req: NextRequest, { params }: { params: Promise<{ tenant: string; orderId: string }> }) {
   const a = await load(req, params);
   if ("error" in a) return a.error;
+  const { tenant: slug } = await params;
   const lines = await prisma.orderLine.findMany({ where: { orderId: a.order.id }, orderBy: { createdAt: "asc" }, select: { id: true, productName: true, quantity: true, totalCents: true, modifiers: true, note: true } });
   const invoice = await prisma.invoice.findFirst({ where: { orderId: a.order.id, invoiceType: "F2" }, select: { numSerie: true } });
   const voidEntry = a.order.status === "CANCELLED" ? await prisma.employeeOperation.findFirst({
@@ -47,7 +48,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ tena
   const voidReason = details && typeof details === "object" && !Array.isArray(details) && typeof details.reason === "string" ? details.reason : null;
   return NextResponse.json({
     voidReason,
-    voidCashSessionId: voidTerminalPaymentEnabled() && canVoidTerminalPayment(a.session) && !a.fiscalEnabled && !invoice && isUnsplitTerminalTablePayment(a.order)
+    voidCashSessionId: voidTerminalPaymentEnabled(slug) && canVoidTerminalPayment(a.session) && !a.fiscalEnabled && !invoice && isUnsplitTerminalTablePayment(a.order)
       ? a.order.cashSessionId : null,
     lines: lines.map((l) => ({ id: l.id, name: l.productName, quantity: l.quantity, totalCents: l.totalCents, modifiers: modifierLabels(l.modifiers), note: l.note })),
     invoiceNumber: invoice?.numSerie ?? null,
@@ -99,7 +100,8 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ te
 
 // Anulación contable de un datáfono que no se llegó a cobrar, no devolución.
 export async function POST(req: NextRequest, { params }: { params: Promise<{ tenant: string; orderId: string }> }) {
-  if (!voidTerminalPaymentEnabled()) return NextResponse.json({ error: "Anulación no disponible" }, { status: 404 });
+  const { tenant: slug } = await params;
+  if (!voidTerminalPaymentEnabled(slug)) return NextResponse.json({ error: "Anulación no disponible" }, { status: 404 });
   try {
     const a = await load(req, params);
     if ("error" in a) return a.error;
