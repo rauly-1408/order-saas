@@ -1,4 +1,6 @@
-import { requireManagerPage } from "@/app/lib/auth";
+import Link from "next/link";
+import { formatGestionPrice, gestionTrialPrice } from "@/app/lib/gestionTrial";
+import { getSession, requireManagerPage } from "@/app/lib/auth";
 import { prisma } from "@/app/lib/prisma";
 import CostesClient from "./CostesClient";
 
@@ -6,13 +8,19 @@ export default async function CostesPage({ params }: { params: Promise<{ tenant:
   const { tenant } = await params;
   await requireManagerPage(tenant);
 
-  const t = await prisma.tenant.findUnique({ where: { slug: tenant }, select: { addons: true } });
-  if (!t?.addons.includes("COSTS")) return <CostesUpsell />;
+  const t = await prisma.tenant.findUnique({ where: { slug: tenant }, select: { id: true, addons: true, _count: { select: { stores: { where: { active: true } } } } } });
+  if (!t?.addons.includes("COSTS")) {
+    const session = await getSession();
+    const price = session?.role === "TENANT_ADMIN" && session.tenantId === t?.id && !session.terminalId
+      ? gestionTrialPrice(tenant, t._count.stores)
+      : null;
+    return <CostesUpsell tenant={tenant} price={price} />;
+  }
   return <CostesClient tenant={tenant} />;
 }
 
 // Pantalla para restaurantes que no tienen el módulo contratado.
-function CostesUpsell() {
+function CostesUpsell({ tenant, price }: { tenant: string; price: number | null }) {
   const items = [
     ["Escandallos", "Coste exacto de cada plato, incluido el pan, la guarnición y cada extra."],
     ["Margen real", "Lo que ganas en cada pedido, descontando ingredientes y comisiones."],
@@ -35,9 +43,16 @@ function CostesUpsell() {
             </li>
           ))}
         </ul>
-        <p className="mt-6 rounded-lg bg-[var(--p-bg)] px-4 py-3 text-sm text-[var(--p-muted)]">
+        {price !== null ? (
+          <div className="mt-6">
+            <p className="mb-3 text-sm">+{formatGestionPrice(price)} al mes · precio de prueba</p>
+            <Link href={`/admin/${tenant}/cuenta/plan`} className="inline-block rounded-full bg-[var(--p-brand)] px-5 py-3 font-semibold text-white">
+              Activar Gestión
+            </Link>
+          </div>
+        ) : <p className="mt-6 rounded-lg bg-[var(--p-bg)] px-4 py-3 text-sm text-[var(--p-muted)]">
           Para activarlo, contacta con tu gestor de cuenta.
-        </p>
+        </p>}
       </div>
     </div>
   );
