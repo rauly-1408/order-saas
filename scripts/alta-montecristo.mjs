@@ -43,7 +43,24 @@ try {
   if (!saved.floorPlan?.Interior?.some((item) => item.id === "barra" && item.x === 10 && item.w === 48)) {
     throw new Error("No se pudo comprobar la barra guardada.");
   }
-  console.log("Barra de Montecristo actualizada y verificada.");
+  const barTable = await prisma.diningTable.findUniqueOrThrow({
+    where: { storeId_name: { storeId: store.id, name: "Barra 1" } },
+    select: { id: true, tenantId: true, zone: true },
+  });
+  if (barTable.tenantId !== tenant.id || barTable.zone !== "Interior") {
+    throw new Error("No se pudo identificar el puesto de barra.");
+  }
+  const changed = await prisma.diningTable.updateMany({
+    where: { id: barTable.id, tenantId: tenant.id, storeId: store.id, seats: { in: [1, 15] } },
+    data: { seats: 15 },
+  });
+  if (changed.count !== 1) throw new Error("La capacidad de la barra ya fue editada en el panel.");
+  const capacity = await prisma.diningTable.findUniqueOrThrow({
+    where: { id: barTable.id },
+    select: { seats: true },
+  });
+  if (capacity.seats !== 15) throw new Error("No se pudo verificar la capacidad de la barra.");
+  console.log("Barra de Montecristo actualizada y verificada con 15 plazas.");
 } finally {
   await prisma.$disconnect();
 }
