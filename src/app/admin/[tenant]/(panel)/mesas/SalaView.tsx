@@ -57,7 +57,7 @@ function Chair({ side, at, busy }: { side: "t" | "b" | "l" | "r"; at: number; bu
 
 // Elementos fijos dibujados en el plano (barra con aspecto de madera, pared, texto).
 export function FixtureView({ f, aspect = 4 / 3 }: { f: Fixture; aspect?: number }) {
-  const style = { left: `${f.x}%`, top: `${f.y}%`, width: `${f.w}%`, height: `${f.h}%`, borderRadius: fixtureCorner(f) };
+  const style = { left: `${f.x}%`, top: `${f.y}%`, width: `${f.w}%`, height: `${f.h}%`, borderRadius: fixtureCorner(f), rotate: `${f.rotation ?? 0}deg` };
   const tall = f.h > f.w * aspect * 1.5;
   if (f.kind === "LABEL")
     return (
@@ -185,6 +185,7 @@ function MobileTableList({ count, children }: { count: number; children: ReactNo
 
 export default function SalaView({
   compact = false,
+  preserveAspect = false,
   preferenceKey,
   zone,
   tables,
@@ -197,6 +198,7 @@ export default function SalaView({
   onAction,
 }: {
   compact?: boolean;
+  preserveAspect?: boolean;
   preferenceKey?: string;
   zone?: string;
   tables: Table[];
@@ -231,8 +233,8 @@ export default function SalaView({
       const top = element.getBoundingClientRect().top + (panel?.scrollTop ?? 0) + window.scrollY;
       const bottom = visibleViewport?.scale === 1 ? visibleViewport.height + visibleViewport.offsetTop : window.innerHeight;
       const availableHeight = Math.max(100, bottom - top - (footer?.offsetHeight ?? 0) - 16);
-      const width = Math.floor(Math.min(element.clientWidth, availableHeight * 2.35));
-      const height = Math.floor(Math.min(width * 0.75, availableHeight));
+      const width = Math.floor(Math.min(element.clientWidth, availableHeight * (preserveAspect ? 4 / 3 : 2.35)));
+      const height = preserveAspect ? width * 0.75 : Math.floor(Math.min(width * 0.75, availableHeight));
       setFitted(current => current?.width === width && current.height === height ? current : { width, height });
     };
     const observer = new ResizeObserver(measure);
@@ -247,7 +249,7 @@ export default function SalaView({
       window.removeEventListener("resize", measure);
       visibleViewport?.removeEventListener("resize", measure);
     };
-  }, [compact, hasPlan, mode, zone]);
+  }, [compact, hasPlan, mode, preserveAspect, zone]);
 
   function chooseLayout(next: "plan" | "list") {
     setMode(next);

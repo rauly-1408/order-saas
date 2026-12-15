@@ -50,6 +50,9 @@ function cleanFixtures(raw: unknown): Fixture[] {
       w: pct(o.w, 1, 100, 20),
       h: pct(o.h, 1, 100, 8),
       label: cleanText(o.label, 30),
+      ...(kind !== "LABEL" && typeof o.rotation === "number" && Number.isFinite(o.rotation)
+        ? { rotation: ((Math.round(o.rotation) % 360) + 360) % 360 }
+        : {}),
     }];
   });
 }

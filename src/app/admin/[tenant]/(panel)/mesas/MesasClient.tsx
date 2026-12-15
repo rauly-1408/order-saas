@@ -279,6 +279,7 @@ export default function MesasClient({ tenant, userId }: { tenant: string; userId
             <SalaView
               key={data.storeId ?? "default"}
               compact
+              preserveAspect={tenant === "montecristo"}
               preferenceKey={userId ? JSON.stringify(["mesas-vista", tenant, userId, data.storeId]) : undefined}
               zone={currentZone}
               tables={inZone}
@@ -492,13 +493,17 @@ function PlanEditor({ tables, fixtures, zone, storeId, api, onSaved, onTapTable,
       const o = d.orig;
       const dx = ((e.clientX - d.startX) / rect.width) * 100;
       const dy = ((e.clientY - d.startY) / rect.height) * 100;
+      const radians = (o.rotation ?? 0) * Math.PI / 180;
+      const aspect = rect.width / rect.height;
+      const localX = dx * Math.cos(radians) + (dy / aspect) * Math.sin(radians);
+      const localY = dy * Math.cos(radians) - dx * aspect * Math.sin(radians);
       setFx((l) =>
         l.map((f) =>
           f.id !== d.id
             ? f
             : d.kind === "move"
               ? { ...f, x: Math.max(0, Math.min(100 - f.w, o.x + dx)), y: Math.max(0, Math.min(100 - f.h, o.y + dy)) }
-              : { ...f, w: Math.max(1, Math.min(100 - f.x, o.w + dx)), h: Math.max(1, Math.min(100 - f.y, o.h + dy)) }
+              : { ...f, w: Math.max(1, Math.min(100 - f.x, o.w + localX)), h: Math.max(1, Math.min(100 - f.y, o.h + localY)) }
         )
       );
     }
@@ -597,7 +602,7 @@ function PlanEditor({ tables, fixtures, zone, storeId, api, onSaved, onTapTable,
             onPointerDown={(e) => start("move", f.id, e, f)}
             aria-pressed={selectedId === f.id}
             onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setSelectedId(f.id); } }}
-            style={{ left: `${f.x}%`, top: `${f.y}%`, width: `${f.w}%`, height: `${f.h}%`, borderRadius: fixtureCorner(f) }}
+            style={{ left: `${f.x}%`, top: `${f.y}%`, width: `${f.w}%`, height: `${f.h}%`, borderRadius: fixtureCorner(f), rotate: `${f.rotation ?? 0}deg` }}
             className={`absolute flex ${selectedId === f.id ? "z-10 outline outline-2 outline-offset-2 outline-[var(--p-brand)]" : ""} cursor-grab touch-none select-none items-center justify-center text-center text-[10px] font-semibold uppercase tracking-wide ring-2 ring-[var(--p-brand-soft)] sm:text-sm ${f.kind === "BAR" ? "rounded-md bg-[var(--p-brand)] opacity-75 text-white" : f.kind === "WALL" ? "rounded-sm bg-neutral-600" : f.kind === "DOOR" || f.kind === "BATHROOM" ? "rounded-md bg-sky-100 text-sky-900" : "rounded-md bg-black/[0.03] text-[var(--p-muted)]"}`}
           >
             {f.kind === "WALL" && <span aria-hidden className="absolute left-1/2 top-1/2 h-full min-h-9 w-full min-w-9 -translate-x-1/2 -translate-y-1/2" />}
@@ -659,13 +664,13 @@ function PlanEditor({ tables, fixtures, zone, storeId, api, onSaved, onTapTable,
 function FixtureSheet({ f, onClose, onSave, onRemove }: { f: Fixture; onClose: () => void; onSave: (fixture: Fixture) => void; onRemove: () => void }) {
   const [label, setLabel] = useState(f.label);
   const [draft, setDraft] = useState(f);
-  function dimensions(w: number, h: number, preserveCenter = false) {
+  function dimensions(w: number, h: number) {
     w = Math.max(1, Math.min(100, w));
     h = Math.max(1, Math.min(100, h));
     setDraft(current => ({
       ...current, w, h,
-      x: Math.max(0, Math.min(100 - w, preserveCenter ? current.x + (current.w - w) / 2 : current.x)),
-      y: Math.max(0, Math.min(100 - h, preserveCenter ? current.y + (current.h - h) / 2 : current.y)),
+      x: Math.max(0, Math.min(100 - w, current.x)),
+      y: Math.max(0, Math.min(100 - h, current.y)),
     }));
   }
   const name = FIXTURE_NAMES[f.kind];
@@ -697,8 +702,21 @@ function FixtureSheet({ f, onClose, onSave, onRemove }: { f: Fixture; onClose: (
               onChange={event => dimensions(draft.w, event.target.valueAsNumber)} className="h-9 w-full accent-[var(--p-brand)]" />
           </label>
         </div>
-        <button type="button" onClick={() => dimensions(draft.h * 0.75, draft.w * 4 / 3, true)}
-          className="min-h-11 rounded-xl bg-[var(--p-brand-soft)] px-3 text-sm font-semibold text-[var(--p-brand)]">Girar 90°</button>
+        <label className="block text-sm font-medium">
+          <span className="flex items-center justify-between">Giro <span className="tabular-nums">{draft.rotation ?? 0}°</span></span>
+          <input type="range" min={0} max={359} step={1} value={draft.rotation ?? 0}
+            onChange={event => setDraft(current => ({ ...current, rotation: event.target.valueAsNumber }))}
+            className="h-9 w-full accent-[var(--p-brand)]" />
+        </label>
+        <div className="flex flex-wrap gap-2">
+          {[-15, 15, 90].map(angle => (
+            <button key={angle} type="button" onClick={() => setDraft(current => ({
+              ...current, rotation: ((current.rotation ?? 0) + angle + 360) % 360,
+            }))} className="min-h-11 rounded-xl bg-[var(--p-brand-soft)] px-3 text-sm font-semibold text-[var(--p-brand)]">
+              Girar {angle > 0 ? "+" : "−"}{Math.abs(angle)}°
+            </button>
+          ))}
+        </div>
         <label className="block text-sm font-medium">
           Forma
           <select aria-label="Forma del elemento" value={draft.form ?? "ROUNDED"}
