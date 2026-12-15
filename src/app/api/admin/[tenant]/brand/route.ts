@@ -32,6 +32,7 @@ export async function PUT(req: NextRequest) {
   branding.headingCase = input.headingCase;
   branding.borderRadius = input.borderRadius;
   branding.menusPerRow = input.menusPerRow;
+  if (input.logoSize !== undefined) branding.logoSize = input.logoSize;
   if (input.logoAlignment !== undefined) branding.logoAlignment = input.logoAlignment;
   branding.online = input.online;
 

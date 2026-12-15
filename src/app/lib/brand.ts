@@ -160,6 +160,17 @@ export function logoAlignmentClass(value: LogoAlignment): string {
   return LOGO_ALIGNMENTS.find(alignment => alignment.value === value)?.className ?? LOGO_ALIGNMENTS[0].className;
 }
 
+export const LOGO_SIZES = {
+  compact: { label: "Compacto", row: 64, image: 36, width: 150 },
+  regular: { label: "Mediano", row: 72, image: 48, width: 195 },
+  large: { label: "Grande", row: 80, image: 64, width: 240 },
+} as const;
+export type LogoSize = keyof typeof LOGO_SIZES;
+
+export function isLogoSize(value: unknown): value is LogoSize {
+  return typeof value === "string" && Object.hasOwn(LOGO_SIZES, value);
+}
+
 // ── Validación de lo que guarda Personalización ─────────────────────────
 export type BrandInput = {
   name: string;
@@ -170,6 +181,7 @@ export type BrandInput = {
   borderRadius: string;
   menusPerRow: number;
   logoAlignment?: LogoAlignment;
+  logoSize?: LogoSize;
   online: OnlinePresence;
 };
 
@@ -193,6 +205,7 @@ export function parseBrand(body: unknown): BrandInput | string {
   if (!Number.isInteger(radius) || radius < 0 || radius > 28) return "Redondeo no válido";
   const perRow = Number(b.menusPerRow ?? 2);
   if (!Number.isInteger(perRow) || perRow < 2 || perRow > 5) return "Menús por fila no válido (2 a 5)";
+  if (b.logoSize !== undefined && !isLogoSize(b.logoSize)) return "Tamaño del logo no válido";
   if (b.logoAlignment !== undefined && !isLogoAlignment(b.logoAlignment)) return "Alineación del logo no válida";
   return {
     name,
@@ -202,6 +215,7 @@ export function parseBrand(body: unknown): BrandInput | string {
     headingCase: b.headingCase === "uppercase" ? "uppercase" : "normal",
     borderRadius: `${radius}px`,
     menusPerRow: perRow,
+    ...(isLogoSize(b.logoSize) && { logoSize: b.logoSize }),
     ...(isLogoAlignment(b.logoAlignment) && { logoAlignment: b.logoAlignment }),
     online: parseOnline(b.online),
   };

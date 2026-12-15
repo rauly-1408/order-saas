@@ -18,7 +18,7 @@
  *   - SYSTEM_DEFAULT_* son los valores del sistema, no de ningún restaurante.
  *   - Todos los componentes consumen estos tipos vía props o contexto.
  */
-import { fontByName, isLogoAlignment, type LogoAlignment } from "./brand";
+import { fontByName, isLogoAlignment, isLogoSize, type LogoAlignment, type LogoSize } from "./brand";
 
 // ─────────────────────────────────────────────
 // TIPOS
@@ -52,6 +52,7 @@ export type TenantTheme = {
 
   // Identidad
   logoAlignment: LogoAlignment;
+  logoSize: LogoSize;
   logoUrl: string | null;
   logoMonoUrl: string | null;
   logoSquareUrl: string | null;
@@ -109,6 +110,7 @@ export const SYSTEM_DEFAULT_THEME: TenantTheme = {
   cardStyle:    'rounded',
   menusPerRow:  2,
   logoAlignment: "left",
+  logoSize: "compact",
   logoUrl:      null,
   logoMonoUrl:  null,
   logoSquareUrl: null,
@@ -150,6 +152,7 @@ export function getTenantTheme(
   const body = fontByName(brandingJson.bodyFontName);
   if (heading) theme.headingFont = heading.css;
   if (body) theme.bodyFont = body.css;
+  if (!isLogoSize(theme.logoSize)) theme.logoSize = SYSTEM_DEFAULT_THEME.logoSize;
   if (!isLogoAlignment(theme.logoAlignment)) theme.logoAlignment = SYSTEM_DEFAULT_THEME.logoAlignment;
   return theme;
 }
