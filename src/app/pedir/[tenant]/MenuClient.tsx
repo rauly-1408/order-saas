@@ -930,7 +930,7 @@ export default function MenuClient({ tenant, tenantName, localMenu = false, cate
 
       {/* Pie con los datos del negocio (Configuración → Información del negocio) */}
       <div className={totalItems > 0 ? "pb-24" : ""}>
-        <StoreFooter tenant={tenant} tenantName={tenantName} logoUrl={t.logoUrl} business={business} hours={hours} online={online} upperHeadings={upper} lang={lang} />
+        <StoreFooter tenant={tenant} tenantName={tenantName} logoUrl={t.logoUrl} business={business} hours={hours} online={online} menuOnly={menuOnly} upperHeadings={upper} lang={lang} />
       </div>
       {optionsFor && (
         <ProductOptionsSheet

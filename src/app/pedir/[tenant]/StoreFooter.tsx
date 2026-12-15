@@ -17,6 +17,7 @@ type Props = {
   business: BusinessInfo;
   hours: WeeklyHours | null;
   online?: OnlinePresence;
+  menuOnly?: boolean;
   upperHeadings: boolean;
   lang?: Lang;
 };
@@ -37,7 +38,7 @@ function groupedHours(hours: WeeklyHours, lang: Lang): { days: string; ranges: s
   }));
 }
 
-export default function StoreFooter({ tenant, tenantName, logoUrl, business: b, hours, online, upperHeadings, lang = "es" }: Props) {
+export default function StoreFooter({ tenant, tenantName, logoUrl, business: b, hours, online, menuOnly = false, upperHeadings, lang = "es" }: Props) {
   const T = ui(lang);
   const address = fullAddress(b);
   const maps = mapsUrl(b, tenantName);
@@ -80,7 +81,7 @@ export default function StoreFooter({ tenant, tenantName, logoUrl, business: b, 
               {tenantName}
             </p>
           )}
-          <p className="mt-3 max-w-xs text-[14px] text-[var(--text-secondary)]">{T.footerTagline}</p>
+          <p className="mt-3 max-w-xs text-[14px] text-[var(--text-secondary)]">{menuOnly ? (lang === "en" ? "Dine-in menu" : "Carta en el local") : T.footerTagline}</p>
           {socials.length > 0 && (
             <div className="mt-4 flex flex-wrap gap-2">
               {socials.map((f) => (
@@ -156,7 +157,7 @@ export default function StoreFooter({ tenant, tenantName, logoUrl, business: b, 
         <div>
           <p className={colTitle}>{T.info}</p>
           <ul className="space-y-2">
-            {LEGAL_DOCS.map((d) => (
+            {LEGAL_DOCS.filter(d => !menuOnly || d.slug !== "condiciones").map((d) => (
               <li key={d.slug}>
                 <a href={`/pedir/${tenant}/legal/${d.slug}`} className={link}>
                   {d.title}
