@@ -31,3 +31,16 @@ describe("alineación del logotipo público", () => {
     expect(getTenantTheme({ logoAlignment: null }).logoAlignment).toBe("left");
   });
 });
+
+describe("tamaño del logotipo público", () => {
+  it.each(["compact", "regular", "large"])("permite el tamaño %s", logoSize => {
+    expect(parseBrand({ ...body, logoSize })).toMatchObject({ logoSize });
+    expect(getTenantTheme({ logoSize }).logoSize).toBe(logoSize);
+  });
+  it("preserva el tamaño anterior y rechaza valores inválidos", () => {
+    expect(getTenantTheme().logoSize).toBe("compact");
+    expect(parseBrand(body)).not.toHaveProperty("logoSize");
+    expect(parseBrand({ ...body, logoSize: "xxl" })).toBe("Tamaño del logo no válido");
+    expect(getTenantTheme({ logoSize: "xxl" }).logoSize).toBe("compact");
+  });
+});

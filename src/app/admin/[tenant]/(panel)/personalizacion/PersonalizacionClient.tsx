@@ -13,6 +13,9 @@ import {
   parseOnline,
   SOCIAL_FIELDS,
   LOGO_ALIGNMENTS,
+  LOGO_SIZES,
+  isLogoSize,
+  type LogoSize,
   logoAlignmentClass,
   type LogoAlignment,
   type AssetKind,
@@ -39,6 +42,7 @@ type Form = {
   headingCase: "normal" | "uppercase";
   menusPerRow: number;
   logoAlignment: LogoAlignment;
+  logoSize: LogoSize;
   radius: number;
   online: OnlinePresence;
 };
@@ -138,6 +142,7 @@ function toLoaded(name: string, branding: Record<string, unknown>): Loaded {
       radius: Math.min(Math.max(parseInt(theme.borderRadius, 10) || 0, 0), 28),
       menusPerRow: Math.min(Math.max(Number(theme.menusPerRow) || 2, 2), 5),
       logoAlignment: theme.logoAlignment,
+      logoSize: theme.logoSize,
       online: parseOnline(branding.online),
     },
     assets: {
@@ -152,7 +157,7 @@ function toLoaded(name: string, branding: Record<string, unknown>): Loaded {
 
 // embedded: dentro de Configuración → Marca (sin título propio y sin barra lateral).
 export default function PersonalizacionClient({ tenant, embedded = false }: { tenant: string; embedded?: boolean }) {
-  const cacheKey = `personalizacion:v2:${tenant}`;
+  const cacheKey = `personalizacion:v3:${tenant}`;
   const [loaded, setLoaded] = useState<Loaded | null>(
     () => readPanelCache<Loaded>(cacheKey) ?? null,
   );
@@ -207,6 +212,7 @@ export default function PersonalizacionClient({ tenant, embedded = false }: { te
       borderRadius: `${form.radius}px`,
       menusPerRow: form.menusPerRow,
       logoAlignment: form.logoAlignment,
+      logoSize: form.logoSize,
     });
   }, [form, loaded, assets]);
 
@@ -231,6 +237,7 @@ export default function PersonalizacionClient({ tenant, embedded = false }: { te
           borderRadius: form.radius,
           menusPerRow: form.menusPerRow,
           logoAlignment: form.logoAlignment,
+          logoSize: form.logoSize,
           online: form.online,
         }),
       });
@@ -363,11 +370,18 @@ export default function PersonalizacionClient({ tenant, embedded = false }: { te
                       </label>
                     ))}
                   </div>
-                  <div className="mt-3 grid h-14 items-center overflow-hidden rounded-xl px-4" style={{ backgroundColor: theme.headerColor ?? theme.surfaceColor }} aria-label="Vista previa de la alineación del logo">
+                  <label htmlFor="logo-size" className="mt-4 block text-sm font-semibold">Tamaño del logo</label>
+                  <NoraSelect id="logo-size" className={input} value={form.logoSize} onChange={(event) => {
+                    const value = event.target.value;
+                    if (isLogoSize(value)) setForm({ ...form, logoSize: value });
+                  }}>
+                    {Object.entries(LOGO_SIZES).map(([value, size]) => <option key={value} value={value}>{size.label}</option>)}
+                  </NoraSelect>
+                  <div className="mt-3 grid items-center overflow-hidden rounded-xl px-4" style={{ backgroundColor: theme.headerColor ?? theme.surfaceColor, height: LOGO_SIZES[theme.logoSize].row }} aria-label="Vista previa de la alineación del logo">
                     <div className={logoAlignmentClass(theme.logoUrl ? theme.logoAlignment : "left")}>
                       {assets.logoUrl ? (
                         // eslint-disable-next-line @next/next/no-img-element
-                        <img src={assets.logoUrl} alt={form.name} className="h-9 w-auto max-w-[150px] object-contain" />
+                        <img src={assets.logoUrl} alt={form.name} className="w-auto max-w-full object-contain" style={{ height: LOGO_SIZES[theme.logoSize].image, maxWidth: LOGO_SIZES[theme.logoSize].width }} />
                       ) : <span className="rounded-full bg-[var(--p-bg)] px-3 py-1 text-xs font-semibold">{form.name || "Tu restaurante"}</span>}
                     </div>
                   </div>
