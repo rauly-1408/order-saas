@@ -1,3 +1,4 @@
+import { isBarPrinter, isDrinkCategory, receivesCategory } from "./printRouting";
 import { isMarketplaceSource, MARKETPLACE_SOURCES } from "@/app/lib/marketplaceSources";
 // Impresión de comandas y tickets: configuración en settings.printing, cola en
 // PrintJob y un agente en el local que la vacía contra la impresora (puerto
@@ -104,10 +105,10 @@ type KitchenLine = { quantity: number; productName: string; productId: string; m
 type Mod = { groupCode?: string; option?: string };
 // covered: categorías que tiene alguna impresora de comandas (null si alguna lo imprime todo).
 // Lo que no tiene impresora (una categoría nueva, un producto sin categoría) sale en todas: mejor repetido que perdido.
-export type LineCategories = { byProduct: Map<string, string>; byName: Map<string, string>; covered?: Set<string> | null };
+export type LineCategories = { byProduct: Map<string, string>; byName: Map<string, string>; covered?: Set<string> | null; drinks?: Set<string> };
 
 export function coverage(printers: Printer[]): Set<string> | null {
-  if (printers.some((p) => !p.categories)) return null;
+  if (printers.some((p) => !p.categories && !isBarPrinter(p.name))) return null;
   return new Set(printers.flatMap((p) => p.categories ?? []));
 }
 
@@ -121,20 +122,27 @@ const modsOf = (l: { modifiers: unknown }): Mod[] => (Array.isArray(l.modifiers)
 export async function lineCategories(tenantId: string, lines: { productId: string; modifiers: unknown }[]): Promise<LineCategories> {
   const ids = [...new Set(lines.map((l) => l.productId).filter((id) => id !== FREE_CATEGORY))];
   const names = [...new Set(lines.flatMap((l) => modsOf(l).filter((m) => m.groupCode === "COMBO" && m.option).flatMap((m) => comboCandidates(m.option!))))];
-  const [byId, byNameRows] = await Promise.all([
-    ids.length ? prisma.product.findMany({ where: { id: { in: ids } }, select: { id: true, categoryId: true } }) : Promise.resolve([]),
+  const [byId, byNameRows, categories] = await Promise.all([
+    ids.length ? prisma.product.findMany({ where: { tenantId, id: { in: ids } }, select: { id: true, categoryId: true } }) : Promise.resolve([]),
     names.length ? prisma.product.findMany({ where: { tenantId, name: { in: names } }, select: { name: true, categoryId: true } }) : Promise.resolve([]),
+    prisma.category.findMany({ where: { tenantId }, select: { id: true, name: true, slug: true } }),
   ]);
-  return { byProduct: new Map(byId.map((p) => [p.id, p.categoryId])), byName: new Map(byNameRows.map((p) => [p.name, p.categoryId])) };
+  return {
+    byProduct: new Map(byId.map((p) => [p.id, p.categoryId])),
+    byName: new Map(byNameRows.map((p) => [p.name, p.categoryId])),
+    drinks: new Set(categories.filter((c) => isDrinkCategory(c.name) || isDrinkCategory(c.slug)).map((c) => c.id)),
+  };
 }
 
 // Lo que le toca a una impresora: las líneas de sus categorías. De un menú, los
 // pasos de sus categorías (la bebida del menú va a la barra; el mollete, a cocina).
 export function linesForPrinter<T extends KitchenLine>(lines: T[], p: Printer, cats: LineCategories): T[] {
-  if (!p.categories) return lines;
+  if (!cats.drinks && !p.categories) return lines;
   const mine = new Set(p.categories);
   const orphan = (c: string) => cats.covered != null && !cats.covered.has(c);
-  const takes = (c: string) => mine.has(c) || orphan(c);
+  const takes = (c: string) => cats.drinks
+    ? receivesCategory(p, c, cats.drinks.has(c), orphan(c))
+    : mine.has(c) || orphan(c);
   const out: T[] = [];
   for (const l of lines) {
     if (l.productId === FREE_CATEGORY) {
@@ -152,7 +160,13 @@ export function linesForPrinter<T extends KitchenLine>(lines: T[], p: Printer, c
     const stepCat = (option: string) => comboCandidates(option).map((n) => cats.byName.get(n)).find(Boolean) ?? "";
     const picked = steps.filter((m) => takes(stepCat(m.option!)));
     if (picked.length) out.push({ ...l, modifiers: picked });
-    else if (mine.has(cat) || (orphan(cat) && steps.every((m) => orphan(stepCat(m.option!))))) out.push(l);
+    else if (mine.has(cat) || (orphan(cat) && steps.every((m) => orphan(stepCat(m.option!))))) {
+      if (!cats.drinks) out.push(l);
+      else if (!isBarPrinter(p.name) && !cats.drinks.has(cat)) {
+        const modifiers = modsOf(l).filter((m) => !m.option || m.groupCode !== "COMBO" || !cats.drinks!.has(stepCat(m.option)));
+        if (modifiers.some((m) => m.groupCode === "COMBO" && m.option)) out.push({ ...l, modifiers });
+      }
+    }
   }
   return out;
 }
@@ -485,7 +499,7 @@ async function orderPrints(orderId: string, kinds: ("KITCHEN" | "RECEIPT")[], op
   const cfg = readPrinting(o.tenant.settings);
   if (!cfg.agentToken || !cfg.printers.length) return { order: o, prints: [] };
   const prints: OrderPrint[] = [];
-  const cats = kinds.includes("KITCHEN") && cfg.printers.some((x) => x.categories) ? await lineCategories(o.tenantId, o.items) : null;
+  const cats = kinds.includes("KITCHEN") && cfg.printers.some((x) => x.roles.includes("kitchen") && (!x.storeId || x.storeId === o.storeId)) ? await lineCategories(o.tenantId, o.items) : null;
   if (cats) cats.covered = coverage(cfg.printers.filter((x) => x.roles.includes("kitchen") && (!x.storeId || x.storeId === o.storeId)));
   for (const kind of kinds) {
     const role: PrinterRole = kind === "KITCHEN" ? "kitchen" : "receipt";
@@ -580,7 +594,7 @@ export async function enqueueTablePrint(orderId: string, what: { kind: "ROUND"; 
     const role: PrinterRole = what.kind === "BILL" ? "receipt" : "kitchen";
     const jobs: Prisma.PrintJobCreateManyInput[] = [];
     const base = what.kind === "ROUND" ? o.items.filter((l) => l.round === what.round) : what.kind === "VOID" ? what.lines : [];
-    const cats = what.kind !== "BILL" && cfg.printers.some((x) => x.categories) ? await lineCategories(o.tenantId, base) : null;
+    const cats = what.kind !== "BILL" && cfg.printers.some((x) => x.roles.includes("kitchen") && (!x.storeId || x.storeId === o.storeId)) ? await lineCategories(o.tenantId, base) : null;
     if (cats) cats.covered = coverage(cfg.printers.filter((x) => x.roles.includes("kitchen") && (!x.storeId || x.storeId === o.storeId)));
     for (const p of cfg.printers.filter((x) => x.roles.includes(role) && (!x.storeId || x.storeId === o.storeId))) {
       const lines = what.kind !== "BILL" && cats ? linesForPrinter(base, p, cats) : base;
