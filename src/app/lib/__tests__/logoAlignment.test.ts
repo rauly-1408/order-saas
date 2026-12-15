@@ -33,7 +33,7 @@ describe("alineación del logotipo público", () => {
 });
 
 describe("tamaño del logotipo público", () => {
-  it.each(["compact", "regular", "large"])("permite el tamaño %s", logoSize => {
+  it.each(["compact", "regular", "large", "extraLarge"])("permite el tamaño %s", logoSize => {
     expect(parseBrand({ ...body, logoSize })).toMatchObject({ logoSize });
     expect(getTenantTheme({ logoSize }).logoSize).toBe(logoSize);
   });
