@@ -410,9 +410,10 @@ export default function ProductOptionsSheet({ product, onClose, onAdd, lang = "e
             <NoteField note={note} setNote={setNote} />
           </div>
         )}
+        </>}
         </div>
 
-        <footer className="border-t border-[var(--border)] p-4 pb-[max(16px,env(safe-area-inset-bottom))]">
+        {!readOnly && <footer className="border-t border-[var(--border)] p-4 pb-[max(16px,env(safe-area-inset-bottom))]">
           {error && !invalidGroupId && <p className="mb-2 text-sm text-red-600" role="alert">{error}</p>}
           <div className="flex items-center gap-3">
             {withQty && (
@@ -433,7 +434,7 @@ export default function ProductOptionsSheet({ product, onClose, onAdd, lang = "e
               {withQty ? T.addShort(euros(unitPriceCents * qty)) : T.addToOrder(euros(unitPriceCents))}
             </button>
           </div>
-        </footer></>}
+        </footer>}
       </div>
     </div>
   );
