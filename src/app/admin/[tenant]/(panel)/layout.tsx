@@ -73,12 +73,13 @@ export default async function AdminLayout({
   // El cuadrado encaja mejor en el hueco del icono; si no hay, el principal.
   const logoUrl = (branding.logoSquareUrl as string) || (branding.logoUrl as string) || null;
   const brand = panelBrand(branding);
-  const workspaceBrand = ownBrand ? brand : { ...brand, brand: "#0d3328", warm: "#f5e4bd" };
+  const hasWorkspaceBrand = ownBrand || tenant === "montecristo";
+  const workspaceBrand = hasWorkspaceBrand ? brand : { ...brand, brand: "#0d3328", warm: "#f5e4bd" };
 
   return (
     <div data-admin-workspace="" data-shared-terminal={session.terminalId ? "" : undefined} className={`panel ${inter.variable} ${display.variable} ${brandFontsClass} flex min-h-screen`} style={panelCssVars(workspaceBrand)}>
       {!ownBrand && !session.terminalId && <DailySplash />}
-      <AdminSidebar tenant={tenant} tenantName={tenantName} logoUrl={logoUrl} user={{ email: session.email, puesto: puestoLabel(session) }} ownBrand={ownBrand} canManage={canManageTenant(session.role)} seesTakings={Boolean(session.seesTakings)} areas={{ pedidos: access.pedidos, caja: access.caja, mesas: access.mesas, facturas: access.facturas, reports: access.reports }} />
+      <AdminSidebar tenant={tenant} tenantName={tenantName} logoUrl={logoUrl} user={{ email: session.email, puesto: puestoLabel(session) }} ownBrand={ownBrand || (tenant === "montecristo" && Boolean(logoUrl))} canManage={canManageTenant(session.role)} seesTakings={Boolean(session.seesTakings)} areas={{ pedidos: access.pedidos, caja: access.caja, mesas: access.mesas, facturas: access.facturas, reports: access.reports }} />
       {/* pt-20 en móvil deja sitio a la barra superior fija */}
       <main className="min-w-0 flex-1 overflow-y-auto px-4 pt-20 pb-12 lg:px-10 lg:pt-10">
         <div className="p-page mx-auto max-w-6xl">
