@@ -7,6 +7,7 @@ import NoraSelect from "@/app/components/NoraSelect";
 
 import { mixBg } from "@/app/lib/cssCompat";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { storefrontMode } from "@/app/lib/storefrontMode";
 import { useCart } from "@/store/cart";
 import type { TenantTheme, StoreSettings } from "@/app/lib/tenantConfig";
 import { themeToCssVars, SYSTEM_DEFAULT_THEME } from "@/app/lib/tenantConfig";
@@ -68,6 +69,7 @@ type MenuCategory = {
 type MenuClientProps = {
   tenant: string;
   tenantName: string;
+  localMenu?: boolean;
   categoryPageSlug?: string;
   useCategoryPaths?: boolean;
   categories: MenuCategory[];
@@ -90,8 +92,9 @@ type MenuClientProps = {
 const euros = (cents: number) =>
   (cents / 100).toLocaleString("es-ES", { style: "currency", currency: "EUR" });
 
-export default function MenuClient({ tenant, tenantName, categories: initialCategories, categoryPageSlug, useCategoryPaths, theme, marketing, settings, store, perks, online, deliveryPartners = [], business, hours, lang = "es", languages = ["es"], stores = [], storeId = null, reservations = false }: MenuClientProps) {
+export default function MenuClient({ tenant, tenantName, localMenu = false, categories: initialCategories, categoryPageSlug, useCategoryPaths, theme, marketing, settings, store, perks, online, deliveryPartners = [], business, hours, lang = "es", languages = ["es"], stores = [], storeId = null, reservations = false }: MenuClientProps) {
   const T = ui(lang);
+  const { hasPickup, hasDelivery, menuOnly } = storefrontMode(settings, deliveryPartners.length, localMenu);
   const router = useRouter();
   const [allCategories, setCategories] = useState(initialCategories);
   const [orderChannel, setOrderChannel] = useState<"TAKEAWAY" | "DELIVERY" | null>(null);
@@ -106,7 +109,7 @@ export default function MenuClient({ tenant, tenantName, categories: initialCate
     let cancelled = false;
     let deliverySelected = false;
     try {
-      deliverySelected = sessionStorage.getItem("pedir-price-channel") === "DELIVERY";
+      deliverySelected = !menuOnly && sessionStorage.getItem("pedir-price-channel") === "DELIVERY";
     } catch {}
     if (!deliverySelected) {
       setCategories(initialCategories);
@@ -122,7 +125,7 @@ export default function MenuClient({ tenant, tenantName, categories: initialCate
         if (!cancelled) setCategories(initialCategories);
       });
     return () => { cancelled = true; };
-  }, [initialCategories, tenant]);
+  }, [initialCategories, tenant, menuOnly]);
   const [deliveryLoadError, setDeliveryLoadError] = useState("");
   // Cambiar de idioma: se guarda la elección y se vuelve a pedir la página.
   function setLang(next: Lang) {
@@ -177,11 +180,11 @@ export default function MenuClient({ tenant, tenantName, categories: initialCate
   const t = theme ?? SYSTEM_DEFAULT_THEME;
   const cssVars = themeToCssVars(t);
 
-  const totalItems = items.reduce((s, i) => s + i.quantity, 0);
+  const totalItems = menuOnly ? 0 : items.reduce((s, i) => s + i.quantity, 0);
   const totalCents = items.reduce((s, i) => s + i.unitPriceCents * i.quantity, 0);
 
   // Mostrar delivery o takeaway según config
-  const deliveryLabel = settings?.deliveryEnabled && settings?.takeawayEnabled
+  const deliveryLabel = menuOnly ? (lang === "en" ? "Dine-in menu" : "Carta en el local") : settings?.deliveryEnabled && settings?.takeawayEnabled
     ? T.deliveryAndPickup
     : settings?.deliveryEnabled
     ? T.deliveryOnly
@@ -244,11 +247,12 @@ export default function MenuClient({ tenant, tenantName, categories: initialCate
 
   // Ficha del producto (foto grande y descripción): la abre tocar la tarjeta.
   function openProduct(product: MenuProduct) {
-    if (product.isCombo) setComboFor(product);
+    if (product.isCombo && !menuOnly) setComboFor(product);
     else setOptionsFor(product);
   }
 
   function handleAdd(product: MenuProduct) {
+    if (menuOnly) return;
     if (product.isCombo) {
       setComboFor(product);
       return;
@@ -274,7 +278,7 @@ export default function MenuClient({ tenant, tenantName, categories: initialCate
       .slice(0, 4);
   }, [categories, weeklyFavoritesEnabled]);
   const productCard = (product: MenuProduct, badge: "featured" | "bestseller" | null) => {
-    const qty = getQty(product.id);
+    const qty = menuOnly ? 0 : getQty(product.id);
     const lineId = getLineId(product.id);
     return (
       <ProductCard
@@ -289,7 +293,7 @@ export default function MenuClient({ tenant, tenantName, categories: initialCate
         qty={qty}
         simple={product.modifierGroups.length === 0}
         badge={badge}
-        onAdd={() => handleAdd(product)}
+        onAdd={menuOnly ? undefined : () => handleAdd(product)}
         onOpen={() => openProduct(product)}
         onInc={() => { if (lineId) { inc(lineId); bumpCart(); } }}
         onDec={() => { if (!lineId) return; if (qty === 1) remove(lineId); else dec(lineId); }}
@@ -304,7 +308,7 @@ export default function MenuClient({ tenant, tenantName, categories: initialCate
   const [secondUnitModalOpen, setSecondUnitModalOpen] = useState(false);
   const secondUnitSeen = useRef(false);
   useEffect(() => {
-    if (!secondUnitPromo || eligiblePromoQuantity <= 0 || secondUnitSeen.current) return;
+    if (menuOnly || !secondUnitPromo || eligiblePromoQuantity <= 0 || secondUnitSeen.current) return;
     const key = `pedir-second-unit-seen:${tenant}`;
     secondUnitSeen.current = true;
     try {
@@ -312,7 +316,7 @@ export default function MenuClient({ tenant, tenantName, categories: initialCate
       sessionStorage.setItem(key, "1");
     } catch {}
     setSecondUnitModalOpen(true);
-  }, [eligiblePromoQuantity, secondUnitPromo, tenant]);
+  }, [eligiblePromoQuantity, secondUnitPromo, tenant, menuOnly]);
   const canSchedule = !!store?.slots && (store.slots.TAKEAWAY.length > 0 || store.slots.DELIVERY.length > 0);
   const firstSlug = categories[0]?.slug;
   async function selectOwnDelivery() {
@@ -351,6 +355,7 @@ export default function MenuClient({ tenant, tenantName, categories: initialCate
   }
   // Si vuelve a la carta antes de pasar por checkout, conserva el canal elegido.
   useEffect(() => {
+    if (menuOnly) return;
     try {
       if (sessionStorage.getItem("pedir-price-channel") !== "DELIVERY") return;
       let cancelled = false;
@@ -372,7 +377,7 @@ export default function MenuClient({ tenant, tenantName, categories: initialCate
         .catch(() => {});
       return () => { cancelled = true; };
     } catch {}
-  }, [tenant, reprice]);
+  }, [tenant, reprice, menuOnly]);
   // La primera visita empieza eligiendo cómo recibir el pedido. La elección se conserva en esta sesión.
   const [startChoice, setStartChoice] = useState(false);
   const [promoContinue, setPromoContinue] = useState<(() => void) | null>(null);
@@ -382,16 +387,15 @@ export default function MenuClient({ tenant, tenantName, categories: initialCate
   const banners = marketing?.banners ?? [];
   const reservationUrl = `/pedir/${tenant}/reservar`;
   const hasHeroImage = banners.length > 0 || Boolean(t.heroImageUrl);
-  const hasDelivery = Boolean(settings?.deliveryEnabled || deliveryPartners.length);
-  const hasPickup = settings?.takeawayEnabled !== false;
   const showPickup = hasPickup && (orderChannel === "TAKEAWAY" || !hasDelivery);
   useEffect(() => {
+    if (menuOnly) return;
     try {
       const selected = sessionStorage.getItem("pedir-channel") || sessionStorage.getItem("pedir-price-channel");
       if (selected === "DELIVERY" || selected === "TAKEAWAY") setOrderChannel(selected);
       else setStartChoice(true);
     } catch { setStartChoice(true); }
-  }, []);
+  }, [menuOnly]);
   function selectPickup() {
     deliveryRequest.current++;
     if (orderChannel === "DELIVERY") {
@@ -468,7 +472,7 @@ export default function MenuClient({ tenant, tenantName, categories: initialCate
       <h1 className={`s-up mt-3 max-w-3xl ${tenant === "estafeten" ? "text-[36px] sm:text-[64px]" : "text-[44px] sm:text-[88px]"} [text-wrap:balance]`} style={{ ...heading, ["--i" as any]: 1, color: hasHeroImage ? "#ffffff" : cssVars["--bg-base"] }}>
         {tenant === "estafeten" ? (lang === "en" ? "What are you craving today?" : "¿Qué te apetece hoy?") : tenantName}
       </h1>
-      <p className="s-up mt-4 max-w-md text-[16px] opacity-90" style={{ ["--i" as any]: 2 }}>{tenant === "estafeten" ? (lang === "en" ? "Soft and fluffy molletes." : "Molletes tiernos y esponjosos.") : T.tagline}</p>
+      <p className="s-up mt-4 max-w-md text-[16px] opacity-90" style={{ ["--i" as any]: 2 }}>{tenant === "estafeten" ? (lang === "en" ? "Soft and fluffy molletes." : "Molletes tiernos y esponjosos.") : menuOnly ? (lang === "en" ? "Browse the menu and order with our team." : "Consulta la carta y pide al personal.") : T.tagline}</p>
       <div className={tenant === "estafeten" ? "s-up mt-5 grid w-full max-w-md grid-cols-2 gap-2" : "s-up mt-7 flex flex-wrap gap-3"} style={{ ["--i" as any]: 3 }}>
         {firstSlug && (
           tenant === "estafeten" ? (
@@ -485,12 +489,12 @@ export default function MenuClient({ tenant, tenantName, categories: initialCate
             </button>
           )
         )}
-        {(settings?.deliveryEnabled || deliveryPartners.length > 0) && (
+        {hasDelivery && (
           <button type="button" onClick={() => afterChoosing(selectDelivery)} className={`p-press cursor-pointer rounded-full bg-transparent font-bold ${tenant === "estafeten" ? "flex min-h-11 items-center justify-center gap-2 border px-2 py-2 text-sm" : "border-2 px-6 py-3 text-[15px]"}`} style={{ borderColor: "currentColor", color: "inherit" }}>
             {tenant === "estafeten" ? <svg aria-hidden width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><circle cx="5" cy="17" r="3"/><circle cx="19" cy="17" r="3"/><path d="m5 17 5-9 5 9H5m10 0 4-9h-3M8 8h4"/></svg> : "🛵"} {T.delivery}
           </button>
         )}
-        {reservations && (
+        {!menuOnly && reservations && (
           <a href={reservationUrl} onClick={chooseReservation} className={`p-press cursor-pointer rounded-full font-bold no-underline ${tenant === "estafeten" ? "flex min-h-11 items-center justify-center gap-2 border px-2 py-2 text-sm" : "border-2 px-6 py-3 text-[15px]"}`} style={{ borderColor: "currentColor", color: "inherit" }}>
             {tenant === "estafeten" ? <svg aria-hidden width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18"/></svg> : "📅"} {T.bookTable}
           </a>
@@ -508,7 +512,7 @@ export default function MenuClient({ tenant, tenantName, categories: initialCate
           </div>
         </div>
       )}
-      {startChoice && (
+      {!menuOnly && startChoice && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/65 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="order-start-title">
           <div className="w-full max-w-3xl rounded-[28px] p-6 shadow-2xl sm:p-9" style={{ backgroundColor: cssVars["--surface-0"], color: cssVars["--text-primary"] }}>
             <div className="mb-7 flex flex-col items-center text-center">
@@ -536,7 +540,7 @@ export default function MenuClient({ tenant, tenantName, categories: initialCate
                   <span className="mt-1 block text-sm opacity-85">Te lo llevamos a casa.</span>
                 </button>
               )}
-              {reservations && (
+              {!menuOnly && reservations && (
                 <a href={reservationUrl} onClick={chooseReservation} className="p-5 text-left cursor-pointer no-underline transition-transform hover:-translate-y-0.5 sm:flex-1 rounded-2xl" style={{ border: `1px solid ${cssVars["--border"]}`, color: cssVars["--text-primary"] }}>
                   <span className="mb-3 block text-2xl" aria-hidden>📅</span>
                   <span className="block text-lg font-extrabold">Reservar mesa</span>
@@ -547,13 +551,13 @@ export default function MenuClient({ tenant, tenantName, categories: initialCate
           </div>
         </div>
       )}
-      {promoContinue && hasPromoPoster(poster) && (
+      {!menuOnly && promoContinue && hasPromoPoster(poster) && (
         <WelcomePromo poster={poster} tenantName={tenantName} lang={lang} onNavigate={() => setPromoContinue(null)} onContinue={() => {
           setPromoContinue(null);
           promoContinue();
         }} />
       )}
-      {chooser && (
+      {!menuOnly && chooser && (
         <DeliveryChooser
           partners={deliveryPartners}
           ownName={settings?.deliveryEnabled ? tenantName : null}
@@ -563,7 +567,7 @@ export default function MenuClient({ tenant, tenantName, categories: initialCate
         />
       )}
       {/* Aviso de cerrado: franja fina arriba, no un bloque que tape la portada */}
-      {store && !store.status.open && (
+      {!menuOnly && store && !store.status.open && (
         <div className="px-4 py-2 text-center text-[13px] font-semibold" style={{ backgroundColor: cssVars["--brand-secondary"], color: "var(--on-secondary)" }}>
           🕐 {storeMessage(store.status.kind, store.status.message, lang)}{!store.status.open && store.status.reopens ? ` · ${T.closedOpens(whenText(store.status.reopens, lang)!)}` : ""}
           {canSchedule ? ` · ${T.canSchedule}` : ""}
@@ -611,7 +615,7 @@ export default function MenuClient({ tenant, tenantName, categories: initialCate
             {!t.logoUrl && <span className="truncate text-[16px] font-semibold" style={{ color: cssVars["--on-header"] }}>{tenantName}</span>}
           </a>
           <div className="ml-auto flex items-center gap-2">
-            {store && (
+            {!menuOnly && store && (
               <span className="hidden items-center gap-1.5 rounded-full px-3 py-1.5 text-[12px] font-semibold sm:inline-flex" style={{ border: `1px solid ${cssVars["--border"]}`, color: cssVars["--on-header"] }}>
                 <span className={`h-2 w-2 rounded-full ${store.status.open ? "bg-emerald-500" : ""}`} style={store.status.open ? undefined : { backgroundColor: cssVars["--brand-secondary"] }} />
                 {store.status.open ? T.open : T.closed}
@@ -638,7 +642,7 @@ export default function MenuClient({ tenant, tenantName, categories: initialCate
                 ))}
               </div>
             )}
-            <a
+            {!menuOnly && <a
               href={`/pedir/${tenant}/checkout`}
               aria-label={`${T.viewOrder}: ${T.items(totalItems)}`}
               className="p-press relative flex h-11 items-center gap-2 rounded-full px-4 text-[14px] font-bold no-underline"
@@ -654,13 +658,18 @@ export default function MenuClient({ tenant, tenantName, categories: initialCate
                   {totalItems}
                 </span>
               )}
-            </a>
+            </a>}
           </div>
         </div>
       </header>
 
       {/* Portada a todo lo ancho: foto con zoom lento y titular grande a la izquierda */}
-      <section className="relative overflow-hidden" style={{ backgroundColor: cssVars["--brand-accent"], color: hasHeroImage ? "#ffffff" : "var(--on-accent)" }}>
+      {menuOnly ? (
+        <section className={`${wrap} py-6 sm:py-9`}>
+          <h1 className="text-[30px] sm:text-[44px]" style={heading}>{tenantName} · {lang === "en" ? "Menu" : "Carta"}</h1>
+          <p className="mt-2 text-sm text-[var(--text-secondary)]">{lang === "en" ? "Browse the menu and order with our team." : "Consulta la carta y pide al personal."}</p>
+        </section>
+      ) : <section className="relative overflow-hidden" style={{ backgroundColor: cssVars["--brand-accent"], color: hasHeroImage ? "#ffffff" : "var(--on-accent)" }}>
         {banners.length ? (
           <HeroBanners banners={banners} lang={lang}>
             {banner => <>
@@ -679,7 +688,7 @@ export default function MenuClient({ tenant, tenantName, categories: initialCate
             {defaultHero}
           </>
         )}
-      </section>
+      </section>}
 
       {/* Categorías: barra fija bajo la cabecera, alineada con el contenido */}
       <nav id="carta" className="sticky top-16 scroll-mt-16 z-40 border-b border-[var(--border)] shadow-[0_8px_20px_-18px_rgba(0,0,0,0.4)]" style={{ backgroundColor: cssVars["--surface-0"] }} aria-label={T.categories}>
@@ -721,7 +730,7 @@ export default function MenuClient({ tenant, tenantName, categories: initialCate
           )}
           {categories.map((cat) => {
             const isActive = activeCategory === cat.slug;
-            const publicSegment = useCategoryPaths
+            const publicSegment = !menuOnly && useCategoryPaths
               ? Object.keys(ESTAFETEN_CATEGORIES).find((segment) => ESTAFETEN_CATEGORIES[segment].slug === cat.slug)
               : undefined;
             return (
@@ -752,7 +761,7 @@ export default function MenuClient({ tenant, tenantName, categories: initialCate
         )}
       </nav>
 
-      {secondUnitPromo && secondUnitModalOpen && eligiblePromoQuantity > 0 && (
+      {!menuOnly && secondUnitPromo && secondUnitModalOpen && eligiblePromoQuantity > 0 && (
         <div
           className="fixed inset-0 z-[120] flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
           role="presentation"
@@ -849,7 +858,7 @@ export default function MenuClient({ tenant, tenantName, categories: initialCate
         )}
 
         {/* Promociones y tarjeta de sellos: fila deslizante de tarjetas de color */}
-        {perks && (visiblePromos.length > 0 || perks.loyalty) && (
+        {!menuOnly && perks && (visiblePromos.length > 0 || perks.loyalty) && (
           <section className="mb-14" aria-label={T.promotions}>
             <h2 data-reveal className="mb-4 text-[28px] sm:text-[38px]" style={{ ...heading, color: cssVars["--heading-color"] }}>{T.promotions}</h2>
             <SwipeRow className="s-row -mx-4 flex items-stretch gap-4 overflow-x-auto px-4 pb-2 sm:-mx-8 sm:px-8">
@@ -889,7 +898,7 @@ export default function MenuClient({ tenant, tenantName, categories: initialCate
               {/* Menús: carrusel (2 en el móvil; en ordenador los que elija el dueño en Marca). Productos: filas en el móvil (ingredientes y foto) y 2 / 3 / 4 columnas desde tableta. */}
               <Wrap carousel={combos} perView={t.menusPerRow} lang={lang}>
                 {cat.products.map((product, i) => {
-                  const qty = getQty(product.id);
+                  const qty = menuOnly ? 0 : getQty(product.id);
                   return (
                     <div key={product.id} data-reveal className="h-full" style={{ ["--i" as any]: Math.min(i, 6) }}>
                       {product.isCombo ? (
@@ -901,7 +910,7 @@ export default function MenuClient({ tenant, tenantName, categories: initialCate
                           slots={product.comboSlots ?? []}
                           imageUrl={product.imageUrl}
                           qty={qty}
-                          onAdd={() => handleAdd(product)}
+                          onAdd={menuOnly ? undefined : () => handleAdd(product)}
                           upperHeadings={upper}
                         />
                       ) : (
@@ -929,6 +938,7 @@ export default function MenuClient({ tenant, tenantName, categories: initialCate
           product={optionsFor}
           onClose={() => setOptionsFor(null)}
           withQty
+          readOnly={menuOnly}
           onAdd={({ quantity, ...line }) => {
             for (let n = 0; n < quantity; n++) addItem({ productId: optionsFor.id, name: optionsFor.name, ...line });
             bumpCart();
@@ -936,7 +946,7 @@ export default function MenuClient({ tenant, tenantName, categories: initialCate
           }}
         />
       )}
-      {comboFor && (
+      {!menuOnly && comboFor && (
         <ComboSheet
           lang={lang}
           combo={{ id: comboFor.id, name: comboFor.name, description: comboFor.description, basePriceCents: comboFor.basePriceCents, comboSlots: comboFor.comboSlots ?? [] }}

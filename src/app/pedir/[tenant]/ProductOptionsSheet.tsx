@@ -40,6 +40,7 @@ type Props = {
   withNote?: boolean;
   // Tienda online: elegir cuántas unidades se añaden de una vez.
   withQty?: boolean;
+  readOnly?: boolean;
 };
 
 export const NOTE_CHIPS = ["Sin cebolla", "Sin salsa", "Sin gluten", "Poco hecha", "Al punto", "Muy hecha", "Salsa aparte", "Para compartir"];
@@ -47,7 +48,7 @@ export const NOTE_CHIPS = ["Sin cebolla", "Sin salsa", "Sin gluten", "Poco hecha
 const euros = (cents: number) =>
   (cents / 100).toLocaleString("es-ES", { style: "currency", currency: "EUR" });
 
-export default function ProductOptionsSheet({ product, onClose, onAdd, lang = "es", withNote = false, withQty = false }: Props) {
+export default function ProductOptionsSheet({ product, onClose, onAdd, lang = "es", withNote = false, withQty = false, readOnly = false }: Props) {
   const { setPanel, setBackdrop, onPointerDown: dragDown, onPointerMove: dragMove, onPointerUp: dragUp, onPointerCancel: dragCancel } = useSheetDrag(onClose);
   const [note, setNote] = useState("");
   // Al bajar a las opciones, el nombre del producto se queda arriba en una barra
@@ -227,7 +228,7 @@ export default function ProductOptionsSheet({ product, onClose, onAdd, lang = "e
             </button>
           )}
         </header>
-        <div className={groups.length ? `space-y-6 p-5 ${withQty ? "max-sm:pt-3" : ""}` : "hidden"}>
+        {!readOnly && <><div className={groups.length ? `space-y-6 p-5 ${withQty ? "max-sm:pt-3" : ""}` : "hidden"}>
           {groups.map((group) => {
             const chosen = selection[group.id] ?? [];
             const multi = group.maxSelect > 1;
@@ -409,9 +410,10 @@ export default function ProductOptionsSheet({ product, onClose, onAdd, lang = "e
             <NoteField note={note} setNote={setNote} />
           </div>
         )}
+        </>}
         </div>
 
-        <footer className="border-t border-[var(--border)] p-4 pb-[max(16px,env(safe-area-inset-bottom))]">
+        {!readOnly && <footer className="border-t border-[var(--border)] p-4 pb-[max(16px,env(safe-area-inset-bottom))]">
           {error && !invalidGroupId && <p className="mb-2 text-sm text-red-600" role="alert">{error}</p>}
           <div className="flex items-center gap-3">
             {withQty && (
@@ -432,7 +434,7 @@ export default function ProductOptionsSheet({ product, onClose, onAdd, lang = "e
               {withQty ? T.addShort(euros(unitPriceCents * qty)) : T.addToOrder(euros(unitPriceCents))}
             </button>
           </div>
-        </footer>
+        </footer>}
       </div>
     </div>
   );

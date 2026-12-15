@@ -1,3 +1,4 @@
+import { storefrontMode } from "./storefrontMode";
 import { storefrontMediaVersions } from "@/app/lib/storefrontMedia";
 import { prisma } from "@/app/lib/prisma";
 import { parseDietTags } from "./diet";
@@ -21,7 +22,7 @@ import { allergenName, enabledLangs, tr, type Lang } from "@/app/lib/i18n";
 // (en Vercel esa auto-llamada fallaba en producción).
 // storeId: el local elegido por el cliente (sucursales); si no vale, el primero abierto al público.
 // online: carta de la tienda (precio web si lo hay); sin él, la de Caja y Mesas (precio del local).
-export async function loadMenu(tenantSlug: string, lang: Lang = "es", storeId?: string | null, opts: { online?: boolean; delivery?: boolean } = {}) {
+export async function loadMenu(tenantSlug: string, lang: Lang = "es", storeId?: string | null, opts: { online?: boolean; delivery?: boolean; localMenu?: boolean } = {}) {
   const tenant = await prisma.tenant.findUnique({
     where: { slug: tenantSlug },
     select: { id: true, slug: true, name: true, branding: true, settings: true, addons: true },
@@ -45,6 +46,8 @@ export async function loadMenu(tenantSlug: string, lang: Lang = "es", storeId?: 
       estimatedPickupMinutes: ops.estimatedPickupMinutes + ops.prepExtraMinutes,
     }),
   };
+  const deliveryPartners = activePartners(parsePartners((tenant.settings as Record<string, unknown> | null)?.deliveryPartners));
+  const { menuOnly: localMenu } = storefrontMode(settings, deliveryPartners.length, opts.localMenu);
   const store = ops ? publicStoreInfo(ops) : null;
   // Promociones en vigor y tarjeta de fidelidad (motor de retención).
   const perks = publicPerks(await loadPerks(tenant.id, tenant.settings, tenant.addons), lang);
@@ -92,7 +95,7 @@ export async function loadMenu(tenantSlug: string, lang: Lang = "es", storeId?: 
       // producto no tiene precio explícito, usa el precio local, nunca el online.
       basePriceCents: opts.delivery
         ? Number.isInteger(deliveryPrices[product.id]) ? deliveryPrices[product.id] as number : product.basePriceCents
-        : opts.online && onlinePriceCents != null ? onlinePriceCents : product.basePriceCents,
+        : opts.online && !localMenu && onlinePriceCents != null ? onlinePriceCents : product.basePriceCents,
       imageUrl: versionImage(opts.delivery && typeof deliveryImages[product.id] === "string" ? deliveryImages[product.id] as string : product.imageUrl),
       name: tr(pTr, lang, "name", product.name),
       description: opts.delivery && typeof deliveryDescriptions[product.id] === "string" ? deliveryDescriptions[product.id] as string : tr(pTr, lang, "description", product.description ?? ""),
@@ -130,7 +133,7 @@ export async function loadMenu(tenantSlug: string, lang: Lang = "es", storeId?: 
     // Sucursales: el cliente elige local si hay más de uno.
     stores: stores.map((st) => ({ id: st.id, name: st.name, address: st.address })),
     storeId: currentStoreId,
-    deliveryPartners: activePartners(parsePartners((tenant.settings as Record<string, unknown> | null)?.deliveryPartners)),
+    deliveryPartners,
     categories: menuCategories,
     // Permite al cliente distinguir una carta delivery asignada de un fallback.
     deliveryPriceListAssigned: opts.delivery ? !!deliveryList : null,
