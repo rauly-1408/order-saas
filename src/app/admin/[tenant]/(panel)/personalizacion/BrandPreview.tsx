@@ -1,5 +1,6 @@
 "use client";
 
+import { logoAlignmentClass } from "@/app/lib/brand";
 import type { CSSProperties } from "react";
 import { themeToCssVars, type TenantTheme } from "@/app/lib/tenantConfig";
 
@@ -14,7 +15,8 @@ export default function BrandPreview({ theme, name }: { theme: TenantTheme; name
   ];
   return (
     <div style={vars} className="overflow-hidden rounded-2xl border border-[var(--p-line)] bg-[var(--bg-base)] font-[family-name:var(--font-body)] text-[var(--text-primary)]">
-      <div className="flex h-12 items-center gap-2.5 border-b border-[var(--border)] bg-[var(--header-bg)] px-3">
+      <div className="grid h-12 items-center border-b border-[var(--border)] bg-[var(--header-bg)] px-3">
+        <div className={`flex min-w-0 items-center gap-2.5 ${logoAlignmentClass(theme.logoUrl ? theme.logoAlignment : "left")}`}>
         {theme.logoUrl ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img src={theme.logoUrl} alt={name} className="h-7 w-auto max-w-[120px] object-contain" />
@@ -22,7 +24,7 @@ export default function BrandPreview({ theme, name }: { theme: TenantTheme; name
           <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[var(--brand-accent)] text-[11px] font-bold text-[var(--on-accent)]">{name.slice(0, 2).toUpperCase()}</span>
         )}
         {!theme.logoUrl && <span className="min-w-0 truncate text-sm font-semibold text-[var(--on-header)]">{name || "Tu restaurante"}</span>}
-        <span className="ml-auto shrink-0 text-[10px] text-[var(--on-header)] opacity-70">Delivery y recogida</span>
+        </div>
       </div>
       <div className="p-3">
         <div

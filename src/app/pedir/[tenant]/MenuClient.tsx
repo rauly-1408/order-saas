@@ -7,6 +7,7 @@ import NoraSelect from "@/app/components/NoraSelect";
 
 import { mixBg } from "@/app/lib/cssCompat";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { logoAlignmentClass } from "@/app/lib/brand";
 import { storefrontMode } from "@/app/lib/storefrontMode";
 import { useCart } from "@/store/cart";
 import type { TenantTheme, StoreSettings } from "@/app/lib/tenantConfig";
@@ -179,6 +180,8 @@ export default function MenuClient({ tenant, tenantName, localMenu = false, cate
   // Usar el theme del tenant o los defaults del sistema
   const t = theme ?? SYSTEM_DEFAULT_THEME;
   const cssVars = themeToCssVars(t);
+  const alignLogo = t.logoUrl ? t.logoAlignment : "left";
+  const splitHeader = alignLogo !== "left" && (!menuOnly || languages.includes("en"));
 
   const totalItems = menuOnly ? 0 : items.reduce((s, i) => s + i.quantity, 0);
   const totalCents = items.reduce((s, i) => s + i.unitPriceCents * i.quantity, 0);
@@ -599,10 +602,10 @@ export default function MenuClient({ tenant, tenantName, localMenu = false, cate
 
       {marketing?.announcement && <AnnouncementBar announcement={marketing.announcement} />}
 
-      {/* Cabecera: logo a la izquierda; estado, a domicilio y carrito a la derecha */}
+      {/* Las acciones usan su propia fila si el logo no va a la izquierda. */}
       <header className="sticky top-0 z-50 border-b border-[var(--border)]" style={{ backgroundColor: cssVars["--header-bg"] }}>
-        <div className={`${wrap} flex h-16 items-center gap-3`}>
-          <a href="#" onClick={(e) => { e.preventDefault(); window.scrollTo({ top: 0, behavior: "smooth" }); }} className="flex min-w-0 items-center gap-3 no-underline">
+        <div className={`${wrap} ${alignLogo === "left" ? "flex h-16 items-center gap-3" : "grid grid-cols-1 items-center"}`}>
+          <a data-logo-align={alignLogo} href="#" onClick={(e) => { e.preventDefault(); window.scrollTo({ top: 0, behavior: "smooth" }); }} className={`flex min-w-0 items-center gap-3 no-underline ${alignLogo === "left" ? "" : `h-16 ${logoAlignmentClass(alignLogo)}`}`}>
             {t.logoUrl ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img src={t.logoUrl} alt={tenantName} className="h-9 w-auto max-w-[150px] shrink-0 object-contain" />
@@ -614,7 +617,7 @@ export default function MenuClient({ tenant, tenantName, localMenu = false, cate
             {/* Con logo, el nombre escrito sobra (el logo ya lo dice y lleva el nombre como alt) */}
             {!t.logoUrl && <span className="truncate text-[16px] font-semibold" style={{ color: cssVars["--on-header"] }}>{tenantName}</span>}
           </a>
-          <div className="ml-auto flex items-center gap-2">
+          <div className={splitHeader ? "ml-auto flex h-12 items-center gap-2" : alignLogo === "left" ? "ml-auto flex items-center gap-2" : "hidden"}>
             {!menuOnly && store && (
               <span className="hidden items-center gap-1.5 rounded-full px-3 py-1.5 text-[12px] font-semibold sm:inline-flex" style={{ border: `1px solid ${cssVars["--border"]}`, color: cssVars["--on-header"] }}>
                 <span className={`h-2 w-2 rounded-full ${store.status.open ? "bg-emerald-500" : ""}`} style={store.status.open ? undefined : { backgroundColor: cssVars["--brand-secondary"] }} />
@@ -691,7 +694,7 @@ export default function MenuClient({ tenant, tenantName, localMenu = false, cate
       </section>}
 
       {/* Categorías: barra fija bajo la cabecera, alineada con el contenido */}
-      <nav id="carta" className="sticky top-16 scroll-mt-16 z-40 border-b border-[var(--border)] shadow-[0_8px_20px_-18px_rgba(0,0,0,0.4)]" style={{ backgroundColor: cssVars["--surface-0"] }} aria-label={T.categories}>
+      <nav id="carta" className={`sticky z-40 border-b border-[var(--border)] shadow-[0_8px_20px_-18px_rgba(0,0,0,0.4)] ${splitHeader ? "top-28 scroll-mt-28" : "top-16 scroll-mt-16"}`} style={{ backgroundColor: cssVars["--surface-0"] }} aria-label={T.categories}>
         {searchOpen ? (
           <div className={`${wrap} flex items-center gap-2 py-2.5`}>
             <label className="flex h-11 min-w-0 flex-1 items-center gap-2 rounded-full border px-4" style={{ borderColor: cssVars["--brand-accent"], backgroundColor: cssVars["--surface-1"] }}>
@@ -827,7 +830,7 @@ export default function MenuClient({ tenant, tenantName, localMenu = false, cate
         <>
         {/* A domicilio con plataformas (sin repartidores propios): como McDonald's */}
         {deliveryPartners.length > 0 && (
-          <section id="a-domicilio" data-reveal className="mb-12 scroll-mt-32 rounded-[26px] p-6 sm:p-8" style={{ backgroundColor: cssVars["--surface-0"], boxShadow: "0 1px 2px rgba(0,0,0,0.06)" }} aria-label={T.delivery}>
+          <section id="a-domicilio" data-reveal className={`mb-12 rounded-[26px] p-6 sm:p-8 ${splitHeader ? "scroll-mt-44" : "scroll-mt-32"}`} style={{ backgroundColor: cssVars["--surface-0"], boxShadow: "0 1px 2px rgba(0,0,0,0.06)" }} aria-label={T.delivery}>
             <div className="grid gap-5 lg:grid-cols-[1fr_minmax(0,520px)] lg:items-center">
               <div>
                 <p className="text-[12px] font-bold uppercase tracking-[0.12em]" style={{ color: cssVars["--brand-secondary"] }}>🛵 {T.delivery}</p>
@@ -879,7 +882,7 @@ export default function MenuClient({ tenant, tenantName, localMenu = false, cate
         {categories.map((cat) => {
           const combos = cat.products.every((p) => p.isCombo);
           return (
-            <section key={cat.slug} id={`categoria-${cat.slug}`} ref={(el) => { sectionRefs.current[cat.slug] = el; }} className="mb-10 scroll-mt-36">
+            <section key={cat.slug} id={`categoria-${cat.slug}`} ref={(el) => { sectionRefs.current[cat.slug] = el; }} className={`mb-10 ${splitHeader ? "scroll-mt-48" : "scroll-mt-36"}`}>
               <div data-reveal className="mb-4">
                 <div className="flex items-center gap-3 sm:gap-4" style={{ color: cssVars["--heading-color"] }}>
                   <h2 className="min-w-0 break-words text-[28px] sm:text-[38px]" style={heading}>{cat.name}</h2>

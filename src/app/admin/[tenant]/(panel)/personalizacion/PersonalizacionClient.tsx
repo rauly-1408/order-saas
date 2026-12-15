@@ -12,6 +12,9 @@ import {
   isHex,
   parseOnline,
   SOCIAL_FIELDS,
+  LOGO_ALIGNMENTS,
+  logoAlignmentClass,
+  type LogoAlignment,
   type AssetKind,
   type ColorKey,
   type OnlinePresence,
@@ -35,6 +38,7 @@ type Form = {
   bodyFontName: string;
   headingCase: "normal" | "uppercase";
   menusPerRow: number;
+  logoAlignment: LogoAlignment;
   radius: number;
   online: OnlinePresence;
 };
@@ -133,6 +137,7 @@ function toLoaded(name: string, branding: Record<string, unknown>): Loaded {
       headingCase: theme.headingCase === "uppercase" ? "uppercase" : "normal",
       radius: Math.min(Math.max(parseInt(theme.borderRadius, 10) || 0, 0), 28),
       menusPerRow: Math.min(Math.max(Number(theme.menusPerRow) || 2, 2), 5),
+      logoAlignment: theme.logoAlignment,
       online: parseOnline(branding.online),
     },
     assets: {
@@ -147,7 +152,7 @@ function toLoaded(name: string, branding: Record<string, unknown>): Loaded {
 
 // embedded: dentro de Configuración → Marca (sin título propio y sin barra lateral).
 export default function PersonalizacionClient({ tenant, embedded = false }: { tenant: string; embedded?: boolean }) {
-  const cacheKey = `personalizacion:${tenant}`;
+  const cacheKey = `personalizacion:v2:${tenant}`;
   const [loaded, setLoaded] = useState<Loaded | null>(
     () => readPanelCache<Loaded>(cacheKey) ?? null,
   );
@@ -201,6 +206,7 @@ export default function PersonalizacionClient({ tenant, embedded = false }: { te
       headingCase: form.headingCase,
       borderRadius: `${form.radius}px`,
       menusPerRow: form.menusPerRow,
+      logoAlignment: form.logoAlignment,
     });
   }, [form, loaded, assets]);
 
@@ -224,6 +230,7 @@ export default function PersonalizacionClient({ tenant, embedded = false }: { te
           headingCase: form.headingCase,
           borderRadius: form.radius,
           menusPerRow: form.menusPerRow,
+          logoAlignment: form.logoAlignment,
           online: form.online,
         }),
       });
@@ -344,6 +351,27 @@ export default function PersonalizacionClient({ tenant, embedded = false }: { te
                     />
                   ))}
                 </div>
+                <fieldset className="mt-4 border-t border-[var(--p-line)] pt-4">
+                  <legend className="sr-only">Alineación del logo en la carta</legend>
+                  <p className="text-sm font-semibold">Alineación del logo en la carta</p>
+                  <p className="mt-1 text-xs text-[var(--p-muted)]">Solo afecta a la cabecera de la web pública, incluida la carta QR.</p>
+                  <div className="mt-3 grid grid-cols-3 gap-2">
+                    {LOGO_ALIGNMENTS.map(({ value, label }) => (
+                      <label key={value} className="flex min-h-11 cursor-pointer items-center justify-center rounded-full border border-[var(--p-line)] px-1 text-xs font-semibold has-[:checked]:border-[var(--p-brand)] has-[:checked]:bg-[var(--p-brand)] has-[:checked]:text-white focus-within:ring-2 focus-within:ring-[var(--p-brand)]">
+                        <input type="radio" name="logo-alignment" value={value} checked={form.logoAlignment === value} onChange={() => setForm({ ...form, logoAlignment: value })} className="sr-only" />
+                        {label}
+                      </label>
+                    ))}
+                  </div>
+                  <div className="mt-3 grid h-14 items-center overflow-hidden rounded-xl px-4" style={{ backgroundColor: theme.headerColor ?? theme.surfaceColor }} aria-label="Vista previa de la alineación del logo">
+                    <div className={logoAlignmentClass(theme.logoUrl ? theme.logoAlignment : "left")}>
+                      {assets.logoUrl ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img src={assets.logoUrl} alt={form.name} className="h-9 w-auto max-w-[150px] object-contain" />
+                      ) : <span className="rounded-full bg-[var(--p-bg)] px-3 py-1 text-xs font-semibold">{form.name || "Tu restaurante"}</span>}
+                    </div>
+                  </div>
+                </fieldset>
               </section>
 
               <section className={card}>

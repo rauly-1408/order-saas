@@ -145,6 +145,21 @@ export function parseOnline(raw: unknown): OnlinePresence {
   };
 }
 
+export const LOGO_ALIGNMENTS = [
+  { value: "left", label: "Izquierda", className: "justify-self-start" },
+  { value: "center", label: "Centro", className: "justify-self-center" },
+  { value: "right", label: "Derecha", className: "justify-self-end" },
+] as const;
+export type LogoAlignment = (typeof LOGO_ALIGNMENTS)[number]["value"];
+
+export function isLogoAlignment(value: unknown): value is LogoAlignment {
+  return LOGO_ALIGNMENTS.some(alignment => alignment.value === value);
+}
+
+export function logoAlignmentClass(value: LogoAlignment): string {
+  return LOGO_ALIGNMENTS.find(alignment => alignment.value === value)?.className ?? LOGO_ALIGNMENTS[0].className;
+}
+
 // ── Validación de lo que guarda Personalización ─────────────────────────
 export type BrandInput = {
   name: string;
@@ -154,6 +169,7 @@ export type BrandInput = {
   headingCase: "normal" | "uppercase";
   borderRadius: string;
   menusPerRow: number;
+  logoAlignment?: LogoAlignment;
   online: OnlinePresence;
 };
 
@@ -177,6 +193,7 @@ export function parseBrand(body: unknown): BrandInput | string {
   if (!Number.isInteger(radius) || radius < 0 || radius > 28) return "Redondeo no válido";
   const perRow = Number(b.menusPerRow ?? 2);
   if (!Number.isInteger(perRow) || perRow < 2 || perRow > 5) return "Menús por fila no válido (2 a 5)";
+  if (b.logoAlignment !== undefined && !isLogoAlignment(b.logoAlignment)) return "Alineación del logo no válida";
   return {
     name,
     colors,
@@ -185,6 +202,7 @@ export function parseBrand(body: unknown): BrandInput | string {
     headingCase: b.headingCase === "uppercase" ? "uppercase" : "normal",
     borderRadius: `${radius}px`,
     menusPerRow: perRow,
+    ...(isLogoAlignment(b.logoAlignment) && { logoAlignment: b.logoAlignment }),
     online: parseOnline(b.online),
   };
 }
