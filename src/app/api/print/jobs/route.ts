@@ -46,10 +46,12 @@ export async function GET(req: NextRequest) {
     }
 
     // Con varios locales, cada agente pide solo los de las impresoras de su local (--store).
-    const store = new URL(req.url).searchParams.get("store");
+    const params = new URL(req.url).searchParams;
+    const store = params.get("store");
+    const supportsUsb = params.get("usb") === "1";
     const printerIds = store ? cfg.printers.filter((p) => !p.storeId || p.storeId === store).map((p) => p.id) : null;
     const jobs = await prisma.printJob.findMany({
-      where: { tenantId: tenant.id, status: "PENDING", attempts: { lt: 5 }, ...(printerIds && { printerId: { in: printerIds } }) },
+      where: { tenantId: tenant.id, status: "PENDING", attempts: { lt: 5 }, ...(!supportsUsb && { port: { not: 0 } }), ...(printerIds && { printerId: { in: printerIds } }) },
       orderBy: { createdAt: "asc" },
       take: 20,
       select: { id: true, kind: true, host: true, port: true, data: true, attempts: true },

@@ -20,8 +20,8 @@ export type PrinterRole = "kitchen" | "receipt";
 export type Printer = {
   id: string;
   name: string;
-  host: string; // IP en la red del local
-  port: number; // 9100 casi siempre
+  host: string; // IP privada o nombre de cola USB de Windows
+  port: number; // 0 identifica una cola USB de Windows
   roles: PrinterRole[];
   width: 48 | 42 | 32; // caracteres por línea: 80 mm = 48, 58 mm = 32
   codepage: Codepage;
@@ -70,7 +70,11 @@ export function parsePrinter(raw: unknown): Printer | null {
   const r = (raw ?? {}) as Record<string, unknown>;
   const host = typeof r.host === "string" ? r.host.trim() : "";
   const port = r.port === undefined || r.port === null || r.port === "" ? 9100 : Number(r.port);
-  if (!isPrinterAddress(host, port)) return null;
+  if (port === 0) {
+    if (r.port !== 0 || !/^[a-z0-9][a-z0-9 _().-]{0,79}$/i.test(host)) return null;
+  } else if (!isPrinterAddress(host, port)) {
+    return null;
+  }
   const roles = (Array.isArray(r.roles) ? r.roles : []).filter((x): x is PrinterRole => x === "kitchen" || x === "receipt");
   const width = r.width === 42 || r.width === 32 ? r.width : 48;
   const copies = Number.isInteger(r.copies) ? Math.min(Math.max(r.copies as number, 1), 3) : 1;
