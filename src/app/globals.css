@@ -456,18 +456,8 @@ summary {
   body.printing-area .no-print { display: none !important; }
 }
 
-/* Paleta del marco y de las superficies operativas, según la marca del panel. */
-.panel[data-panel-brand="norapp"] {
-  --workspace-dark: #111214;
-  --workspace-dark-raised: #2a2520;
-  --workspace-accent: #ff8c4c;
-  --workspace-paper: #fafaf8;
-  --workspace-wash: #f3efe9;
-  --workspace-tint: #fce8d9;
-  --workspace-line: #dcd0c4;
-  --workspace-ink: #271b14;
-}
-.panel[data-panel-brand="restaurant"] {
+/* Paleta del panel de administración. */
+.panel[data-admin-workspace] {
   --workspace-dark: #16352f;
   --workspace-dark-raised: #36514b;
   --workspace-accent: #f5d592;
@@ -480,7 +470,7 @@ summary {
 /* Las propiedades personalizadas aceptan funciones desconocidas como texto.
    Solo sobrescribir la paleta base cuando el navegador pueda calcularla. */
 @supports (color: color-mix(in srgb, black, white)) {
-  .panel[data-panel-brand="restaurant"] {
+  .panel[data-admin-workspace] {
     --workspace-dark: #16352f;
     --workspace-dark: color-mix(in srgb, var(--p-brand) 43%, #0c1714);
     --workspace-dark-raised: #36514b;

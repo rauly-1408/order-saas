@@ -31,7 +31,6 @@ function autoPlace(tables: Table[], taken: Pos): Pos {
 }
 
 export default function MesasClient({ tenant, userId }: { tenant: string; userId?: string }) {
-  const compact = tenant === "estafeten";
   const api = `/api/admin/${tenant}/mesas`;
   const [raw, setRaw] = useState<MapData | null>(null); // lo último que dijo el servidor
   const [offline, setOffline] = useState(false);
@@ -145,19 +144,19 @@ export default function MesasClient({ tenant, userId }: { tenant: string; userId
     );
 
   return (
-    <div className={`text-[var(--p-ink)] ${compact ? "[-webkit-text-size-adjust:100%] [text-size-adjust:100%]" : ""}`}>
-      <div className={compact && !editing ? "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 sm:flex sm:flex-wrap" : "flex flex-wrap items-center gap-3"}>
-        <div className={compact && !editing ? "flex min-w-0 flex-1 flex-col items-start gap-y-0.5 sm:flex-row sm:flex-wrap sm:items-baseline sm:gap-x-3" : "contents"}>
-          <h1 className={compact && !editing ? "text-2xl font-semibold tracking-tight sm:text-3xl" : "text-3xl font-semibold tracking-tight sm:text-4xl"}>Mesas</h1>
+    <div className="text-[var(--p-ink)] [-webkit-text-size-adjust:100%] [text-size-adjust:100%]">
+      <div className={!editing ? "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 sm:flex sm:flex-wrap" : "flex flex-wrap items-center gap-3"}>
+        <div className={!editing ? "flex min-w-0 flex-1 flex-col items-start gap-y-0.5 sm:flex-row sm:flex-wrap sm:items-baseline sm:gap-x-3" : "contents"}>
+          <h1 className={!editing ? "text-2xl font-semibold tracking-tight sm:text-3xl" : "text-3xl font-semibold tracking-tight sm:text-4xl"}>Mesas</h1>
           {data && data.tables.length > 0 && (
             <span className="text-sm text-[var(--p-muted)]">
               {busyCount} de {data.tables.length} ocupadas
             </span>
           )}
         </div>
-        <div className={compact && !editing ? "contents sm:ml-auto sm:flex sm:flex-wrap sm:items-center sm:gap-2" : "ml-auto flex flex-wrap items-center gap-2"}>
+        <div className={!editing ? "contents sm:ml-auto sm:flex sm:flex-wrap sm:items-center sm:gap-2" : "ml-auto flex flex-wrap items-center gap-2"}>
           {data && data.stores.length > 1 && (
-            <div className={compact && !editing ? "col-span-2 row-start-2 min-w-0 sm:w-auto" : "contents"}>
+            <div className={!editing ? "col-span-2 row-start-2 min-w-0 sm:w-auto" : "contents"}>
             <NoraSelect value={data.storeId ?? ""} onChange={(e) => setStoreId(e.target.value)} aria-label="Local" className="rounded-full border border-[var(--p-line)] bg-[var(--p-surface)] px-3 py-2 text-sm">
               {data.stores.map((s) => (
                 <option key={s.id} value={s.id}>
@@ -172,7 +171,7 @@ export default function MesasClient({ tenant, userId }: { tenant: string; userId
                 if (editing && planDirty.current && !(await ask("Hay cambios en el plano sin guardar. ¿Salir sin guardarlos?"))) return;
                 planDirty.current = false;
                 setEditing((v) => !v);
-              }} className={`p-press whitespace-nowrap rounded-full px-4 py-2 text-sm font-semibold ${compact && !editing ? "col-start-2 row-start-1 min-h-11" : ""} ${editing ? "bg-[var(--p-ink)] text-white" : "bg-[var(--p-surface)] shadow-[0_1px_2px_rgba(0,0,0,0.05)]"}`}>
+              }} className={`p-press whitespace-nowrap rounded-full px-4 py-2 text-sm font-semibold ${!editing ? "col-start-2 row-start-1 min-h-11" : ""} ${editing ? "bg-[var(--p-ink)] text-white" : "bg-[var(--p-surface)] shadow-[0_1px_2px_rgba(0,0,0,0.05)]"}`}>
               {editing ? "Terminar" : "Editar mesas"}
             </button>
           )}
@@ -192,8 +191,8 @@ export default function MesasClient({ tenant, userId }: { tenant: string; userId
         <>
           {/* Zonas siempre a la vista; el gerente añade más con «+ Nueva zona» */}
           {(zones.length > 0 || data.canManage) && (
-            <div className={compact && !editing ? "mt-2 flex min-w-0 items-center gap-2" : "mt-5 flex flex-wrap items-center gap-2"}>
-              <nav className={`flex w-fit min-w-0 max-w-full gap-1 rounded-[22px] bg-black/[0.05] p-1 ${compact && !editing ? "overflow-x-auto overscroll-x-contain" : "flex-wrap"}`} aria-label="Zonas">
+            <div className={!editing ? "mt-2 flex min-w-0 items-center gap-2" : "mt-5 flex flex-wrap items-center gap-2"}>
+              <nav className={`flex w-fit min-w-0 max-w-full gap-1 rounded-[22px] bg-black/[0.05] p-1 ${!editing ? "overflow-x-auto overscroll-x-contain" : "flex-wrap"}`} aria-label="Zonas">
                 {zones.map((z) => {
                   const n = (data.tables ?? []).filter((t) => t.zone === z && t.open).length;
                   return (
@@ -278,9 +277,9 @@ export default function MesasClient({ tenant, userId }: { tenant: string; userId
             />
           ) : (
             <SalaView
-              key={compact ? data.storeId ?? "default" : undefined}
-              compact={compact}
-              preferenceKey={compact && userId ? JSON.stringify(["mesas-vista", tenant, userId, data.storeId]) : undefined}
+              key={data.storeId ?? "default"}
+              compact
+              preferenceKey={userId ? JSON.stringify(["mesas-vista", tenant, userId, data.storeId]) : undefined}
               zone={currentZone}
               tables={inZone}
               allTables={data.tables}
