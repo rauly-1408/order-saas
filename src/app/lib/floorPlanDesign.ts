@@ -2,7 +2,7 @@ export const FIXTURE_KINDS = ["BAR", "WALL", "LABEL", "DOOR", "BATHROOM"] as con
 export type FixtureKind = typeof FIXTURE_KINDS[number];
 export const FIXTURE_FORMS = ["RECTANGLE", "ROUNDED", "OVAL"] as const;
 export type FixtureForm = typeof FIXTURE_FORMS[number];
-export type Fixture = { id: string; kind: FixtureKind; x: number; y: number; w: number; h: number; label: string; form?: FixtureForm };
+export type Fixture = { id: string; kind: FixtureKind; x: number; y: number; w: number; h: number; label: string; form?: FixtureForm; rotation?: number };
 export const FIXTURE_NAMES: Record<FixtureKind, string> = { BAR: "Barra", WALL: "Pared", LABEL: "Texto", DOOR: "Puerta", BATHROOM: "Baño" };
 
 export function fixtureCorner(f: Fixture) {
