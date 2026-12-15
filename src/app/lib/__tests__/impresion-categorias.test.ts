@@ -82,6 +82,27 @@ describe("Impresión · comandas por categoría", () => {
   });
 });
 
+describe("Bebidas en comandas", () => {
+  const routed = { ...cats, drinks: new Set(["bebidas"]) };
+
+  it("una sola impresora de cocina omite las bebidas y los pasos de bebida", () => {
+    const kitchen = { ...printer(null), name: "Cocina" };
+    const result = linesForPrinter(lines, kitchen, routed);
+    expect(result.map((line) => line.productId)).toEqual(["genil", FREE_CATEGORY, "menu"]);
+    expect(result.at(-1)?.modifiers).toMatchObject([
+      { option: "Genil (Pan tradicional)" }, { option: "Tarta" },
+    ]);
+  });
+
+  it("Barra recibe bebidas y Cocina no las recibe aunque estén marcadas", () => {
+    const bar = { ...printer(null), name: "Barra" };
+    const kitchen = { ...printer(["bebidas"]), name: "Cocina" };
+    const mapped = { ...routed, covered: coverage([bar, kitchen]) };
+    expect(linesForPrinter(lines, bar, mapped).map((line) => line.productId)).toEqual(["coca", "menu"]);
+    expect(linesForPrinter(lines, kitchen, mapped).map((line) => line.productId)).not.toContain("coca");
+  });
+});
+
 describe("Ticket tras el cobro", () => {
   it("por defecto pregunta y mantiene las comandas automáticas", () => {
     expect(readPrinting({})).toMatchObject({ autoReceipt: false, autoKitchen: true });

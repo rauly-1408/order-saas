@@ -12,7 +12,7 @@ import { Card, Toggle, ghostBtn, input, primaryBtn, toast, useSaveBar } from "..
 
 type Printer = { id: string; name: string; host: string; port: number; roles: ("kitchen" | "receipt")[]; width: 48 | 42 | 32; codepage: "cp858" | "ascii"; drawer: boolean; copies: number; storeId: string | null; categories: string[] | null };
 type Job = { id: string; kind: string; status: string; printerId: string; error: string | null; createdAt: string; printedAt: string | null; orderId: string | null };
-type Data = { stores?: { id: string; name: string }[]; categories?: { id: string; name: string }[]; agentToken: string | null; agentSeenAt: string | null; agentOnline: boolean; autoKitchen: boolean; autoReceipt: boolean; skipPreview?: boolean; printers: Printer[]; pending: number; recent: Job[] };
+type Data = { stores?: { id: string; name: string }[]; categories?: { id: string; name: string; slug: string }[]; agentToken: string | null; agentSeenAt: string | null; agentOnline: boolean; autoKitchen: boolean; autoReceipt: boolean; skipPreview?: boolean; printers: Printer[]; pending: number; recent: Job[] };
 type Form = { printers: Printer[]; autoKitchen: boolean; autoReceipt: boolean; skipPreview: boolean };
 
 const KIND: Record<string, string> = { KITCHEN: "Comanda", RECEIPT: "Ticket", TEST: "Prueba", CLOSING: "Cierre de caja" };
@@ -195,7 +195,7 @@ export default function Impresoras({ tenant }: { tenant: string }) {
               <div className="mt-3 flex flex-wrap gap-2">
                 {(
                   [
-                    ["kitchen", "Comandas a cocina"],
+                    ["kitchen", "Comandas"],
                     ["receipt", "Tickets al cliente"],
                   ] as const
                 ).map(([role, label]) => (
