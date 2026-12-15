@@ -164,6 +164,7 @@ export const LOGO_SIZES = {
   compact: { label: "Compacto", row: 64, image: 36, width: 150 },
   regular: { label: "Mediano", row: 72, image: 48, width: 195 },
   large: { label: "Grande", row: 80, image: 64, width: 240 },
+  extraLarge: { label: "Extra grande", row: 140, image: 120, width: 300 },
 } as const;
 export type LogoSize = keyof typeof LOGO_SIZES;
 
