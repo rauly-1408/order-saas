@@ -66,7 +66,7 @@ export function ComboCard({
   upperHeadings,
   imageUrl,
   lang = "es",
-}: { name: string; description: string; priceCents: number; slots: ComboSlotDef[]; qty: number; onAdd: () => void; imageUrl?: string | null } & Heading) {
+}: { name: string; description: string; priceCents: number; slots: ComboSlotDef[]; qty: number; onAdd?: () => void; imageUrl?: string | null } & Heading) {
   const T = ui(lang);
   const steps = slots.map((s) => {
     const t = s.name.replace(/^elige (tu |un |una )?/i, "");
@@ -121,9 +121,9 @@ export function ComboCard({
             {euros(priceCents)}
           </p>
         </div>
-        <button onClick={onAdd} className="p-press shrink-0 rounded-full px-5 py-3 text-[15px] font-bold shadow-[0_10px_24px_-10px_rgba(0,0,0,0.5)] @max-[420px]:w-full @max-[420px]:px-3 @max-[420px]:py-2.5 @max-[420px]:text-[13px]" style={{ backgroundColor: "var(--bg-base)", color: "var(--brand-accent)" }}>
+        {onAdd && <button onClick={onAdd} className="p-press shrink-0 rounded-full px-5 py-3 text-[15px] font-bold shadow-[0_10px_24px_-10px_rgba(0,0,0,0.5)] @max-[420px]:w-full @max-[420px]:px-3 @max-[420px]:py-2.5 @max-[420px]:text-[13px]" style={{ backgroundColor: "var(--bg-base)", color: "var(--brand-accent)" }}>
           {T.buildMenu}
-        </button>
+        </button>}
       </div>
     </article>
   );
@@ -158,7 +158,7 @@ export function ProductCard({
   // «Recomendado» (lo marca el restaurante) o «Lo más pedido» (sale solo de las ventas).
   badge?: "featured" | "bestseller" | null;
   simple: boolean; // sin opciones: se puede sumar/restar aquí mismo
-  onAdd: () => void;
+  onAdd?: () => void;
   onOpen?: () => void; // abre la ficha del producto (foto grande, descripción completa)
   onInc: () => void;
   onDec: () => void;
@@ -226,7 +226,7 @@ export function ProductCard({
       </button>
       <div className={`flex items-center justify-between gap-2 px-3 pt-2 pb-3 sm:px-4 sm:pt-2.5 sm:pb-4 ${stepper ? "sm:flex-wrap" : ""}`}>
         <span className="text-[16px] font-bold tabular-nums text-[var(--brand-secondary)] sm:text-[17px]">{euros(priceCents)}</span>
-        {stepper ? (
+        {onAdd && (stepper ? (
           <div className="flex w-28 items-center shadow-[0_8px_18px_-10px_rgba(0,0,0,0.5)] sm:w-full sm:shadow-none justify-between rounded-full bg-[var(--brand-accent)] p-1 text-[var(--on-accent)]">
             <button onClick={onDec} aria-label={T.removeOne(name)} className="p-press flex h-9 w-9 items-center justify-center rounded-full text-xl font-bold hover:bg-white/15">
               <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden><path d="M2.5 8h11" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" /></svg>
@@ -245,7 +245,7 @@ export function ProductCard({
           >
             <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden><path d="M8 2.5v11M2.5 8h11" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" /></svg>
           </button>
-        )}
+        ))}
       </div>
     </article>
   );

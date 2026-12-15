@@ -25,12 +25,15 @@ export async function generateMetadata({ params }: { params: Promise<{ tenant: s
 
 export default async function PedirPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ tenant: string }>;
+  searchParams: Promise<{ modo?: string | string[] }>;
 }) {
   const { tenant } = await params;
   const t = await prisma.tenant.findUnique({ where: { slug: tenant }, select: { settings: true } });
-  const menu = await loadMenu(tenant, await storeLang(t?.settings), await shopStoreId(), { online: true });
+  const localMenu = (await searchParams).modo === "carta";
+  const menu = await loadMenu(tenant, await storeLang(t?.settings), await shopStoreId(), { online: true, localMenu });
   if (!menu) notFound();
   const marketing = readStorefrontMarketing(t?.settings, menu.theme.welcomePromoImageUrl);
   // Ficha de restaurante para Google (datos estructurados schema.org).
@@ -59,6 +62,7 @@ export default async function PedirPage({
     <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: ld }} />
     <MenuClient
       tenant={tenant}
+      localMenu={localMenu}
       tenantName={menu.tenant.name}
       categories={menu.categories}
       categoryPageSlug={category?.slug}

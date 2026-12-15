@@ -1,5 +1,6 @@
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import CheckoutClient from "./CheckoutClient";
+import { storefrontMode } from "@/app/lib/storefrontMode";
 import { loadMenu } from "@/app/lib/menu";
 import { prisma } from "@/app/lib/prisma";
 import { shopStoreId, storeLang } from "@/app/lib/storeLang";
@@ -18,6 +19,9 @@ export default async function CheckoutPage({
   const settings = (await prisma.tenant.findUnique({ where: { slug: tenant }, select: { settings: true } }))?.settings;
   const menu = await loadMenu(tenant, await storeLang(settings), await shopStoreId(), { online: true });
   if (!menu) notFound();
+  if (storefrontMode(menu.settings, menu.deliveryPartners.length).menuOnly) {
+    redirect(`/pedir/${tenant}?modo=carta`);
+  }
   // El campo de cupón solo aparece si el restaurante tiene el motor de retención.
   const t = await prisma.tenant.findUnique({ where: { slug: tenant }, select: { id: true, name: true, addons: true, settings: true } });
   // Tarjetas regalo: el campo solo sale si el restaurante tiene alguna activa.
