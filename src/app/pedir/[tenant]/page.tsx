@@ -1,3 +1,5 @@
+import { cache } from "react";
+import { storefrontMode } from "@/app/lib/storefrontMode";
 import type { Metadata } from "next";
 import { estafetenCategory, ESTAFETEN_CANONICAL, ESTAFETEN_SEO } from "@/app/lib/estafetenSeo";
 import { notFound } from "next/navigation";
@@ -12,8 +14,33 @@ import { restaurantJsonLd } from "@/app/lib/seo";
 
 export const dynamic = "force-dynamic";
 
-export async function generateMetadata({ params }: { params: Promise<{ tenant: string }> }): Promise<Metadata> {
+const storefront = cache(async (tenant: string, localMenu: boolean) => {
+  const t = await prisma.tenant.findUnique({ where: { slug: tenant }, select: { settings: true } });
+  const menu = await loadMenu(tenant, await storeLang(t?.settings), await shopStoreId(), { online: true, localMenu });
+  return { t, menu };
+});
+
+type StorefrontPageProps = {
+  params: Promise<{ tenant: string }>;
+  searchParams: Promise<{ modo?: string | string[] }>;
+};
+
+export async function generateMetadata({ params, searchParams }: StorefrontPageProps): Promise<Metadata> {
   const { tenant } = await params;
+  const localMenu = (await searchParams).modo === "carta";
+  const { menu } = await storefront(tenant, localMenu);
+  if (menu && storefrontMode(menu.settings, menu.deliveryPartners.length, localMenu).menuOnly) {
+    const title = `${menu.tenant.name} · Carta en el local`;
+    const description = "Consulta la carta, los precios y las descripciones de los productos. Los pedidos se hacen al personal.";
+    const image = menu.online.shareImageUrl ?? menu.theme.heroImageUrl;
+    return {
+      title: { absolute: title },
+      description,
+      openGraph: { title, description, type: "website", siteName: menu.tenant.name, ...(image && { images: [image] }) },
+      twitter: { title, description, card: image ? "summary_large_image" : "summary", ...(image && { images: [image] }) },
+      ...(localMenu && { robots: { index: false, follow: true } }),
+    };
+  }
   if (tenant !== ESTAFETEN_SEO.slug) return {};
   const request = await headers();
   const segment = request.get("x-estafeten-category") ?? "";
@@ -26,14 +53,10 @@ export async function generateMetadata({ params }: { params: Promise<{ tenant: s
 export default async function PedirPage({
   params,
   searchParams,
-}: {
-  params: Promise<{ tenant: string }>;
-  searchParams: Promise<{ modo?: string | string[] }>;
-}) {
+}: StorefrontPageProps) {
   const { tenant } = await params;
-  const t = await prisma.tenant.findUnique({ where: { slug: tenant }, select: { settings: true } });
   const localMenu = (await searchParams).modo === "carta";
-  const menu = await loadMenu(tenant, await storeLang(t?.settings), await shopStoreId(), { online: true, localMenu });
+  const { t, menu } = await storefront(tenant, localMenu);
   if (!menu) notFound();
   const marketing = readStorefrontMarketing(t?.settings, menu.theme.welcomePromoImageUrl);
   // Ficha de restaurante para Google (datos estructurados schema.org).
