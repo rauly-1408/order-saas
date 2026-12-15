@@ -200,7 +200,7 @@ export default function MesasClient({ tenant, userId }: { tenant: string; userId
                       if (editing && planDirty.current && !(await ask("Hay cambios en el plano sin guardar. ¿Cambiar de zona sin guardarlos?", { confirm: "Cambiar sin guardar", danger: true }))) return;
                       planDirty.current = false;
                       setZone(z);
-                    }} aria-pressed={z === currentZone} className={`p-press shrink-0 whitespace-nowrap rounded-full px-4 py-1.5 text-sm font-medium ${z === currentZone ? "bg-[var(--p-surface)] shadow-[0_1px_3px_rgba(0,0,0,0.12)]" : "text-[var(--p-muted)]"}`}>
+                    }} aria-pressed={z === currentZone} className={`p-press min-h-11 min-w-20 shrink-0 whitespace-nowrap rounded-full px-4 py-1.5 text-sm font-medium sm:min-w-28 sm:px-6 ${z === currentZone ? "bg-[var(--p-surface)] shadow-[0_1px_3px_rgba(0,0,0,0.12)]" : "text-[var(--p-muted)]"}`}>
                       {z}
                       {n > 0 && <span className="ml-1.5 text-xs text-[var(--p-brand)]">{n}</span>}
                     </button>
