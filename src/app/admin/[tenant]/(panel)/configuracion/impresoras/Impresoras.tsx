@@ -142,7 +142,7 @@ export default function Impresoras({ tenant }: { tenant: string }) {
         )}
       </Card>
 
-      <Card title="Impresoras" description="Impresoras térmicas de tickets conectadas por red (Ethernet o Wi-Fi), con IP fija. Las que van solo por USB no se pueden usar.">
+      <Card title="Impresoras" description="Impresoras térmicas por red o por USB mediante el agente de Windows.">
         <ul className="space-y-4">
           {form.printers.length === 0 && <li className="text-sm text-[var(--p-muted)]">Todavía no hay impresoras.</li>}
           {form.printers.map((p, i) => (
@@ -152,17 +152,31 @@ export default function Impresoras({ tenant }: { tenant: string }) {
                   Nombre
                   <input value={p.name} onChange={(e) => patch(i, { name: e.target.value })} placeholder="Cocina, Barra, Mostrador…" className={input} />
                 </label>
-                <div className="grid grid-cols-3 gap-2">
-                  <label className="col-span-2 text-sm">
-                    Dirección IP
-                    <input value={p.host} onChange={(e) => patch(i, { host: e.target.value.trim() })} placeholder="192.168.1.31" inputMode="decimal" className={input} />
-                    <span className="mt-1 block text-xs text-[var(--p-muted)]">De tu red: 192.168.x.x, 10.x.x.x o 172.16–31.x.x</span>
-                  </label>
+                <label className="text-sm">
+                  Conexión
+                  <NoraSelect value={p.port === 0 ? "usb" : "network"} onChange={(e) => patch(i, { host: "", port: e.target.value === "usb" ? 0 : 9100 })} className={input}>
+                    <option value="network">Red (Ethernet o Wi-Fi)</option>
+                    <option value="usb">USB (Windows)</option>
+                  </NoraSelect>
+                </label>
+                {p.port === 0 ? (
                   <label className="text-sm">
-                    Puerto
-                    <input value={p.port} onChange={(e) => patch(i, { port: Number(e.target.value) || 9100 })} inputMode="numeric" className={input} />
+                    Nombre de la impresora en Windows
+                    <input value={p.host} onChange={(e) => patch(i, { host: e.target.value })} placeholder="POS-80" maxLength={80} className={input} />
                   </label>
-                </div>
+                ) : (
+                  <div className="grid grid-cols-3 gap-2">
+                    <label className="col-span-2 text-sm">
+                      Dirección IP
+                      <input value={p.host} onChange={(e) => patch(i, { host: e.target.value.trim() })} placeholder="192.168.1.31" inputMode="decimal" className={input} />
+                      <span className="mt-1 block text-xs text-[var(--p-muted)]">De tu red: 192.168.x.x, 10.x.x.x o 172.16–31.x.x</span>
+                    </label>
+                    <label className="text-sm">
+                      Puerto
+                      <input value={p.port} onChange={(e) => patch(i, { port: Number(e.target.value) || 9100 })} inputMode="numeric" className={input} />
+                    </label>
+                  </div>
+                )}
               </div>
               {(data.stores?.length ?? 0) > 1 && (
                 <label className="mt-3 block text-sm">

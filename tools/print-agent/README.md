@@ -1,11 +1,11 @@
 # Agente de impresión (instalar en el local)
 
-Programa pequeño que corre en un ordenador del local (el PC de Windows que ya tiene la impresora vale) y hace de puente: pregunta a la app cada 2 segundos si hay comandas o tickets pendientes y los manda a la impresora por la red. Sin él, la app no puede llegar a la impresora, porque está en la red del local y la app en internet.
+Programa pequeño que corre en un ordenador del local (el PC de Windows que ya tiene la impresora vale) y hace de puente: pregunta a la app cada 2 segundos si hay comandas o tickets pendientes y los manda a la impresora por la red o a una cola USB local de Windows. Sin él, la app no puede llegar a la impresora, porque está en la red del local y la app en internet.
 
 ## Qué hace falta
 
 - Un ordenador en la **misma wifi o red** que la impresora, encendido mientras el local esté abierto. Un PC con Windows, un Mac o una Raspberry.
-- La impresora conectada por **red (Ethernet o Wi-Fi)** con IP fija (en Estafetén: 192.168.1.31). Las impresoras solo USB no sirven con el agente.
+- La impresora conectada por **red (Ethernet o Wi-Fi)** con IP fija, o instalada como impresora **USB local** en Windows. Para USB, comprueba primero la página de prueba de Windows y selecciona **USB (Windows)** en NORAPP. Introduce el nombre exacto de la impresora (por ejemplo, `POS-80`).
 - El **token** de Configuración → Impresoras.
 
 ## Instalación en Windows (una vez, 5 minutos)

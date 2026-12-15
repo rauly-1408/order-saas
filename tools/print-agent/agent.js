@@ -11,6 +11,7 @@
 
 /* eslint-disable @typescript-eslint/no-require-imports -- programa Node suelto, sin compilar */
 const net = require("net");
+const { execFile } = require("node:child_process");
 
 const args = process.argv.slice(2);
 const arg = (name) => {
@@ -75,6 +76,90 @@ function sendToPrinter(host, port, data) {
   });
 }
 
+// The server supplies a queue label. Resolve it only against local USB printers.
+const RAW_USB_SCRIPT = `
+$ErrorActionPreference = 'Stop'
+try {
+  $name = [Console]::ReadLine()
+  $bytes = [Convert]::FromBase64String([Console]::ReadLine())
+  $printer = Get-CimInstance Win32_Printer | Where-Object {
+    $_.Name -eq $name -and $_.Local -and -not $_.Network -and $_.PortName -match '^USB[0-9]+$'
+  } | Select-Object -First 1
+  if (!$printer) { throw 'No se encuentra una impresora USB local con ese nombre' }
+  Add-Type -TypeDefinition @'
+using System;
+using System.ComponentModel;
+using System.Runtime.InteropServices;
+
+public static class NorappRawPrinter {
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    private class Document {
+        public string Name = "NORAPP";
+        public string Output = null;
+        public string Type = "RAW";
+    }
+
+    [DllImport("winspool.drv", EntryPoint = "OpenPrinterW", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern bool OpenPrinter(string name, out IntPtr printer, IntPtr defaults);
+    [DllImport("winspool.drv", EntryPoint = "StartDocPrinterW", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern int StartDocPrinter(IntPtr printer, int level, [In] Document doc);
+    [DllImport("winspool.drv", SetLastError = true)]
+    private static extern bool WritePrinter(IntPtr printer, byte[] bytes, int count, out int written);
+    [DllImport("winspool.drv", SetLastError = true)]
+    private static extern bool EndDocPrinter(IntPtr printer);
+    [DllImport("winspool.drv")]
+    private static extern bool AbortPrinter(IntPtr printer);
+    [DllImport("winspool.drv")]
+    private static extern bool ClosePrinter(IntPtr printer);
+
+    public static void Send(string name, byte[] bytes) {
+        IntPtr printer;
+        if (!OpenPrinter(name, out printer, IntPtr.Zero)) throw new Win32Exception();
+        try {
+            if (StartDocPrinter(printer, 1, new Document()) == 0) throw new Win32Exception();
+            try {
+                int written;
+                if (!WritePrinter(printer, bytes, bytes.Length, out written)) throw new Win32Exception();
+                if (written != bytes.Length) throw new InvalidOperationException("Escritura incompleta");
+                if (!EndDocPrinter(printer)) throw new Win32Exception();
+            } catch {
+                AbortPrinter(printer);
+                throw;
+            }
+        } finally {
+            ClosePrinter(printer);
+        }
+    }
+}
+'@
+  [NorappRawPrinter]::Send($printer.Name, $bytes)
+} catch {
+  [Console]::Error.WriteLine($_.Exception.Message)
+  exit 1
+}
+`;
+
+function sendToUsbPrinter(name, data) {
+  if (process.platform !== "win32" || !/^[a-z0-9][a-z0-9 _().-]{0,79}$/i.test(name)) {
+    return Promise.reject(new Error("Cola USB de Windows no válida"));
+  }
+  return new Promise((resolve, reject) => {
+    const env = { ...process.env };
+    delete env.ORDER_SAAS_PRINT_TOKEN;
+    const script = Buffer.from(RAW_USB_SCRIPT, "utf16le").toString("base64");
+    const child = execFile("powershell.exe", ["-NoProfile", "-NonInteractive", "-EncodedCommand", script], {
+      env,
+      windowsHide: true,
+      timeout: 30000,
+    }, (error, _stdout, stderr) => {
+      if (error) reject(new Error(stderr.trim() || "Windows no pudo enviar el ticket a la cola USB"));
+      else resolve();
+    });
+    child.stdin.on("error", () => {}); // execFile informa de un proceso que terminó antes de leer.
+    child.stdin.end(name + "\n" + data.toString("base64") + "\n");
+  });
+}
+
 async function api(path, init) {
   const res = await fetch(URL_BASE + path, { ...init, headers: { Authorization: `Bearer ${TOKEN}`, "Content-Type": "application/json", ...(init && init.headers) } });
   if (res.status === 401) throw new Error("Token no válido: cópialo de nuevo desde Configuración → Impresoras");
@@ -98,7 +183,10 @@ async function tick() {
     // Si cayó la conexión tras enviar la comanda, reintenta confirmar el
     // mismo trabajo antes de pedir más. Volver a enviarla duplicaría el papel.
     for (const [id, result] of confirmations) await confirm(id, result);
-    const { jobs } = await api("/api/print/jobs" + (STORE ? `?store=${encodeURIComponent(STORE)}` : ""));
+    const params = new URLSearchParams();
+    if (STORE) params.set("store", STORE);
+    if (process.platform === "win32") params.set("usb", "1");
+    const { jobs } = await api(`/api/print/jobs?${params}`);
     if (lastError) {
       log("Conectado de nuevo a la app.");
       lastError = "";
@@ -107,7 +195,8 @@ async function tick() {
       const data = Buffer.from(job.data, "base64");
       let result;
       try {
-        await sendToPrinter(job.host, job.port, data);
+        if (job.port === 0) await sendToUsbPrinter(job.host, data);
+        else await sendToPrinter(job.host, job.port, data);
         result = { ok: true, attempt: job.attempts };
         log(`Enviado ${job.kind} a ${job.host}`);
       } catch (e) {
