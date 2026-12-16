@@ -81,6 +81,7 @@ function TableTile({ t, now, selected, dimmed, compact = false, onTap }: { t: Ta
   const o = t.open;
   const m = o ? mins(o.openedAt, now) : 0;
   const round = t.shape === "ROUND";
+  const externalName = compact && t.name.length > 5;
   const joined = Boolean(o?.joinedTo); // junta a otra mesa: los datos van en la principal
   const surface = !o ? (t.reservation ? "bg-blue-50 text-blue-900 ring-2 ring-blue-400" : "bg-white text-[var(--p-ink)] ring-1 ring-black/10") : o.billRequested ? "bg-amber-300 text-amber-950 ring-2 ring-amber-500" : "bg-[var(--p-brand)] text-white";
   return (
@@ -88,6 +89,7 @@ function TableTile({ t, now, selected, dimmed, compact = false, onTap }: { t: Ta
       type="button"
       onClick={onTap}
       aria-pressed={selected}
+      title={t.name}
       aria-label={`Mesa ${t.name}${o?.label ? ` (${o.label})` : ""}${o?.joinedTo ? `, junta con la mesa ${o.joinedTo}` : ""}: ${o ? `${o.billRequested ? "pide la cuenta" : "ocupada"}, ${o.guests ?? "?"} comensales, ${m} minutos, ${euros(o.totalCents)}` : `libre, ${t.seats} plazas${t.reservation ? `, reservada a las ${hhmm(t.reservation.at)} para ${t.reservation.name}` : ""}`}`}
       style={{ left: `${t.posX}%`, top: `${t.posY}%` }}
       className={`p-press absolute ${t.shape === "RECTANGLE" ? "aspect-[3/2]" : "aspect-square"} -translate-x-1/2 -translate-y-1/2 transition-opacity ${round && t.seats === 1 ? "w-[4%] min-w-[25px] max-w-[52px]" : t.shape === "RECTANGLE" ? "w-[12%] min-w-[65px] max-w-[145px]" : compact ? (round ? "min-h-0 w-[min(7%,calc(var(--floor-height,600px)*0.12))] min-w-7 max-w-[80px]" : "min-h-0 w-[min(10%,calc(var(--floor-height,600px)*0.16))] min-w-8 max-w-[120px]") : round ? "w-[7%] min-w-[44px] max-w-[80px]" : "w-[10%] min-w-[56px] max-w-[120px]"} ${dimmed ? "opacity-30" : ""}`}
@@ -99,8 +101,8 @@ function TableTile({ t, now, selected, dimmed, compact = false, onTap }: { t: Ta
         style={{ rotate: round ? undefined : `${t.rotation ?? 0}deg` }}
         className={`absolute flex flex-col items-center justify-center overflow-hidden text-center shadow-[0_3px_10px_-3px_rgba(0,0,0,0.3)] ${round ? "inset-0 rounded-full" : "inset-[15%] rounded-xl"} ${surface} ${selected ? "outline outline-[3px] outline-offset-2 outline-[var(--p-ink)]" : ""}`}
       >
-        <span className="flex flex-col items-center" style={{ rotate: round ? undefined : `${-(t.rotation ?? 0)}deg` }}>
-        <span className="text-[13px] font-bold leading-none sm:text-base">{t.name}</span>
+        <span className="flex min-w-0 max-w-full flex-col items-center px-0.5" style={{ rotate: round ? undefined : `${-(t.rotation ?? 0)}deg` }}>
+        <span className={`max-w-full truncate text-[13px] font-bold leading-none sm:text-base ${externalName ? "hidden @min-[34rem]/floor:block" : ""}`}>{t.name}</span>
         {o ? (
           !joined && <span className="mt-0.5 flex items-center gap-0.5 text-[9px] font-semibold leading-none opacity-90 sm:text-[11px]">
             <PersonIcon />
@@ -111,13 +113,18 @@ function TableTile({ t, now, selected, dimmed, compact = false, onTap }: { t: Ta
         )}
         </span>
       </span>
+      {externalName && (
+        <span aria-hidden className={`pointer-events-none absolute left-1/2 z-10 w-max max-w-24 -translate-x-1/2 break-words rounded-md bg-white/95 px-1.5 py-0.5 text-center text-[10px] font-bold leading-tight text-[var(--p-ink)] shadow-sm @min-[34rem]/floor:hidden ${(t.posY ?? 0) > 85 ? "bottom-full mb-1" : "top-full mt-1"}`}>
+          {t.name}
+        </span>
+      )}
       {!o && t.reservation && (
         <span className="absolute -top-1 left-1/2 z-10 -translate-x-1/2 whitespace-nowrap rounded-full bg-blue-600 px-1.5 py-0.5 text-[9px] font-bold tabular-nums leading-none text-white shadow sm:text-[10px]">📅 {hhmm(t.reservation.at)}</span>
       )}
       {o?.joinedTo ? (
-        <span className="absolute -bottom-2 left-1/2 z-10 max-w-[140%] -translate-x-1/2 truncate whitespace-nowrap rounded-full bg-[var(--p-ink)] px-1.5 py-0.5 text-[9px] font-semibold leading-none text-white shadow sm:text-[10px]">con {o.joinedTo}</span>
+        <span className={`absolute -bottom-2 left-1/2 z-10 max-w-[140%] -translate-x-1/2 truncate whitespace-nowrap rounded-full bg-[var(--p-ink)] px-1.5 py-0.5 text-[9px] font-semibold leading-none text-white shadow sm:text-[10px] ${externalName ? "hidden @min-[34rem]/floor:block" : ""}`}>con {o.joinedTo}</span>
       ) : o?.label && (
-        <span className="absolute -bottom-2 left-1/2 z-10 max-w-[140%] -translate-x-1/2 truncate rounded-full bg-[var(--p-ink)] px-1.5 py-0.5 text-[9px] font-semibold leading-none text-white shadow sm:text-[10px]">{o.label}</span>
+        <span className={`absolute -bottom-2 left-1/2 z-10 max-w-[140%] -translate-x-1/2 truncate rounded-full bg-[var(--p-ink)] px-1.5 py-0.5 text-[9px] font-semibold leading-none text-white shadow sm:text-[10px] ${externalName ? "hidden @min-[34rem]/floor:block" : ""}`}>{o.label}</span>
       )}
       {o && !joined && (
         <span className={`absolute -top-1 left-1/2 z-10 -translate-x-1/2 whitespace-nowrap rounded-full px-1.5 py-0.5 text-[9px] font-bold tabular-nums leading-none shadow sm:text-[10px] ${timeTone(m)}`}>{m < 60 ? `${m}′` : `${Math.floor(m / 60)}h${String(m % 60).padStart(2, "0")}`}</span>
@@ -311,7 +318,7 @@ export default function SalaView({
       <div className={compact ? "grid grid-cols-2 gap-2 p-1 @min-[66rem]/sala:max-h-[50dvh] @min-[66rem]/sala:overflow-auto" : "grid grid-cols-2 gap-2 sm:grid-cols-3"}>
         {matchingTables.map(t => (
           <button key={t.id} type="button" onClick={() => tap(t)} className={`min-h-24 rounded-2xl p-3 text-left ${t.open?.billRequested ? "bg-amber-100 text-amber-950" : t.open ? "bg-[var(--p-brand)] text-white" : t.reservation ? "bg-blue-50 text-blue-900 ring-1 ring-blue-300" : "bg-[var(--p-surface)]"}`}>
-            <span className="block text-lg font-bold">Mesa {t.name}</span>
+            <span className="block break-words text-base font-bold sm:text-lg">Mesa {t.name}</span>
             <span className="block text-sm">{t.open?.billRequested ? "Pide la cuenta" : t.open ? "Ocupada" : t.reservation ? "Con reserva" : "Libre"}</span>
             <span className="block text-xs opacity-80">{t.open ? `${t.open.guests ?? "?"} pax · ${minutesSince(t.open.openedAt, now)}` : `${t.seats} plazas`}</span>
             {!t.open && t.reservation && <span className="block text-xs">Reserva · {hhmm(t.reservation.at)}</span>}
@@ -398,9 +405,9 @@ export default function SalaView({
         ))}
       </div>
 
-      <div className={compact ? "flex min-w-0 items-center justify-between gap-1.5 @min-[28rem]/sala:gap-3" : ""}>
+      <div className={compact ? "flex min-w-0 flex-wrap items-center justify-between gap-2 @min-[23rem]/sala:flex-nowrap @min-[28rem]/sala:gap-3" : ""}>
         {compact && (
-          <div className="min-w-0 flex-1 @min-[28rem]/sala:max-w-56 @min-[58rem]/sala:hidden">
+          <div className="min-w-0 basis-full @min-[23rem]/sala:flex-1 @min-[23rem]/sala:basis-0 @min-[28rem]/sala:max-w-56 @min-[58rem]/sala:hidden">
             <NoraSelect aria-label="Estado de las mesas" value={filter} onChange={(event) => setFilter(event.target.value as Filter)}
               className="rounded-xl border border-[var(--p-line)] bg-[var(--p-surface)] px-2.5 text-sm font-semibold text-[var(--p-ink)] focus-visible:outline-2 focus-visible:outline-[var(--p-brand)]">
               {FILTERS.map(([key, label, count]) => <option key={key} value={key}>{compactFilterLabels[key] ?? label} · {count}</option>)}
@@ -415,11 +422,11 @@ export default function SalaView({
           ))}
         </div>
 
-        <div className={compact ? "flex shrink-0 items-center gap-1.5 @min-[28rem]/sala:gap-3" : "mt-4 flex flex-wrap items-center justify-between gap-2"}>
+        <div className={compact ? "flex min-w-0 flex-1 items-center gap-2 @min-[23rem]/sala:shrink-0 @min-[23rem]/sala:flex-none @min-[28rem]/sala:gap-3" : "mt-4 flex flex-wrap items-center justify-between gap-2"}>
           {!compact && <h2 className="font-semibold">Mesas de la zona</h2>}
-          <div role="group" aria-label="Vista de mesas" className={compact ? "inline-flex shrink-0 items-center rounded-xl bg-[var(--p-surface)] p-0.5 ring-1 ring-[var(--p-line)]" : "inline-flex shrink-0 items-center gap-1 rounded-full bg-black/[0.05] p-1"}>
+          <div role="group" aria-label="Vista de mesas" className={compact ? "inline-flex flex-1 items-center rounded-xl bg-[var(--p-surface)] p-0.5 @min-[23rem]/sala:flex-none ring-1 ring-[var(--p-line)]" : "inline-flex shrink-0 items-center gap-1 rounded-full bg-black/[0.05] p-1"}>
             {(["plan", "list"] as const).map(option => (
-              <button key={option} type="button" onClick={() => chooseLayout(option)} aria-pressed={mode === option} className={`p-press inline-flex items-center justify-center gap-1.5 whitespace-nowrap font-semibold leading-none ${compact ? "min-h-10 rounded-[10px] px-2 text-xs @min-[28rem]/sala:px-3 @min-[28rem]/sala:text-sm" : "h-10 min-w-[92px] rounded-full px-3 text-sm"} ${mode === option ? compact ? "bg-[var(--p-brand)] text-white" : "bg-[var(--p-surface)] text-[var(--p-ink)] shadow-sm" : "text-[var(--p-muted)]"}`}>
+              <button key={option} type="button" onClick={() => chooseLayout(option)} aria-pressed={mode === option} className={`p-press inline-flex items-center justify-center gap-1.5 whitespace-nowrap font-semibold leading-none ${compact ? "min-h-11 flex-1 rounded-[10px] px-3 text-sm @min-[23rem]/sala:flex-none @min-[23rem]/sala:px-2 @min-[23rem]/sala:text-xs @min-[28rem]/sala:px-3 @min-[28rem]/sala:text-sm" : "h-10 min-w-[92px] rounded-full px-3 text-sm"} ${mode === option ? compact ? "bg-[var(--p-brand)] text-white" : "bg-[var(--p-surface)] text-[var(--p-ink)] shadow-sm" : "text-[var(--p-muted)]"}`}>
                 <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className={compact ? "hidden size-4 shrink-0 @min-[28rem]/sala:block" : "h-4 w-4 shrink-0"}>
                   {option === "plan" ? <path d="M3 5l6-2 6 2 6-2v16l-6 2-6-2-6 2V5zM9 3v16M15 5v16" /> : <path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01" />}
                 </svg>
@@ -476,7 +483,7 @@ export default function SalaView({
           )}
           {compact ? <div ref={planFooter} className="grid gap-2 pt-2 @min-[40rem]/sala:flex @min-[40rem]/sala:items-center">
             <button type="button" onClick={() => setActivityOpen(true)}
-              className="flex min-h-11 w-fit shrink-0 items-center gap-2 rounded-xl border border-[var(--p-line)] bg-[var(--p-surface)] px-3 text-sm font-semibold text-[var(--p-brand)] @min-[66rem]/sala:hidden">
+              className="flex min-h-11 w-full shrink-0 items-center gap-2 rounded-xl border @min-[40rem]/sala:w-fit border-[var(--p-line)] bg-[var(--p-surface)] px-3 text-sm font-semibold text-[var(--p-brand)] @min-[66rem]/sala:hidden">
               <Activity size={16} aria-hidden /> Mesas abiertas <span className="tabular-nums">{list.length}</span>
             </button>
             <div className="min-w-0 flex-1 rounded-xl bg-[var(--p-surface)] px-3 py-2">{legend}</div>
