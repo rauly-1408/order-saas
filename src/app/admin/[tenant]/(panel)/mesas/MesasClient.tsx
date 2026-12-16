@@ -209,7 +209,7 @@ export default function MesasClient({ tenant, userId }: { tenant: string; userId
               </nav>
               {data.canManage && (
                 <>
-                  <button type="button" onClick={() => setZoneSheet("new")} className="p-press shrink-0 whitespace-nowrap rounded-full bg-[var(--p-surface)] px-3 py-2 text-sm font-semibold shadow-[0_1px_2px_rgba(0,0,0,0.05)] sm:px-4">
+                  <button type="button" onClick={() => setZoneSheet("new")} className="p-press min-h-11 shrink-0 whitespace-nowrap rounded-full bg-[var(--p-surface)] px-3 py-2 text-sm font-semibold shadow-[0_1px_2px_rgba(0,0,0,0.05)] sm:px-4">
                     + Nueva zona
                   </button>
                   {editing && data.tables.length > 1 && (
