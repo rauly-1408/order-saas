@@ -11,6 +11,8 @@ import { BTN } from "../buttons";
 // salsas…). Cada grupo tiene sus opciones con precio y se aplica a los productos
 // que se marquen. Ver docs/OPCIONES.md
 
+export type OptionsProduct = { id: string; name: string };
+
 type Option = { id?: string; name: string; priceDeltaCents: number; isAvailable: boolean };
 type Group = { id: string; name: string; isRequired: boolean; minSelect: number; maxSelect: number; options: Required<Option>[]; productIds: string[] };
 type Category = { id: string; name: string; products: { id: string; name: string }[] };
@@ -39,7 +41,11 @@ function toForm(g: Group | null): Form {
 // Cómo se elige, en palabras: «Obligatorio · elige 1», «Opcional · hasta 3».
 const ruleText = (g: { isRequired: boolean; maxSelect: number }) => `${g.isRequired ? "Obligatorio" : "Opcional"} · ${g.maxSelect > 1 ? `hasta ${g.maxSelect}` : "elige 1"}`;
 
-export default function Opciones({ tenant }: { tenant: string }) {
+export default function Opciones({ tenant, product, onBackToProduct }: {
+  tenant: string;
+  product?: OptionsProduct;
+  onBackToProduct?: () => void;
+}) {
   const api = `/api/admin/${tenant}/opciones`;
   const cacheKey = `opciones:${tenant}`;
   const [data, setData] = useState<Data | null>(() => readPanelCache<Data>(cacheKey) ?? null);
@@ -124,15 +130,24 @@ export default function Opciones({ tenant }: { tenant: string }) {
     setForm({ ...form, productIds: next });
   };
 
-  if (!data) return <p className="py-10 text-center text-sm text-[var(--p-muted)]">{error || "Cargando opciones…"}</p>;
+  const productContext = product && onBackToProduct ? (
+    <div className="mb-4 rounded-xl border border-[var(--p-line)] bg-[var(--p-surface)] p-3">
+      <button type="button" onClick={onBackToProduct} className="min-h-11 font-semibold text-[var(--p-brand)]">← Volver a la ficha</button>
+      <p className="break-words text-sm">Opciones de <strong>{product.name}</strong></p>
+    </div>
+  ) : null;
+  if (!data) return <>{productContext}<p className="py-10 text-center text-sm text-[var(--p-muted)]">{error || "Cargando opciones…"}</p></>;
 
-  const groups = data.groups.filter((g) => !q.trim() || g.name.toLowerCase().includes(q.trim().toLowerCase()) || g.options.some((o) => o.name.toLowerCase().includes(q.trim().toLowerCase())));
+  const groups = data.groups
+    .filter((g) => !product || g.productIds.includes(product.id))
+    .filter((g) => !q.trim() || g.name.toLowerCase().includes(q.trim().toLowerCase()) || g.options.some((o) => o.name.toLowerCase().includes(q.trim().toLowerCase())));
 
   return (
     <div>
+      {productContext}
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar grupo u opción…" aria-label="Buscar grupo u opción" className="min-w-0 flex-1 rounded-full border border-[var(--p-line)] bg-[var(--p-surface)] px-4 py-2.5 text-sm outline-none focus:border-[var(--p-brand)]" />
-        <button type="button" onClick={() => setForm(toForm(null))} className="p-press shrink-0 rounded-full bg-[var(--p-brand)] px-5 py-2.5 text-sm font-semibold text-white">
+        <button type="button" onClick={() => setForm({ ...toForm(null), productIds: new Set(product ? [product.id] : []) })} className="p-press shrink-0 rounded-full bg-[var(--p-brand)] px-5 py-2.5 text-sm font-semibold text-white">
           + Nuevo grupo
         </button>
       </div>
@@ -141,7 +156,7 @@ export default function Opciones({ tenant }: { tenant: string }) {
 
       {groups.length === 0 ? (
         <div className="mt-6 rounded-2xl bg-[var(--p-surface)] p-8 text-center">
-          <p className="font-medium">{q ? "No hay grupos que coincidan" : "Todavía no hay grupos de opciones"}</p>
+          <p className="font-medium">{q ? "No hay grupos que coincidan" : product ? "Este producto aún no tiene grupos de opciones" : "Todavía no hay grupos de opciones"}</p>
           {!q && <p className="mt-1 text-sm text-[var(--p-muted)]">Crea uno, por ejemplo «Elige tu pan» o «Añade extras».</p>}
         </div>
       ) : (
@@ -187,6 +202,9 @@ export default function Opciones({ tenant }: { tenant: string }) {
           }
         >
           <div className="space-y-5 py-1">
+            {product && form.productIds.size > 1 && (
+              <p className="rounded-xl bg-[var(--p-brand-soft)] p-3 text-sm">Grupo compartido: los cambios en sus opciones se aplicarán a los {form.productIds.size} productos marcados.</p>
+            )}
             <label className="block text-sm font-medium">
               Nombre del grupo
               <input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="Elige tu pan" className={`mt-1 ${input}`} />
