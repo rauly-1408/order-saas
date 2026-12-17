@@ -84,12 +84,12 @@ export default function OrderAlerts({ tenant, canManage }: { tenant: string; can
 
   const poll = useCallback(async () => {
     try {
-      const res = await fetch(`/api/orders/${tenant}/pending`, { cache: "no-store" });
+      const res = await fetch(`/api/orders/${tenant}/pending`, { cache: "no-store", signal: AbortSignal.timeout(15000) });
       if (res.status === 401) {
         router.replace(`/admin/${tenant}/login`);
         return;
       }
-      if (!res.ok) return;
+      if (!res.ok) return false;
       const { pending: list, cancelled = [], lowStock = [] } = (await res.json()) as { pending: Pending[]; cancelled?: Cancelled[]; lowStock?: LowStock[] };
       if (canManage) {
         const seen = seenStock(tenant);
@@ -122,17 +122,27 @@ export default function OrderAlerts({ tenant, canManage }: { tenant: string; can
       if (soundEnabled() && (fresh.length > 0 || (repeatUntilAccepted() && list.length > 0))) playOrderChime();
       known.current = ids;
       setPending(list);
+      return true;
     } catch {
-      /* sin conexión: se reintenta en el siguiente ciclo */
+      return false;
     }
   }, [tenant, router, canManage]);
 
   useEffect(() => {
-    const first = setTimeout(poll, 0); // primera consulta nada más montar
-    const id = setInterval(poll, POLL_MS);
+    let stopped = false;
+    let failures = 0;
+    let timer: ReturnType<typeof setTimeout>;
+    const run = async () => {
+      if (stopped) return;
+      const ok = await poll();
+      if (stopped) return;
+      failures = ok === false ? Math.min(failures + 1, 3) : 0;
+      timer = setTimeout(run, Math.min(60000, POLL_MS * 2 ** failures) + (failures ? Math.random() * 1000 : 0));
+    };
+    timer = setTimeout(run, 0);
     return () => {
-      clearTimeout(first);
-      clearInterval(id);
+      stopped = true;
+      clearTimeout(timer);
     };
   }, [poll]);
 
