@@ -177,7 +177,7 @@ export async function GET(req: NextRequest) {
 }
 
 type Body = {
-  action?: "open" | "table" | "add" | "update" | "remove" | "layout" | "fixtures" | "zones" | "combos" | "montecristoPlan";
+  action?: "open" | "table" | "add" | "addOne" | "update" | "remove" | "layout" | "fixtures" | "zones" | "combos" | "montecristoPlan";
   combos?: unknown[]; // action "combos": la lista entera
   zoneOp?: "add" | "rename" | "remove"; // action "zones"
   newZone?: string; // zoneOp "rename"
@@ -392,12 +392,18 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ ok: true });
     }
 
-    if (b.action === "add") {
+    if (b.action === "add" || b.action === "addOne") {
       const storeId = await storeForSession(tenant.id, session.storeId, b.storeId);
       if (!storeId) return NextResponse.json({ error: "No hay ningún local activo" }, { status: 400 });
-      const names = tableNames(cleanText(b.prefix, 12), Number(b.from) || 1, Number(b.to) || 1);
+      const single = b.action === "addOne";
+      const name = single ? cleanText(b.name, 20).replace(/\s+/g, " ") : "";
+      if (single && !name) return NextResponse.json({ error: "Escribe un nombre o número" }, { status: 400 });
+      const names = single ? [name] : tableNames(cleanText(b.prefix, 12), Number(b.from) || 1, Number(b.to) || 1);
       if (!names.length) return NextResponse.json({ error: "Indica cuántas mesas crear" }, { status: 400 });
       const existing = await prisma.diningTable.findMany({ where: { storeId }, select: { name: true, isActive: true, sortOrder: true } });
+      if (single && existing.some((t) => t.isActive && t.name.toLowerCase() === name.toLowerCase())) {
+        return NextResponse.json({ error: `Ya existe «${name}» en este local` }, { status: 409 });
+      }
       if (existing.filter((t) => t.isActive).length + names.length > MAX_TABLES_PER_STORE) return NextResponse.json({ error: `Como mucho ${MAX_TABLES_PER_STORE} mesas por local` }, { status: 400 });
       const taken = new Map(existing.map((t) => [t.name.toLowerCase(), t]));
       let sort = existing.reduce((a, t) => Math.max(a, t.sortOrder), 0);
@@ -405,8 +411,15 @@ export async function POST(req: NextRequest) {
       for (const name of names) {
         const prev = taken.get(name.toLowerCase());
         if (prev?.isActive) continue; // ya existe: no se duplica
-        if (prev) await prisma.diningTable.update({ where: { storeId_name: { storeId, name } }, data: { isActive: true, zone, seats, shape, posX: null, posY: null, sortOrder: ++sort } });
-        else await prisma.diningTable.create({ data: { tenantId: tenant.id, storeId, name, zone, seats, shape, sortOrder: ++sort } });
+        try {
+          if (prev) await prisma.diningTable.update({ where: { storeId_name: { storeId, name: prev.name } }, data: { isActive: true, zone, seats, shape, posX: null, posY: null, sortOrder: ++sort } });
+          else await prisma.diningTable.create({ data: { tenantId: tenant.id, storeId, name, zone, seats, shape, sortOrder: ++sort } });
+        } catch (err) {
+          if (single && err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002") {
+            return NextResponse.json({ error: `Ya existe «${name}» en este local` }, { status: 409 });
+          }
+          throw err;
+        }
         created++;
       }
       return NextResponse.json({ created, skipped: names.length - created });
