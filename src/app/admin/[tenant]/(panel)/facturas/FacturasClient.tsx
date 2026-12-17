@@ -51,7 +51,7 @@ export default function FacturasClient({ tenant, initialOrder, initialTicket, in
   const historyReady = loadedParams === historyParams;
   const history = historyReady ? info?.recent ?? [] : [];
   const total = historyReady ? info?.total ?? 0 : 0;
-  const pageCount = Math.max(1, Math.ceil(total / pageSize));
+  const pageCount = Math.max(1, Math.ceil((info?.total ?? 0) / pageSize));
   const selectedIds = new Set(selected.map(row => row.id));
   const allOnPageSelected = history.every(row => selectedIds.has(row.id));
 
@@ -169,6 +169,24 @@ export default function FacturasClient({ tenant, initialOrder, initialTicket, in
   const full = order?.invoices.find((i) => i.invoiceType === "F1" || i.invoiceType === "F3");
   const ticket = order?.invoices.find((i) => i.invoiceType === "F2");
   const blocked = order && (order.status === "CANCELLED" || order.paymentStatus !== "PAID" || order.invoices.some((i) => i.invoiceType.startsWith("R")));
+
+  function pagination(label: string) {
+    const buttonClass = "p-press inline-flex min-h-12 items-center justify-center gap-1.5 rounded-xl bg-[var(--p-brand)] px-2.5 text-sm font-semibold text-white enabled:hover:brightness-110 disabled:bg-[var(--p-line)] disabled:text-[var(--p-muted)] sm:px-5";
+
+    return (
+      <nav aria-label={label} className="flex flex-wrap items-center justify-center gap-x-3 gap-y-2 border-y border-[var(--p-line)] bg-[var(--p-bg)] px-3 py-3 last:rounded-b-2xl last:border-b-0 sm:gap-x-5">
+        <button type="button" disabled={!historyReady || page <= 1} onClick={() => setPage(current => current - 1)} className={buttonClass}>
+          <span aria-hidden="true">←</span> Anterior
+        </button>
+        <span aria-live={label === "Paginación al inicio del listado" ? "polite" : undefined} className="order-first w-full text-center text-sm font-semibold tabular-nums text-[var(--p-ink)] sm:order-none sm:w-auto">
+          Página {page} de {pageCount}
+        </span>
+        <button type="button" disabled={!historyReady || page >= pageCount} onClick={() => setPage(current => current + 1)} className={buttonClass}>
+          Siguiente <span aria-hidden="true">→</span>
+        </button>
+      </nav>
+    );
+  }
 
   return (
     <div className="min-w-0 space-y-4">
@@ -308,6 +326,7 @@ export default function FacturasClient({ tenant, initialOrder, initialTicket, in
             {selected.length > 0 && <button type="button" onClick={() => exportSummary(selected)} className="min-h-11 rounded-full border border-[var(--p-line)] px-4 text-sm font-semibold">Exportar CSV</button>}
           </div>}
         </div>
+        {pageCount > 1 && pagination("Paginación al inicio del listado")}
         {!historyReady ? (
           <p className="px-5 py-6 text-sm text-[var(--p-muted)]">Cargando…</p>
         ) : historyError ? (
@@ -315,7 +334,7 @@ export default function FacturasClient({ tenant, initialOrder, initialTicket, in
         ) : !history.length ? (
           <div className="flex flex-col items-center px-6 pb-12 pt-8 text-center"><div className="mb-4 grid h-14 w-14 place-items-center rounded-2xl bg-[var(--p-bg)] text-[var(--p-muted)]"><svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6"/></svg></div><p className="font-semibold">{historyQuery || historyDate || historyType !== "all" ? "Sin resultados" : "Todavía no hay documentos"}</p><p className="mt-1 max-w-xs text-sm text-[var(--p-muted)]">{historyQuery || historyDate || historyType !== "all" ? "Prueba con otros filtros o términos de búsqueda." : "Los tickets y facturas emitidos aparecerán aquí automáticamente."}</p></div>
         ) : (
-          <ul className="mt-2 divide-y divide-[var(--p-line)] border-t border-[var(--p-line)]">
+          <ul className="divide-y divide-[var(--p-line)]">
             {history.map((r) => {
               const rowClass = "flex min-w-0 flex-1 min-h-14 items-center gap-3 px-4 py-2.5 text-left hover:bg-black/[0.02] sm:px-5";
               const content = <>
@@ -336,11 +355,7 @@ export default function FacturasClient({ tenant, initialOrder, initialTicket, in
             })}
           </ul>
         )}
-        {historyReady && pageCount > 1 && <nav aria-label="Paginación de documentos" className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--p-line)] px-4 py-3 text-sm sm:px-5">
-          <button type="button" disabled={page === 1} onClick={() => setPage(current => current - 1)} className="min-h-11 rounded-xl border border-[var(--p-line)] px-3 disabled:opacity-40">Anterior</button>
-          <span aria-live="polite" className="text-center text-[var(--p-muted)]">Página {page} de {pageCount}</span>
-          <button type="button" disabled={page === pageCount} onClick={() => setPage(current => current + 1)} className="min-h-11 rounded-xl border border-[var(--p-line)] px-3 disabled:opacity-40">Siguiente</button>
-        </nav>}
+        {pageCount > 1 && pagination("Paginación al final del listado")}
       </section>
       </>}
       {printer.node}
