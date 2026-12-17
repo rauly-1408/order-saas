@@ -59,12 +59,25 @@ export async function PATCH(req: NextRequest) {
     const denied = await denyUnlessTenantAdmin(req, tenant.id);
     if (denied) return denied;
 
-    const { ids } = await req.json().catch(() => ({})) ?? {};
+    const { ids, categoryId } = await req.json().catch(() => ({})) ?? {};
     if (!Array.isArray(ids) || !ids.length || ids.some((id) => typeof id !== "string") || new Set(ids).size !== ids.length) {
       return NextResponse.json({ error: "Orden de categorías no válido" }, { status: 400 });
     }
 
+    if (categoryId !== undefined && (typeof categoryId !== "string" || !categoryId)) {
+      return NextResponse.json({ error: "Categoría no válida" }, { status: 400 });
+    }
     const saved = await prisma.$transaction(async (tx) => {
+      if (categoryId !== undefined) {
+        const scope = { tenantId: tenant.id, categoryId };
+        const products = await tx.product.findMany({ where: scope, select: { id: true } });
+        const owned = new Set(products.map((product) => product.id));
+        if (ids.length !== owned.size || ids.some((id) => !owned.has(id))) return false;
+        await Promise.all(ids.map((id, sortOrder) =>
+          tx.product.update({ where: { id, ...scope }, data: { sortOrder } }),
+        ));
+        return true;
+      }
       const categories = await tx.category.findMany({ where: { tenantId: tenant.id }, select: { id: true } });
       const owned = new Set(categories.map((category) => category.id));
       if (ids.length !== owned.size || ids.some((id) => !owned.has(id))) return false;
@@ -73,7 +86,7 @@ export async function PATCH(req: NextRequest) {
       ));
       return true;
     }, { isolationLevel: "Serializable" });
-    if (!saved) return NextResponse.json({ error: "La lista de categorías ha cambiado. Recarga la carta y vuelve a ordenar." }, { status: 409 });
+    if (!saved) return NextResponse.json({ error: "La lista ha cambiado. Recarga la carta y vuelve a ordenar." }, { status: 409 });
 
     await revalidateMenu(tenant.id);
     return NextResponse.json({ ok: true });
