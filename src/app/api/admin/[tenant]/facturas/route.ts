@@ -72,6 +72,8 @@ export async function GET(req: NextRequest) {
     }
 
     const page = Math.max(1, Math.min(100000, Math.floor(Number(url.searchParams.get("page")) || 1)));
+    const requestedSize = Number(url.searchParams.get("pageSize"));
+    const pageSize = [10, 20, 30, 40, 50].includes(requestedSize) ? requestedSize : 100;
     const where: Prisma.InvoiceWhereInput = { tenantId: c.tenant.id, ...store };
     const type = url.searchParams.get("type");
     if (type === "F1") where.invoiceType = { in: ["F1", "F3"] };
@@ -91,32 +93,36 @@ export async function GET(req: NextRequest) {
       if (/^#?\d{1,9}$/.test(search)) match.push({ orderNumber: Number(search.replace(/^#/, "")) });
       const amount = search.replace(/\s|€/g, "").replace(",", ".");
       if (/^\d{1,7}(\.\d{1,2})?$/.test(amount)) match.push({ totalCents: Math.round(Number(amount) * 100) });
-      const recent = await prisma.order.findMany({
-        where: {
-          tenantId: c.tenant.id,
-          ...store,
-          AND: [
-            { OR: [
-              { paidAt: range ?? { not: null } },
-              { paidAt: null, paymentStatus: "PAID", ...(range ? { createdAt: range } : {}) },
-            ] },
-            ...(search ? [{ OR: match }] : []),
-          ],
-        },
-        orderBy: [{ paidAt: { sort: "desc", nulls: "last" } }, { createdAt: "desc" }, { id: "desc" }],
-        skip: (page - 1) * 100,
-        take: 101,
-        select: { id: true, orderNumber: true, paidAt: true, createdAt: true, totalCents: true },
-      });
+      const saleWhere: Prisma.OrderWhereInput = {
+        tenantId: c.tenant.id,
+        ...store,
+        AND: [
+          { OR: [
+            { paidAt: range ?? { not: null } },
+            { paidAt: null, paymentStatus: "PAID", ...(range ? { createdAt: range } : {}) },
+          ] },
+          ...(search ? [{ OR: match }] : []),
+        ],
+      };
+      const [total, recent] = await prisma.$transaction([
+        prisma.order.count({ where: saleWhere }),
+        prisma.order.findMany({
+          where: saleWhere,
+          orderBy: [{ paidAt: { sort: "desc", nulls: "last" } }, { createdAt: "desc" }, { id: "desc" }],
+          skip: (page - 1) * pageSize,
+          take: pageSize,
+          select: { id: true, orderNumber: true, paidAt: true, createdAt: true, totalCents: true },
+        }),
+      ], { isolationLevel: "RepeatableRead" });
       const dateLabel = new Intl.DateTimeFormat("es-ES", { timeZone: tz, day: "2-digit", month: "2-digit", year: "numeric" });
       await employeeOperation(c.session, c.tenant.id, c.storeId, "INVOICE_LIST");
-      return NextResponse.json({ ...base, recent: recent.slice(0, 100).map(sale => ({
+      return NextResponse.json({ ...base, total, recent: recent.map(sale => ({
         id: sale.id, orderId: sale.id, invoiceType: "F2", saleTicket: true,
         numSerie: sale.orderNumber == null ? "Ticket de venta" : `#${sale.orderNumber}`,
         issueDate: dateLabel.format(sale.paidAt ?? sale.createdAt),
         totalCents: sale.totalCents, aeatStatus: null, recipientName: null, recipientNif: null,
         order: { orderNumber: sale.orderNumber },
-      })), hasMore: recent.length > 100 });
+      })), hasMore: page * pageSize < total });
     }
     if (search) {
       where.OR = [
@@ -129,15 +135,18 @@ export async function GET(req: NextRequest) {
       const amount = search.replace(/\s|€/g, "").replace(",", ".");
       if (/^-?\d{1,7}(\.\d{1,2})?$/.test(amount)) where.OR.push({ totalCents: Math.round(Number(amount) * 100) });
     }
-    const recent = await prisma.invoice.findMany({
-      where,
-      orderBy: { chainIndex: "desc" },
-      skip: (page - 1) * 100,
-      take: 101,
-      select: { id: true, orderId: true, invoiceType: true, aeatStatus: true, numSerie: true, issueDate: true, totalCents: true, recipientName: true, recipientNif: true, order: { select: { orderNumber: true } } },
-    });
+    const [total, recent] = await prisma.$transaction([
+      prisma.invoice.count({ where }),
+      prisma.invoice.findMany({
+        where,
+        orderBy: { chainIndex: "desc" },
+        skip: (page - 1) * pageSize,
+        take: pageSize,
+        select: { id: true, orderId: true, invoiceType: true, aeatStatus: true, numSerie: true, issueDate: true, totalCents: true, recipientName: true, recipientNif: true, order: { select: { orderNumber: true } } },
+      }),
+    ], { isolationLevel: "RepeatableRead" });
     await employeeOperation(c.session, c.tenant.id, c.storeId, "INVOICE_LIST");
-    return NextResponse.json({ ...base, recent: recent.slice(0, 100), hasMore: recent.length > 100 });
+    return NextResponse.json({ ...base, total, recent, hasMore: page * pageSize < total });
   } catch (err) {
     console.error("[GET /api/admin/facturas]", err);
     return NextResponse.json({ error: "Error interno" }, { status: 500 });
