@@ -51,3 +51,33 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Error interno" }, { status: 500 });
   }
 }
+
+export async function PATCH(req: NextRequest) {
+  try {
+    const tenant = await prisma.tenant.findUnique({ where: { slug: getSlug(req) }, select: { id: true } });
+    if (!tenant) return NextResponse.json({ error: "Local no encontrado" }, { status: 404 });
+    const denied = await denyUnlessTenantAdmin(req, tenant.id);
+    if (denied) return denied;
+
+    const { ids } = await req.json().catch(() => ({})) ?? {};
+    if (!Array.isArray(ids) || !ids.length || ids.some((id) => typeof id !== "string") || new Set(ids).size !== ids.length) {
+      return NextResponse.json({ error: "Orden de categorías no válido" }, { status: 400 });
+    }
+
+    const saved = await prisma.$transaction(async (tx) => {
+      const categories = await tx.category.findMany({ where: { tenantId: tenant.id }, select: { id: true } });
+      const owned = new Set(categories.map((category) => category.id));
+      if (ids.length !== owned.size || ids.some((id) => !owned.has(id))) return false;
+      await Promise.all(ids.map((id, sortOrder) =>
+        tx.category.update({ where: { id, tenantId: tenant.id }, data: { sortOrder } }),
+      ));
+      return true;
+    }, { isolationLevel: "Serializable" });
+    if (!saved) return NextResponse.json({ error: "La lista de categorías ha cambiado. Recarga la carta y vuelve a ordenar." }, { status: 409 });
+
+    await revalidateMenu(tenant.id);
+    return NextResponse.json({ ok: true });
+  } catch {
+    return NextResponse.json({ error: "No se pudo guardar el orden. Vuelve a intentarlo." }, { status: 500 });
+  }
+}

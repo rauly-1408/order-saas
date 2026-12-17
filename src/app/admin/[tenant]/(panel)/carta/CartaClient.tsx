@@ -3,7 +3,7 @@ import { ActionMenu } from "@/app/components/AnchoredMenu";
 import NoraSelect from "@/app/components/NoraSelect";
 
 import { ask } from "@/app/lib/dialog";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import ImagePicker from "../archivos/ImagePicker";
 import DeliveryItemFields, { parseEurosOrNull, type DeliveryItem } from "./DeliveryItemFields";
@@ -66,6 +66,9 @@ export function Switch({ checked, onChange, label }: { checked: boolean; onChang
 
 export default function CartaClient({ tenant }: { tenant: string; embedded?: boolean }) {
   const cacheKey = `carta:${tenant}`;
+  const [categoryOrder, setCategoryOrder] = useState<string[] | null>(null);
+  const [savingOrder, setSavingOrder] = useState(false);
+  const draggedCategory = useRef<string | null>(null);
   const [categories, setCategories] = useState<Category[]>(() => readPanelCache<Category[]>(cacheKey) ?? []);
   const [loading, setLoading] = useState(() => readPanelCache(cacheKey) === undefined);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -305,6 +308,45 @@ export default function CartaClient({ tenant }: { tenant: string; embedded?: boo
   const soldOut = categories.reduce((a, c) => a + c.products.filter((p) => !p.isAvailable).length, 0);
 
   const f = editing?.form;
+  function moveCategory(id: string, target: string) {
+    if (id === target) return;
+    setCategoryOrder((order) => {
+      if (!order) return order;
+      const to = order.indexOf(target);
+      if (to < 0 || !order.includes(id)) return order;
+      const next = order.filter((value) => value !== id);
+      next.splice(to, 0, id);
+      return next;
+    });
+  }
+
+  async function saveCategoryOrder() {
+    if (!categoryOrder || savingOrder) return;
+    setSavingOrder(true);
+    try {
+      const response = await fetch(`/api/admin/${tenant}/categories`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ids: categoryOrder }),
+      });
+      if (!response.ok) {
+        const { error } = await response.json();
+        throw new Error(error);
+      }
+      const ordered = categoryOrder.map((id, sortOrder) => ({
+        ...categories.find((category) => category.id === id)!, sortOrder,
+      }));
+      setCategories(ordered);
+      writePanelCache(cacheKey, ordered);
+      setCategoryOrder(null);
+      flash(true, "Orden de categorías guardado");
+    } catch (error) {
+      flash(false, error instanceof Error ? error.message : "No se pudo guardar el orden");
+    } finally {
+      setSavingOrder(false);
+    }
+  }
+
   const setF = (patch: Partial<FormData>) => editing && setEditing({ ...editing, form: { ...editing.form, ...patch } });
   const input = "mt-1 w-full rounded-xl border border-[var(--p-line)] bg-transparent px-3 py-2.5 text-[15px] outline-none focus:border-[var(--p-brand)]";
 
@@ -317,11 +359,52 @@ export default function CartaClient({ tenant }: { tenant: string; embedded?: boo
           <button type="button" onClick={() => categories[0] && openNew(categories[0].id)} disabled={!categories.length} className="p-press min-h-11 rounded-full bg-[var(--p-brand)] px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-50">
             + Añadir producto
           </button>
-          <button type="button" onClick={() => { setAddingCategory((v) => !v); setNewCategoryName(""); }} className="p-press min-h-11 rounded-full border border-[var(--p-line)] bg-[var(--p-surface)] px-5 py-2.5 text-sm font-semibold text-[var(--p-brand)] hover:bg-[var(--p-brand-soft)]">
+          <button type="button" disabled={Boolean(categoryOrder)} onClick={() => { setAddingCategory((v) => !v); setNewCategoryName(""); }} className="p-press min-h-11 rounded-full border border-[var(--p-line)] bg-[var(--p-surface)] px-5 py-2.5 text-sm font-semibold text-[var(--p-brand)] hover:bg-[var(--p-brand-soft)]">
             + Añadir categoría
           </button>
         </div>
       </div>
+      {categories.length > 1 && !categoryOrder && (
+        <button type="button" onClick={() => { setAddingCategory(false); setCategoryOrder(categories.map((c) => c.id)); }} className="mt-2 min-h-11 rounded-full border border-[var(--p-line)] bg-[var(--p-surface)] px-4 text-sm font-semibold">
+          Ordenar categorías
+        </button>
+      )}
+      {categoryOrder && (
+        <section aria-label="Ordenar categorías" className="mt-3 rounded-2xl border border-[var(--p-line)] bg-[var(--p-surface)] p-3">
+          <p className="mb-2 text-sm text-[var(--p-muted)]">Arrastra las categorías desde el asa o usa las flechas.</p>
+          <ol className="divide-y divide-[var(--p-line)]"
+            onPointerMove={(event) => {
+              const id = draggedCategory.current;
+              if (!id || !event.currentTarget.hasPointerCapture(event.pointerId)) return;
+              const target = document.elementFromPoint(event.clientX, event.clientY)?.closest<HTMLElement>("[data-category-order]");
+              if (target?.dataset.categoryOrder) moveCategory(id, target.dataset.categoryOrder);
+            }}
+            onLostPointerCapture={() => { draggedCategory.current = null; }}>
+            {categoryOrder.map((id, index) => {
+              const category = categories.find((item) => item.id === id);
+              if (!category) return null;
+              return (
+                <li key={id} data-category-order={id} className="flex items-center gap-2 py-1">
+                  <button type="button" disabled={savingOrder} aria-label={`Arrastrar ${category.name}`}
+                    onPointerDown={(event) => {
+                      if (event.button !== 0 || !event.isPrimary) return;
+                      draggedCategory.current = id;
+                      event.currentTarget.closest("ol")?.setPointerCapture(event.pointerId);
+                    }}
+                    className="grid size-11 shrink-0 touch-none cursor-grab place-items-center rounded-lg text-lg active:cursor-grabbing">⠿</button>
+                  <span className="min-w-0 flex-1 break-words text-sm font-semibold">{category.name}</span>
+                  <button type="button" aria-label={`Subir ${category.name}`} disabled={savingOrder || index === 0} onClick={() => moveCategory(id, categoryOrder[index - 1])} className="size-11 shrink-0 rounded-lg disabled:opacity-30">↑</button>
+                  <button type="button" aria-label={`Bajar ${category.name}`} disabled={savingOrder || index === categoryOrder.length - 1} onClick={() => moveCategory(id, categoryOrder[index + 1])} className="size-11 shrink-0 rounded-lg disabled:opacity-30">↓</button>
+                </li>
+              );
+            })}
+          </ol>
+          <div className="mt-2 flex flex-wrap justify-end gap-2">
+            <button type="button" disabled={savingOrder} onClick={() => setCategoryOrder(null)} className="min-h-11 rounded-full border border-[var(--p-line)] px-4 text-sm font-semibold">Cancelar</button>
+            <button type="button" disabled={savingOrder} onClick={() => void saveCategoryOrder()} className="min-h-11 rounded-full bg-[var(--p-brand)] px-4 text-sm font-semibold text-white">{savingOrder ? "Guardando…" : "Guardar orden"}</button>
+          </div>
+        </section>
+      )}
       {addingCategory && (
         <div className="mt-3 grid min-w-0 gap-2 rounded-2xl border border-[var(--p-line)] bg-[var(--p-surface)] p-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
           <input autoFocus value={newCategoryName} onChange={(e) => setNewCategoryName(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") createCategory(); if (e.key === "Escape") setAddingCategory(false); }} placeholder="Nombre de la nueva categoría" aria-label="Nombre de la nueva categoría" maxLength={60} className="min-w-0 w-full h-11 rounded-xl border border-[var(--p-line)] bg-transparent px-3 text-sm outline-none focus:border-[var(--p-brand)]" />
