@@ -4,7 +4,7 @@ import { activePosGroup, type PosGroup } from "@/app/lib/posCategoryGroups";
 import PosGroupTabs from "../PosGroupTabs";
 import { BTN } from "@/app/admin/[tenant]/(panel)/buttons";
 import { ask } from "@/app/lib/dialog";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import ProductOptionsSheet, { NOTE_CHIPS, type SheetProduct } from "@/app/pedir/[tenant]/ProductOptionsSheet";
 import ComboSheet, { type ComboProduct } from "@/app/pedir/[tenant]/ComboSheet";
@@ -58,6 +58,10 @@ export default function RoundComposer({ tenant, orderId, opening, tableName, lab
   const [naming, setNaming] = useState(false);
   const [namingBusy, setNamingBusy] = useState(false);
   const portal = usePortal();
+  const productScroll = useRef<HTMLDivElement>(null);
+  function scrollProductsToTop() {
+    if (productScroll.current) productScroll.current.scrollTop = 0;
+  }
   const [categories, setCategories] = useState<Category[] | null>(menuCache?.tenant === tenant ? menuCache.cats : null);
   const [cat, setCat] = useState("");
   const [posGroupId, setPosGroupId] = useState("");
@@ -275,7 +279,7 @@ export default function RoundComposer({ tenant, orderId, opening, tableName, lab
   if (!portal) return null;
   return createPortal(
     <div className="fixed inset-0 z-40 flex flex-col bg-[var(--p-bg)] text-[var(--p-ink)]" style={STORE_VARS} role="dialog" aria-modal="true" aria-label={`Nueva ronda · Mesa ${tableName}`}>
-      <header className="flex flex-wrap items-center gap-2 border-b border-[var(--p-line)] bg-[var(--p-surface)] px-3 py-2 sm:px-5">
+      <header className="flex shrink-0 flex-wrap items-center gap-2 border-b border-[var(--p-line)] bg-[var(--p-surface)] px-3 py-2 sm:px-5">
         <button type="button" onClick={close} className={`${BTN.back} min-h-12 shrink-0 px-5 text-base`}>
           ‹ Volver a la mesa {tableName}
         </button>
@@ -285,18 +289,18 @@ export default function RoundComposer({ tenant, orderId, opening, tableName, lab
           </button>
         )}
         <h2 className="hidden min-w-0 flex-1 truncate text-base font-semibold text-[var(--p-muted)] sm:block">Nueva ronda</h2>
-        <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Buscar producto…" aria-label="Buscar producto" className="ml-auto w-full min-w-0 rounded-full sm:max-w-sm border border-[var(--p-line)] bg-[var(--p-bg)] px-4 py-3 text-base outline-none focus:border-[var(--p-brand)]" />
+        <input value={query} onChange={(e) => { scrollProductsToTop(); setQuery(e.target.value); }} placeholder="Buscar producto…" aria-label="Buscar producto" className="ml-auto w-full min-w-0 rounded-full sm:max-w-sm border border-[var(--p-line)] bg-[var(--p-bg)] px-4 py-3 text-base outline-none focus:border-[var(--p-brand)]" />
       </header>
 
       <div className="flex min-h-0 flex-1">
         {/* Carta */}
-        <div className="min-h-0 flex-1 overflow-y-auto px-3 pt-3 pb-36 sm:px-5 lg:pb-6">
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
           {categories && !q && (
-            <div className="sticky top-0 z-10 bg-[var(--p-bg)] pb-2">
-              <PosGroupTabs groups={grouping.groups} activeId={grouping.activeId} onPick={(id) => { setPosGroupId(id); setCat(""); }} />
+            <div className="shrink-0 bg-[var(--p-bg)] px-3 pt-3 pb-2 sm:px-5">
+              <PosGroupTabs groups={grouping.groups} activeId={grouping.activeId} onPick={(id) => { scrollProductsToTop(); setPosGroupId(id); setCat(""); }} />
               <nav className="flex flex-wrap gap-1.5 sm:gap-2" aria-label="Categorías">
                 {grouping.visible.map((c, i) => (
-                  <button key={c.id} type="button" onClick={() => setCat((current) => grouped && current === c.slug ? "" : c.slug)} aria-pressed={c.slug === activeCategory?.slug} className={`p-press flex shrink-0 items-center gap-2 min-h-11 rounded-full px-3 text-sm font-semibold sm:px-5 sm:text-[15px] ${c.slug === activeCategory?.slug ? "bg-[var(--p-ink)] text-white" : "bg-[var(--p-surface)] shadow-[0_1px_2px_rgba(0,0,0,0.05)]"}`}>
+                  <button key={c.id} type="button" onClick={() => { scrollProductsToTop(); setCat((current) => grouped && current === c.slug ? "" : c.slug); }} aria-pressed={c.slug === activeCategory?.slug} className={`p-press flex shrink-0 items-center gap-2 min-h-11 rounded-full px-3 text-sm font-semibold sm:px-5 sm:text-[15px] ${c.slug === activeCategory?.slug ? "bg-[var(--p-ink)] text-white" : "bg-[var(--p-surface)] shadow-[0_1px_2px_rgba(0,0,0,0.05)]"}`}>
                     <span aria-hidden className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: colorOf.get(c.products[0]?.id) ?? sectionColor(i) }} />
                     {c.name}
                   </button>
@@ -304,46 +308,55 @@ export default function RoundComposer({ tenant, orderId, opening, tableName, lab
               </nav>
             </div>
           )}
-          {!categories ? (
-            <p className="py-10 text-center text-sm text-[var(--p-muted)]">{error || "Cargando la carta…"}</p>
-          ) : (
-            <div className="mt-3 grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-3 2xl:grid-cols-[repeat(auto-fill,minmax(210px,1fr))] 2xl:gap-4">
-              <button type="button" onClick={() => setCustomOpen(true)} className="p-press flex min-h-[112px] flex-col items-center justify-center rounded-2xl border-2 border-dashed border-[var(--p-brand-soft)] p-3 text-center text-[var(--p-brand)]">
-                <span className="text-2xl font-bold leading-none">+</span>
-                <span className="mt-1 text-[15px] font-semibold">Producto libre</span>
-                <span className="text-xs opacity-80">Fuera de carta o invitación</span>
-              </button>
-              {shown.map((p) => {
-                const inRound = lines.filter((l) => l.productId === p.id).reduce((a, l) => a + l.quantity, 0);
-                const color = colorOf.get(p.id);
-                return (
-                  <div key={p.id} className="relative">
-                    <button type="button" onClick={() => tap(p)} className={`p-press relative flex h-full min-h-[120px] w-full flex-col justify-between overflow-hidden rounded-2xl bg-[var(--p-surface)] py-3.5 pr-3.5 pl-5 text-left shadow-[0_1px_2px_rgba(0,0,0,0.05)] ring-2 transition-shadow 2xl:min-h-[150px] 2xl:py-5 ${inRound ? "ring-[var(--p-brand)]" : "ring-transparent"}`}>
-                      <span aria-hidden className="absolute inset-y-0 left-0 w-1.5" style={{ backgroundColor: color }} />
-                      <span className="flex items-start gap-2.5">
-                        {p.imageUrl && (
-                          // eslint-disable-next-line @next/next/no-img-element
-                          <img src={p.imageUrl} alt="" loading="lazy" className="h-12 w-12 shrink-0 rounded-xl object-cover" />
-                        )}
-                        <span className="line-clamp-3 min-w-0 pr-8 text-base font-semibold leading-snug 2xl:text-lg">{p.name}</span>
-                      </span>
-                      <span className="mt-2 flex items-baseline gap-1.5 pr-12 text-base font-bold tabular-nums 2xl:text-lg">
-                        {euros(p.basePriceCents)}
-                        {(p.isCombo || p.modifierGroups.length > 0) && <span className="text-xs font-normal text-[var(--p-muted)]">{p.isCombo ? "menú" : "opciones"}</span>}
-                      </span>
-                      {inRound > 0 && <span className="absolute right-2.5 top-2.5 flex h-8 min-w-8 items-center justify-center rounded-full bg-[var(--p-brand)] px-2 text-sm font-bold text-white">{inRound}</span>}
-                    </button>
-                    {inRound > 0 && (
-                      <button type="button" onClick={() => removeOne(p.id)} aria-label={`Quitar uno de ${p.name}`} className="p-press absolute right-1.5 bottom-1.5 flex h-11 w-11 items-center justify-center rounded-full bg-black/[0.07] text-2xl font-semibold leading-none">
-                        −
+          {/* Solo las tarjetas se desplazan; el recorte empieza debajo de los filtros. */}
+          <div
+            ref={productScroll}
+            role="region"
+            aria-label="Productos de la ronda"
+            tabIndex={0}
+            className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-none px-3 pt-3 pb-36 [scrollbar-width:none] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--p-brand)] sm:px-5 lg:pb-6 [&::-webkit-scrollbar]:hidden"
+          >
+            {!categories ? (
+              <p className="py-10 text-center text-sm text-[var(--p-muted)]">{error || "Cargando la carta…"}</p>
+            ) : (
+              <div className="grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-3 2xl:grid-cols-[repeat(auto-fill,minmax(210px,1fr))] 2xl:gap-4">
+                <button type="button" onClick={() => setCustomOpen(true)} className="p-press flex min-h-[112px] flex-col items-center justify-center rounded-2xl border-2 border-dashed border-[var(--p-brand-soft)] p-3 text-center text-[var(--p-brand)]">
+                  <span className="text-2xl font-bold leading-none">+</span>
+                  <span className="mt-1 text-[15px] font-semibold">Producto libre</span>
+                  <span className="text-xs opacity-80">Fuera de carta o invitación</span>
+                </button>
+                {shown.map((p) => {
+                  const inRound = lines.filter((l) => l.productId === p.id).reduce((a, l) => a + l.quantity, 0);
+                  const color = colorOf.get(p.id);
+                  return (
+                    <div key={p.id} className="relative">
+                      <button type="button" onClick={() => tap(p)} className={`p-press relative flex h-full min-h-[120px] w-full flex-col justify-between overflow-hidden rounded-2xl bg-[var(--p-surface)] py-3.5 pr-3.5 pl-5 text-left shadow-[0_1px_2px_rgba(0,0,0,0.05)] ring-2 transition-shadow 2xl:min-h-[150px] 2xl:py-5 ${inRound ? "ring-[var(--p-brand)]" : "ring-transparent"}`}>
+                        <span aria-hidden className="absolute inset-y-0 left-0 w-1.5" style={{ backgroundColor: color }} />
+                        <span className="flex items-start gap-2.5">
+                          {p.imageUrl && (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img src={p.imageUrl} alt="" loading="lazy" className="h-12 w-12 shrink-0 rounded-xl object-cover" />
+                          )}
+                          <span className="line-clamp-3 min-w-0 pr-8 text-base font-semibold leading-snug 2xl:text-lg">{p.name}</span>
+                        </span>
+                        <span className="mt-2 flex items-baseline gap-1.5 pr-12 text-base font-bold tabular-nums 2xl:text-lg">
+                          {euros(p.basePriceCents)}
+                          {(p.isCombo || p.modifierGroups.length > 0) && <span className="text-xs font-normal text-[var(--p-muted)]">{p.isCombo ? "menú" : "opciones"}</span>}
+                        </span>
+                        {inRound > 0 && <span className="absolute right-2.5 top-2.5 flex h-8 min-w-8 items-center justify-center rounded-full bg-[var(--p-brand)] px-2 text-sm font-bold text-white">{inRound}</span>}
                       </button>
-                    )}
-                  </div>
-                );
-              })}
-              {shown.length === 0 && <p className="col-span-full py-8 text-center text-sm text-[var(--p-muted)]">{q ? `Nada con «${query.trim()}». Usa «Producto libre» si no está en la carta.` : "Esta categoría está vacía."}</p>}
-            </div>
-          )}
+                      {inRound > 0 && (
+                        <button type="button" onClick={() => removeOne(p.id)} aria-label={`Quitar uno de ${p.name}`} className="p-press absolute right-1.5 bottom-1.5 flex h-11 w-11 items-center justify-center rounded-full bg-black/[0.07] text-2xl font-semibold leading-none">
+                          −
+                        </button>
+                      )}
+                    </div>
+                  );
+                })}
+                {shown.length === 0 && <p className="col-span-full py-8 text-center text-sm text-[var(--p-muted)]">{q ? `Nada con «${query.trim()}». Usa «Producto libre» si no está en la carta.` : "Esta categoría está vacía."}</p>}
+              </div>
+            )}
+          </div>
         </div>
 
         {/* Ticket de la ronda: columna fija en el ordenador o la tablet */}
