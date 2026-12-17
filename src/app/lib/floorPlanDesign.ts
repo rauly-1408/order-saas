@@ -6,7 +6,12 @@ export type Fixture = { id: string; kind: FixtureKind; x: number; y: number; w: 
 export const FIXTURE_NAMES: Record<FixtureKind, string> = { BAR: "Barra", WALL: "Pared", LABEL: "Texto", DOOR: "Entrada", BATHROOM: "Baño" };
 
 export function fixtureCorner(f: Fixture) {
-  return f.form === "OVAL" ? "999px" : f.form === "ROUNDED" ? "0.75rem" : f.form === "RECTANGLE" ? "0" : undefined;
+  if (f.form === "OVAL") return "999px";
+  if (f.form === "ROUNDED") return "0.75rem";
+  if (f.form === "RECTANGLE") {
+    return f.kind === "DOOR" || f.kind === "BATHROOM" ? "0.5rem" : "0";
+  }
+  return undefined;
 }
 
 export const MONTECRISTO_ZONE = "Sala";
