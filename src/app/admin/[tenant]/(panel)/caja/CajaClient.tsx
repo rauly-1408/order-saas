@@ -284,16 +284,15 @@ export default function CajaClient({
     const visible = (categories ?? []).filter((c) => c.products.length);
     return grouped ? activePosGroup(visible, posGroupId) : { groups: [], activeId: "", visible };
   }, [categories, grouped, posGroupId]);
+  const groupProducts = useMemo(() => grouping.visible.flatMap((c) => c.products), [grouping.visible]);
   const shelves = useMemo(() => {
-    const products = grouping.visible.flatMap((c) => c.products);
-    const byId = new Map(products.map((p) => [p.id, p]));
+    const byId = new Map(groupProducts.map((p) => [p.id, p]));
     const best = top.flatMap((id) => byId.get(id) ?? []);
     return [
-      ...(grouped ? [{ id: "all", slug: "", name: "Todas", products }] : []),
       ...(best.length ? [{ id: TOP_SLUG, slug: TOP_SLUG, name: "Más vendidos", products: best }] : []),
       ...grouping.visible,
     ];
-  }, [grouped, grouping.visible, top]);
+  }, [groupProducts, grouping.visible, top]);
   const toneOf = useMemo(() => {
     const m = new Map<string, Tone>();
     const tones = tonesFor((categories ?? []).map((c) => c.name));
@@ -322,7 +321,8 @@ export default function CajaClient({
   }
 
   // Por defecto se ven todos los productos del grupo; las categorías los filtran.
-  const shelf = shelves.find((c) => c.slug === cat) ?? shelves[0];
+  const shelf = shelves.find((c) => c.slug === cat) ?? (grouped ? undefined : shelves[0]);
+  const shownProducts = shelf?.products ?? groupProducts;
 
   const q = query.trim().toLowerCase();
   const found = useMemo(() => (categories && q ? categories.flatMap((c) => c.products.filter((p) => p.name.toLowerCase().includes(q))) : []), [categories, q]);
@@ -1052,7 +1052,7 @@ export default function CajaClient({
               <PosGroupTabs groups={grouping.groups} activeId={grouping.activeId} onPick={(id) => { setPosGroupId(id); setCat(""); }} />
               <nav aria-label="Categorías" className="flex flex-wrap gap-1.5 @xl:gap-2">
                 {shelves.map((c) => (
-                  <button key={c.id} id={c.slug ? `caja-chip-${c.slug}` : undefined} type="button" aria-current={c.slug === shelf?.slug || undefined} onClick={() => setCat(c.slug)} className={`p-press flex shrink-0 items-center gap-1.5 min-h-11 rounded-full px-3.5 text-sm font-semibold transition-colors ${c.slug === shelf?.slug ? "bg-[var(--p-ink)] text-white" : "bg-[var(--p-surface)] text-[var(--p-ink)] shadow-[0_1px_2px_rgba(0,0,0,0.05)]"}`}>
+                  <button key={c.id} id={c.slug ? `caja-chip-${c.slug}` : undefined} type="button" aria-pressed={c.slug === shelf?.slug} onClick={() => setCat((current) => grouped && current === c.slug ? "" : c.slug)} className={`p-press flex shrink-0 items-center gap-1.5 min-h-11 rounded-full px-3.5 text-sm font-semibold transition-colors ${c.slug === shelf?.slug ? "bg-[var(--p-ink)] text-white" : "bg-[var(--p-surface)] text-[var(--p-ink)] shadow-[0_1px_2px_rgba(0,0,0,0.05)]"}`}>
                     {c.slug && c.slug !== TOP_SLUG && <span aria-hidden className={`h-2.5 w-2.5 rounded-full ${toneOf.get(c.slug)?.dot ?? ""}`} />}
                     {c.name}
                   </button>
@@ -1070,7 +1070,7 @@ export default function CajaClient({
             <div className={GRID}>{found.map(tile)}</div>
           </div>
         ) : (
-          shelf && <div className={`mt-2 sm:mt-3 ${GRID}`}>{shelf.products.map(tile)}</div>
+          shownProducts.length > 0 && <div className={`mt-2 sm:mt-3 ${GRID}`}>{shownProducts.map(tile)}</div>
         )}
         <p className="mt-5 hidden text-center text-xs text-[var(--p-muted)] sm:block">Mantén pulsado un producto para ver su foto y sus ingredientes.</p>
       </div>

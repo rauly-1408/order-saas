@@ -51,8 +51,8 @@ export function activePosGroup<T extends PosCategory>(categories: readonly T[], 
     const group = resolvePosGroup(category);
     groups.set(group.id, group);
   }
-  const order = new Map(DEFAULT_POS_GROUPS.map((g, i) => [g.id, i]));
+  const order = new Map([["drinks", 0], ["food", 1]]);
   const ordered = [...groups.values()].sort((a, b) => (order.get(a.id) ?? 2) - (order.get(b.id) ?? 2));
-  const activeId = groups.has(selected) ? selected : groups.keys().next().value ?? "";
+  const activeId = groups.has(selected) ? selected : ordered[0]?.id ?? "";
   return { groups: ordered, activeId, visible: categories.filter((category) => resolvePosGroup(category).id === activeId) };
 }

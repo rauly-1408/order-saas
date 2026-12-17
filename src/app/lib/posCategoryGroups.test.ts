@@ -7,8 +7,10 @@ const copas = { id: "copas-cat", name: "Copas", products: ["Ballantines"] };
 
 describe("grupos del TPV", () => {
   it("clasifica la carta existente sin duplicar ni perder categorías", () => {
-    const categories = [drinks, food, copas];
-    expect(activePosGroup(categories, "").groups.map((g) => g.name)).toEqual(["Comida", "Bebidas"]);
+    const categories = [food, drinks, copas];
+    expect(activePosGroup(categories, "").groups.map((g) => g.name)).toEqual(["Bebidas", "Comida"]);
+    expect(activePosGroup(categories, "").activeId).toBe("drinks");
+    expect(activePosGroup([food], "drinks").activeId).toBe("food");
     expect(activePosGroup(categories, "").visible).toEqual([drinks, copas]);
     expect(activePosGroup(categories, "food").visible).toEqual([food]);
   });

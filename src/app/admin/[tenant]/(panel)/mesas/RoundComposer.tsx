@@ -275,7 +275,7 @@ export default function RoundComposer({ tenant, orderId, opening, tableName, lab
   if (!portal) return null;
   return createPortal(
     <div className="fixed inset-0 z-40 flex flex-col bg-[var(--p-bg)] text-[var(--p-ink)]" style={STORE_VARS} role="dialog" aria-modal="true" aria-label={`Nueva ronda · Mesa ${tableName}`}>
-      <header className="flex items-center gap-2 border-b border-[var(--p-line)] bg-[var(--p-surface)] px-3 py-2 sm:px-5">
+      <header className="flex flex-wrap items-center gap-2 border-b border-[var(--p-line)] bg-[var(--p-surface)] px-3 py-2 sm:px-5">
         <button type="button" onClick={close} className={`${BTN.back} min-h-12 shrink-0 px-5 text-base`}>
           ‹ Volver a la mesa {tableName}
         </button>
@@ -285,7 +285,7 @@ export default function RoundComposer({ tenant, orderId, opening, tableName, lab
           </button>
         )}
         <h2 className="hidden min-w-0 flex-1 truncate text-base font-semibold text-[var(--p-muted)] sm:block">Nueva ronda</h2>
-        <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Buscar producto…" aria-label="Buscar producto" className="ml-auto w-full min-w-0 max-w-sm rounded-full border border-[var(--p-line)] bg-[var(--p-bg)] px-4 py-3 text-base outline-none focus:border-[var(--p-brand)]" />
+        <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Buscar producto…" aria-label="Buscar producto" className="ml-auto w-full min-w-0 rounded-full sm:max-w-sm border border-[var(--p-line)] bg-[var(--p-bg)] px-4 py-3 text-base outline-none focus:border-[var(--p-brand)]" />
       </header>
 
       <div className="flex min-h-0 flex-1">
@@ -295,9 +295,8 @@ export default function RoundComposer({ tenant, orderId, opening, tableName, lab
             <div className="sticky top-0 z-10 bg-[var(--p-bg)] pb-2">
               <PosGroupTabs groups={grouping.groups} activeId={grouping.activeId} onPick={(id) => { setPosGroupId(id); setCat(""); }} />
               <nav className="flex flex-wrap gap-1.5 sm:gap-2" aria-label="Categorías">
-                {grouped && <button type="button" onClick={() => setCat("")} aria-pressed={!activeCategory} className={`p-press min-h-11 rounded-full px-4 text-sm font-semibold ${!activeCategory ? "bg-[var(--p-ink)] text-white" : "bg-[var(--p-surface)]"}`}>Todas</button>}
                 {grouping.visible.map((c, i) => (
-                  <button key={c.id} type="button" onClick={() => setCat(c.slug)} aria-pressed={c.slug === activeCategory?.slug} className={`p-press flex shrink-0 items-center gap-2 rounded-full px-5 py-3 text-[15px] font-semibold ${c.slug === activeCategory?.slug ? "bg-[var(--p-ink)] text-white" : "bg-[var(--p-surface)] shadow-[0_1px_2px_rgba(0,0,0,0.05)]"}`}>
+                  <button key={c.id} type="button" onClick={() => setCat((current) => grouped && current === c.slug ? "" : c.slug)} aria-pressed={c.slug === activeCategory?.slug} className={`p-press flex shrink-0 items-center gap-2 min-h-11 rounded-full px-3 text-sm font-semibold sm:px-5 sm:text-[15px] ${c.slug === activeCategory?.slug ? "bg-[var(--p-ink)] text-white" : "bg-[var(--p-surface)] shadow-[0_1px_2px_rgba(0,0,0,0.05)]"}`}>
                     <span aria-hidden className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: colorOf.get(c.products[0]?.id) ?? sectionColor(i) }} />
                     {c.name}
                   </button>
