@@ -20,6 +20,7 @@ const operations = {
   "pos-patch": ["PATCH", eats, true],
   "pos-unlink": ["DELETE", eats],
   menu: ["PUT", menu, true],
+  "menu-get": ["GET", menu],
   "menu-refresh": ["PUT", menu, true],
   events: ["GET", null],
   item: ["POST", (id) => `${menu}/items/${encodeURIComponent(id)}`, true],
@@ -35,7 +36,7 @@ const operations = {
 
 class ValidationError extends Error {}
 
-export async function validate(args, { env = process.env, db = new PrismaClient(), send = fetch, log = console.log } = {}) {
+export async function validate(args, { env = process.env, db = new PrismaClient(), send = fetch, log = console.log, capture = false } = {}) {
   const [operation, scope, id = "-", file = "-"] = args;
   if (!Object.hasOwn(operations, operation) || (operation !== "events" && !/^[a-z][a-z0-9_.]*(?: [a-z][a-z0-9_.]*)*$/.test(scope ?? ""))) {
     throw new ValidationError("Usage: node scripts/validate-uber-sandbox.mjs OPERATION 'DOCUMENTED_SCOPE' [ID|-] [JSON_FILE|-]");
@@ -139,6 +140,19 @@ export async function validate(args, { env = process.env, db = new PrismaClient(
       }, { timeout: 15_000 });
     } else {
       const result = await call(typeof path === "function" ? path(id) : path, method, body);
+      if (capture && ["pos-get", "menu-get", "status"].includes(operation)) {
+        if (!result || typeof result !== "object" || Array.isArray(result)) {
+          throw new ValidationError("Unexpected sandbox backup response");
+        }
+        const payload = JSON.stringify(result);
+        if (Buffer.byteLength(payload) > 2 * 1024 * 1024) throw new ValidationError("Sandbox backup response exceeds size limit");
+        const inserted = await db.$executeRaw`
+          INSERT INTO "UberSandboxBackup" ("resource", "uberStoreId", "payload")
+          VALUES (${operation}, ${uberStore}, ${payload}::jsonb)
+          ON CONFLICT ("resource", "uberStoreId") DO NOTHING
+        `;
+        evidence(inserted ? "backup_saved" : "backup_preserved", { status: 200 });
+      }
       if (operation === "eats-order") {
         if (result?.id !== id || result?.store?.id !== uberStore || result?.brand !== "UBER_EATS") {
           throw new ValidationError("Uber sandbox order identity mismatch");

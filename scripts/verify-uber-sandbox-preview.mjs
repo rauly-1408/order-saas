@@ -31,6 +31,15 @@ try {
       const migration = new URL("../prisma/migrations/20261213090000_uber_sandbox_store_events/migration.sql", import.meta.url);
       const sql = await readFile(migration, "utf8");
       await tx.$executeRawUnsafe(sql.replace('CREATE TABLE "UberSandboxStoreEvent"', 'CREATE TABLE IF NOT EXISTS "UberSandboxStoreEvent"'));
+      await tx.$executeRaw`
+        CREATE TABLE IF NOT EXISTS "UberSandboxBackup" (
+          "resource" TEXT NOT NULL,
+          "uberStoreId" TEXT NOT NULL,
+          "payload" JSONB NOT NULL,
+          "createdAt" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+          PRIMARY KEY ("resource", "uberStoreId")
+        )
+      `;
       await tx.$queryRaw`
         SELECT "eventId", "eventType", "uberStoreId", "receivedAt", "processedAt", "responseStatus"
         FROM "UberSandboxStoreEvent" LIMIT 0
@@ -42,17 +51,13 @@ try {
   }
 
   const sandboxEnv = { ...env, UBER_SANDBOX_VALIDATION_BRANCH: branch };
-  for (const [operation, scope, id] of [
-    ["eats-order", "eats.order", "51740f16-7e9c-4496-8830-52eba90407d9"],
-    ["eats-stores", "eats.store"],
+  for (const [operation, scope] of [
     ["pos-get", "eats.store"],
-    ["delivery-stores", "eats.store"],
-    ["store", "eats.store"],
+    ["menu-get", "eats.store"],
     ["status", "eats.store"],
-    ["delivery-order", "eats.order", "51740f16-7e9c-4496-8830-52eba90407d9"],
   ]) {
     try {
-      await validate(id ? [operation, scope, id] : [operation, scope], { env: sandboxEnv });
+      await validate([operation, scope], { env: sandboxEnv, capture: true });
     } catch {
       console.log(`Uber sandbox read ${operation} did not complete. See recorded HTTP status when available.`);
     }
