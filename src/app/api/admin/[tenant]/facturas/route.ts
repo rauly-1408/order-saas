@@ -1,6 +1,7 @@
 import type { Prisma } from "@prisma/client";
 import { NextRequest, NextResponse } from "next/server";
 import { employeeOperation } from "@/app/lib/employeeAudit";
+import { allInvoiceHistoryQuery, formatAllInvoiceHistory, type RawInvoiceHistoryRow } from "@/app/lib/allInvoiceHistory";
 import { addDays, startOfDayIn, tenantTimeZone } from "@/app/lib/time";
 import { prisma } from "@/app/lib/prisma";
 import { denyUnlessArea, getSessionFromRequest } from "@/app/lib/auth";
@@ -81,6 +82,15 @@ export async function GET(req: NextRequest) {
     const date = url.searchParams.get("date");
     if (date && /^\d{4}-\d{2}-\d{2}$/.test(date)) where.issueDate = date.split("-").reverse().join("-");
     const search = (url.searchParams.get("search") ?? "").trim().slice(0, 100);
+    if (type === "all") {
+      const timeZone = tenantTimeZone(c.tenant.settings);
+      const rows = await prisma.$queryRaw<RawInvoiceHistoryRow[]>(allInvoiceHistoryQuery({
+        tenantId: c.tenant.id, storeId: c.storeId, timeZone, date, search, page, pageSize,
+      }));
+      const { total, recent } = formatAllInvoiceHistory(rows, timeZone);
+      await employeeOperation(c.session, c.tenant.id, c.storeId, "INVOICE_LIST");
+      return NextResponse.json({ ...base, total, recent, hasMore: page * pageSize < total });
+    }
     if (type === "F2") {
       const tz = tenantTimeZone(c.tenant.settings);
       const range = date && /^\d{4}-\d{2}-\d{2}$/.test(date)
