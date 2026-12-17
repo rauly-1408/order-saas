@@ -158,13 +158,32 @@ export function getTenantTheme(
 }
 
 /**
- * Combina el settings JSON del tenant con los defaults del sistema.
- * TEMP: cuando exista tabla StoreSettings, leer de relación.
+ * Construye la configuración pública de la carta. Nunca copiar el JSON del
+ * restaurante: contiene configuración operativa y credenciales privadas.
  */
-export function getTenantSettings(
-  settingsJson: Record<string, unknown> = {}
-): StoreSettings {
-  return { ...SYSTEM_DEFAULT_SETTINGS, ...(settingsJson as Partial<StoreSettings>) };
+export function getTenantSettings(settingsJson: Record<string, unknown> | null = {}): StoreSettings {
+  const d = SYSTEM_DEFAULT_SETTINGS;
+  const s = settingsJson ?? {};
+  const bool = (key: keyof StoreSettings, fallback: boolean) =>
+    typeof s[key] === "boolean" ? s[key] : fallback;
+  const num = (key: keyof StoreSettings, fallback: number) =>
+    typeof s[key] === "number" && Number.isFinite(s[key]) ? s[key] : fallback;
+  const contact = (key: keyof StoreSettings, fallback: string | null) =>
+    typeof s[key] === "string" ? s[key] : fallback;
+
+  return {
+    deliveryEnabled: bool("deliveryEnabled", d.deliveryEnabled),
+    takeawayEnabled: bool("takeawayEnabled", d.takeawayEnabled),
+    minimumOrderCents: num("minimumOrderCents", d.minimumOrderCents),
+    deliveryFeeCents: num("deliveryFeeCents", d.deliveryFeeCents),
+    estimatedDeliveryMinutes: num("estimatedDeliveryMinutes", d.estimatedDeliveryMinutes),
+    estimatedPickupMinutes: num("estimatedPickupMinutes", d.estimatedPickupMinutes),
+    currency: typeof s.currency === "string" ? s.currency : d.currency,
+    phone: contact("phone", d.phone),
+    whatsapp: contact("whatsapp", d.whatsapp),
+    instagram: contact("instagram", d.instagram),
+    address: contact("address", d.address),
+  };
 }
 
 
