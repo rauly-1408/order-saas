@@ -39,11 +39,17 @@ export async function GET(req: NextRequest) {
     // de 2 horas (p. ej. si el agente estuvo apagado toda la noche).
     const stale = new Date(Date.now() - 2 * 3_600_000);
     await prisma.printJob.updateMany({ where: { tenantId: tenant.id, status: "PENDING", createdAt: { lt: stale } }, data: { status: "FAILED", error: "Caducado: llevaba más de 2 horas en cola" } });
-    const cancelled = await prisma.printJob.findMany({ where: { tenantId: tenant.id, status: "PENDING", orderId: { not: null } }, select: { id: true, orderId: true } });
-    if (cancelled.length) {
-      const dead = await prisma.order.findMany({ where: { id: { in: cancelled.map((j) => j.orderId!) }, status: "CANCELLED" }, select: { id: true } });
-      if (dead.length) await prisma.printJob.updateMany({ where: { tenantId: tenant.id, status: "PENDING", orderId: { in: dead.map((o) => o.id) } }, data: { status: "FAILED", error: "Pedido cancelado" } });
-    }
+    // Una sola operación en PostgreSQL, sin transferir IDs de pedidos a Vercel.
+    await prisma.$executeRaw`
+      UPDATE "PrintJob" AS j
+      SET status = 'FAILED', error = 'Pedido cancelado'
+      FROM "Order" AS o
+      WHERE j."tenantId" = ${tenant.id}
+        AND j.status = 'PENDING'
+        AND o.id = j."orderId"
+        AND o."tenantId" = j."tenantId"
+        AND o.status = 'CANCELLED'
+    `;
 
     // Con varios locales, cada agente pide solo los de las impresoras de su local (--store).
     const params = new URL(req.url).searchParams;
