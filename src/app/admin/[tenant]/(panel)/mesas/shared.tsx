@@ -1,6 +1,6 @@
 "use client";
 
-import { DoorOpen, Toilet } from "lucide-react";
+import { DoorOpen } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { STORE_VARS } from "../storeVars";
@@ -16,9 +16,13 @@ export type Table = { id: string; name: string; zone: string; seats: number; sha
 export type TableCombo = { id: string; tables: string[]; min: number; max: number; priority: number };
 export type { Fixture } from "@/app/lib/floorPlanDesign";
 import type { Fixture } from "@/app/lib/floorPlanDesign";
+export const FIXTURE_MARKER_STYLE = "border border-[var(--p-brand-secondary)] bg-[var(--p-brand-soft)] text-[var(--p-brand-strong)]";
+
 export function FixtureIcon({ kind, className }: { kind: "DOOR" | "BATHROOM"; className: string }) {
-  const Icon = kind === "DOOR" ? DoorOpen : Toilet;
-  return <Icon aria-hidden="true" className={className} />;
+  if (kind === "BATHROOM") {
+    return <span aria-hidden="true" className={`inline-grid place-items-center text-xs font-extrabold leading-none ${className}`}>WC</span>;
+  }
+  return <DoorOpen aria-hidden="true" className={className} />;
 }
 
 export type MapData = { stores: { id: string; name: string }[]; storeId: string | null; canManage: boolean; canCharge?: boolean; sees: boolean; tables: Table[]; fixtures: Record<string, Fixture[]>; zones?: string[]; combos?: TableCombo[] };

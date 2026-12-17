@@ -7,6 +7,7 @@ import type { CSSProperties } from "react";
 export type PanelBrand = {
   brand: string; // color principal (botones, activo, cifras destacadas)
   accent: string; // urgente: pedidos nuevos, alertas
+  secondary?: string;
   warm: string; // tono cálido para bloques destacados
 };
 
@@ -22,6 +23,7 @@ export function panelBrand(branding: unknown): PanelBrand {
   return {
     brand: isHex(panel.brand) ? panel.brand : isHex(b.primaryColor) ? b.primaryColor : DEFAULT_BRAND.brand,
     accent: isHex(panel.accent) ? panel.accent : DEFAULT_BRAND.accent,
+    secondary: isHex(b.secondaryColor) ? b.secondaryColor : undefined,
     warm: isHex(panel.warm) ? panel.warm : DEFAULT_BRAND.warm,
   };
 }
@@ -56,5 +58,6 @@ export function panelCssVars(brand: PanelBrand): CSSProperties {
     "--p-accent": brand.accent,
     "--p-accent-soft": mix(brand.accent, "#ffffff", 0.9),
     "--p-warm": brand.warm,
+    "--p-brand-secondary": brand.secondary ?? brand.brand,
   } as CSSProperties;
 }

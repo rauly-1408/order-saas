@@ -5,7 +5,7 @@ import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 
 import { Activity, ArrowDown, Maximize, Minus, Plus, ZoomIn } from "lucide-react";
 import { loadLocal, saveLocal } from "../outbox";
 import { FIXTURE_NAMES, fixtureCorner } from "@/app/lib/floorPlanDesign";
-import { FixtureIcon, Sheet, euros, hhmm, minutesSince, type Fixture, type Table } from "./shared";
+import { FIXTURE_MARKER_STYLE, FixtureIcon, Sheet, euros, hhmm, minutesSince, type Fixture, type Table } from "./shared";
 
 // La sala en servicio: resumen arriba, filtros, el plano con las mesas dibujadas
 // (sillas por plaza, comensales, tiempo con color y camarero) y, al lado, la
@@ -66,7 +66,7 @@ export function FixtureView({ f, aspect = 4 / 3 }: { f: Fixture; aspect?: number
       </div>
     );
   if (f.kind === "DOOR" || f.kind === "BATHROOM") return (
-    <div role="img" aria-label={f.label || FIXTURE_NAMES[f.kind]} title={f.label || FIXTURE_NAMES[f.kind]} style={style} className="pointer-events-none absolute grid place-items-center overflow-hidden rounded-lg border border-sky-200 bg-sky-50 text-sky-900">
+    <div role="img" aria-label={f.label || FIXTURE_NAMES[f.kind]} title={f.label || FIXTURE_NAMES[f.kind]} style={style} className={`pointer-events-none absolute grid place-items-center overflow-hidden rounded-lg ${FIXTURE_MARKER_STYLE}`}>
       <FixtureIcon kind={f.kind} className="h-3/4 max-h-7 w-3/4 max-w-7" />
     </div>
   );

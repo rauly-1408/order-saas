@@ -11,7 +11,7 @@ import { applyQueue, isOffline, planKey } from "./offline";
 import SalaView from "./SalaView";
 import { nextTableName } from "./tableNaming";
 import { FIXTURE_FORMS, FIXTURE_NAMES, fixtureCorner, MONTECRISTO_ZONE, type FixtureForm } from "@/app/lib/floorPlanDesign";
-import { FixtureIcon, Sheet, Stepper, hhmm, post, type Fixture, type MapData, type Shape, type Table, type TableCombo } from "./shared";
+import { FIXTURE_MARKER_STYLE, FixtureIcon, Sheet, Stepper, hhmm, post, type Fixture, type MapData, type Shape, type Table, type TableCombo } from "./shared";
 
 // Mesas: el plano de la sala por zonas (Interior, Terraza, Barra…). Libre en
 // blanco, ocupada en el color de la marca y «pide la cuenta» en ámbar. Tocar una
@@ -589,7 +589,7 @@ function PlanEditor({ tables, fixtures, zone, storeId, api, onSaved, onTapTable,
                 if (menu) menu.open = false;
                 addFixture(kind);
               }}>
-                {kind === "DOOR" || kind === "BATHROOM" ? <FixtureIcon kind={kind} className="size-4 text-sky-900" /> : null}
+                {kind === "DOOR" || kind === "BATHROOM" ? <FixtureIcon kind={kind} className="h-4 w-6 text-[var(--p-brand-strong)]" /> : null}
                 {kind === "BAR" ? "Mueble de barra" : FIXTURE_NAMES[kind]}
               </button>
             ))}
@@ -635,7 +635,7 @@ function PlanEditor({ tables, fixtures, zone, storeId, api, onSaved, onTapTable,
             aria-pressed={selectedId === f.id}
             onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setSelectedId(f.id); } }}
             style={{ left: `${f.x}%`, top: `${f.y}%`, width: `${f.w}%`, height: `${f.h}%`, borderRadius: fixtureCorner(f), rotate: `${f.rotation ?? 0}deg` }}
-            className={`absolute flex ${selectedId === f.id ? "z-10 outline outline-2 outline-offset-2 outline-[var(--p-brand)]" : ""} cursor-grab touch-none select-none items-center justify-center text-center text-[10px] font-semibold uppercase tracking-wide ring-2 ring-[var(--p-brand-soft)] sm:text-sm ${f.kind === "BAR" ? "rounded-md bg-[var(--p-brand)] opacity-75 text-white" : f.kind === "WALL" ? "rounded-sm bg-neutral-600" : f.kind === "DOOR" || f.kind === "BATHROOM" ? "rounded-md bg-sky-100 text-sky-900" : "rounded-md bg-black/[0.03] text-[var(--p-muted)]"}`}
+            className={`absolute flex ${selectedId === f.id ? "z-10 outline outline-2 outline-offset-2 outline-[var(--p-brand)]" : ""} cursor-grab touch-none select-none items-center justify-center text-center text-[10px] font-semibold uppercase tracking-wide ring-2 ring-[var(--p-brand-soft)] sm:text-sm ${f.kind === "BAR" ? "rounded-md bg-[var(--p-brand)] opacity-75 text-white" : f.kind === "WALL" ? "rounded-sm bg-neutral-600" : f.kind === "DOOR" || f.kind === "BATHROOM" ? `rounded-md ${FIXTURE_MARKER_STYLE}` : "rounded-md bg-black/[0.03] text-[var(--p-muted)]"}`}
           >
             {f.kind === "WALL" && <span aria-hidden className="absolute left-1/2 top-1/2 h-full min-h-9 w-full min-w-9 -translate-x-1/2 -translate-y-1/2" />}
             {f.kind === "DOOR" || f.kind === "BATHROOM" ? (
