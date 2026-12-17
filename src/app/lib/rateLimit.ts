@@ -25,6 +25,7 @@ async function hit(key: string, windowSec: number): Promise<{ count: number; res
         headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
         body: JSON.stringify([["INCR", key], ["EXPIRE", key, windowSec, "NX"], ["TTL", key]]),
         cache: "no-store",
+        signal: AbortSignal.timeout(2000),
       });
       if (res.ok) {
         const out = (await res.json()) as { result: number }[];
