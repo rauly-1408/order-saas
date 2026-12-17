@@ -1,4 +1,5 @@
 "use client";
+import { defaultPosGroup, resolvePosGroup, type PosGrouping } from "@/app/lib/posCategoryGroups";
 import { ActionMenu } from "@/app/components/AnchoredMenu";
 import NoraSelect from "@/app/components/NoraSelect";
 
@@ -33,7 +34,7 @@ type Product = {
   allergens?: string[];
   sortOrder: number;
 };
-type Category = { id: string; name: string; products: Product[] };
+type Category = { id: string; name: string; slug?: string; products: Product[] };
 type FormData = { name: string; description: string; price: string; webPrice: string; imageUrl: string; isActive: boolean; isAvailable: boolean; isFeatured: boolean; dietTags: DietTag[]; allergens: string[]; categoryId: string };
 
 const fmt = new Intl.NumberFormat("es-ES", { style: "currency", currency: "EUR" });
@@ -100,6 +101,12 @@ export default function CartaClient({ tenant, onEditOptions }: {
   const [renaming, setRenaming] = useState<{ id: string; name: string } | null>(null);
   const [addingCategory, setAddingCategory] = useState(false);
   const [newCategoryName, setNewCategoryName] = useState("");
+  const [grouping, setGrouping] = useState<PosGrouping | null>(null);
+  const [newCategoryGroup, setNewCategoryGroup] = useState("");
+  const [addingGroup, setAddingGroup] = useState(false);
+  const [newGroupName, setNewGroupName] = useState("");
+  const [groupBusy, setGroupBusy] = useState(false);
+  const [groupEdit, setGroupEdit] = useState<{ categoryId: string; groupId: string } | null>(null);
   const [creatingCategory, setCreatingCategory] = useState(false);
   const [categoryToDelete, setCategoryToDelete] = useState<Category | null>(null);
   const [deleteConfirmation, setDeleteConfirmation] = useState("");
@@ -162,6 +169,59 @@ export default function CartaClient({ tenant, onEditOptions }: {
     setMsg({ ok, text });
     if (ok) setTimeout(() => setMsg((m) => (m?.text === text ? null : m)), 3000);
   };
+
+  const groupApi = `/api/admin/${tenant}/categories`;
+  const loadGroups = useCallback(async () => {
+    const res = await fetch(groupApi, { cache: "no-store" });
+    if (!res.ok) throw new Error("No se pudieron cargar los grupos del TPV");
+    return await res.json() as PosGrouping;
+  }, [groupApi]);
+  const groupLoadError = () => setMsg({ ok: false, text: "No se pudieron cargar los grupos del TPV. Vuelve a abrir la opción para reintentar." });
+  useEffect(() => {
+    let alive = true;
+    void loadGroups()
+      .then((data) => { if (alive) setGrouping(data); })
+      .catch(() => { if (alive) groupLoadError(); });
+    return () => { alive = false; };
+  }, [loadGroups]);
+
+  async function createGroup() {
+    if (!newGroupName.trim() || groupBusy) return;
+    setGroupBusy(true);
+    try {
+      const res = await fetch(groupApi, {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "createGroup", name: newGroupName }),
+      });
+      const result = await res.json();
+      if (!res.ok) throw new Error(result.error ?? "No se pudo crear el grupo");
+      setGrouping({ groups: result.groups, assignments: result.assignments });
+      setAddingGroup(false);
+      setNewGroupName("");
+      if (addingCategory) setNewCategoryGroup(result.group.id);
+      flash(true, `Grupo «${result.group.name}» creado`);
+    } catch (e) {
+      flash(false, e instanceof Error ? e.message : "No se pudo crear el grupo");
+    } finally { setGroupBusy(false); }
+  }
+
+  async function assignGroup() {
+    if (!groupEdit || groupBusy) return;
+    const { categoryId, groupId } = groupEdit;
+    setGroupBusy(true);
+    try {
+      const res = await fetch(`${groupApi}/${encodeURIComponent(categoryId)}`, {
+        method: "PATCH", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "assignGroup", groupId }),
+      });
+      if (!res.ok) throw new Error((await res.json()).error ?? "No se pudo guardar el grupo");
+      setGrouping((prev) => prev ? { ...prev, assignments: { ...prev.assignments, [categoryId]: groupId } } : prev);
+      setGroupEdit(null);
+      flash(true, "Grupo de la categoría guardado");
+    } catch (e) {
+      flash(false, e instanceof Error ? e.message : "No se pudo guardar el grupo");
+    } finally { setGroupBusy(false); }
+  }
 
   function openEdit(p: Product, categoryId: string) {
     setFormError("");
@@ -286,17 +346,20 @@ export default function CartaClient({ tenant, onEditOptions }: {
   async function createCategory() {
     const name = newCategoryName.trim();
     if (!name) return flash(false, "Escribe el nombre de la categoría.");
+    if (!grouping || creatingCategory) return;
     setCreatingCategory(true);
     try {
       const res = await fetch(`/api/admin/${tenant}/categories`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name, sortOrder: categories.length }),
+        body: JSON.stringify({ name, sortOrder: categories.length, groupId: newCategoryGroup || defaultPosGroup({ id: "", name }).id }),
       });
       const data = (await res.json().catch(() => ({}))) as { error?: string };
       if (!res.ok) throw new Error(data.error ?? "No se pudo crear la categoría");
       setNewCategoryName("");
       setAddingCategory(false);
+      setNewCategoryGroup("");
+      void loadGroups().then(setGrouping).catch(groupLoadError);
       flash(true, `Categoría «${name}» creada`);
       await fetchData();
     } catch (e) {
@@ -400,8 +463,11 @@ export default function CartaClient({ tenant, onEditOptions }: {
           <button type="button" onClick={() => categories[0] && openNew(categories[0].id)} disabled={!categories.length} className="p-press min-h-11 rounded-full bg-[var(--p-brand)] px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-50">
             + Añadir producto
           </button>
-          <button type="button" disabled={Boolean(order)} onClick={() => { setAddingCategory((v) => !v); setNewCategoryName(""); }} className="p-press min-h-11 rounded-full border border-[var(--p-line)] bg-[var(--p-surface)] px-5 py-2.5 text-sm font-semibold text-[var(--p-brand)] hover:bg-[var(--p-brand-soft)]">
+          <button type="button" disabled={Boolean(order)} onClick={() => { setAddingCategory((v) => !v); setNewCategoryName(""); setNewCategoryGroup(""); if (!grouping) void loadGroups().then(setGrouping).catch(groupLoadError); }} className="p-press min-h-11 rounded-full border border-[var(--p-line)] bg-[var(--p-surface)] px-5 py-2.5 text-sm font-semibold text-[var(--p-brand)] hover:bg-[var(--p-brand-soft)]">
             + Añadir categoría
+          </button>
+          <button type="button" disabled={Boolean(order)} onClick={() => { setAddingGroup((v) => !v); setNewGroupName(""); }} className="p-press min-h-11 rounded-full border border-[var(--p-line)] bg-[var(--p-surface)] px-5 py-2.5 text-sm font-semibold text-[var(--p-brand)] hover:bg-[var(--p-brand-soft)]">
+            + Crear grupo
           </button>
         </div>
       </div>
@@ -411,12 +477,28 @@ export default function CartaClient({ tenant, onEditOptions }: {
         </button>
       )}
       {order && !order.categoryId && orderEditor}
+      {addingGroup && (
+        <form onSubmit={(event) => { event.preventDefault(); void createGroup(); }} className="mt-3 flex flex-wrap items-end gap-2 rounded-2xl border border-[var(--p-line)] bg-[var(--p-surface)] p-3">
+          <label className="min-w-40 flex-1 text-sm font-medium">Nombre del grupo del TPV
+            <input maxLength={40} autoFocus value={newGroupName} onChange={(e) => setNewGroupName(e.target.value)}
+              className="mt-1 min-h-10 w-full rounded-xl border border-[var(--p-line)] bg-transparent px-3" />
+          </label>
+          <button type="button" disabled={groupBusy} onClick={() => setAddingGroup(false)} className="min-h-10 rounded-full border border-[var(--p-line)] px-4 text-sm">Cancelar</button>
+          <button type="submit" disabled={!newGroupName.trim() || groupBusy} className="min-h-10 rounded-full bg-[var(--p-brand)] px-4 text-sm font-semibold text-white disabled:opacity-50">Crear grupo</button>
+        </form>
+      )}
       {addingCategory && (
-        <div className="mt-3 flex flex-col gap-2 rounded-2xl border border-[var(--p-line)] bg-[var(--p-surface)] p-3 sm:flex-row sm:items-center">
+        <div className="mt-3 flex flex-col gap-2 rounded-2xl border border-[var(--p-line)] bg-[var(--p-surface)] p-3 sm:flex-row sm:flex-wrap sm:items-end">
           <input autoFocus value={newCategoryName} onChange={(e) => setNewCategoryName(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") createCategory(); if (e.key === "Escape") setAddingCategory(false); }} placeholder="Nombre de la nueva categoría" aria-label="Nombre de la nueva categoría" maxLength={60} className="min-w-0 flex-1 rounded-xl border border-[var(--p-line)] bg-transparent px-3 py-2.5 text-sm outline-none focus:border-[var(--p-brand)]" />
+          <label className="min-w-40 flex-1 text-sm font-medium">Grupo del TPV
+            <NoraSelect value={newCategoryGroup || defaultPosGroup({ id: "", name: newCategoryName }).id}
+              onChange={(e) => setNewCategoryGroup(e.target.value)} disabled={!grouping} className="mt-1 min-h-10">
+              {(grouping?.groups ?? []).map((group) => <option key={group.id} value={group.id}>{group.name}</option>)}
+            </NoraSelect>
+          </label>
           <div className="flex shrink-0 flex-wrap gap-2 sm:flex-nowrap">
             <button type="button" onClick={() => setAddingCategory(false)} disabled={creatingCategory} className="min-h-10 flex-1 whitespace-nowrap rounded-full border border-[var(--p-line)] px-4 text-sm font-medium disabled:opacity-50">Cancelar</button>
-            <button type="button" onClick={createCategory} disabled={creatingCategory || !newCategoryName.trim()} className="p-press min-h-10 flex-1 whitespace-nowrap rounded-full bg-[var(--p-brand)] px-5 text-sm font-semibold text-white disabled:opacity-50">{creatingCategory ? "Creando…" : "Crear categoría"}</button>
+            <button type="button" onClick={createCategory} disabled={creatingCategory || !grouping || !newCategoryName.trim()} className="p-press min-h-10 flex-1 whitespace-nowrap rounded-full bg-[var(--p-brand)] px-5 text-sm font-semibold text-white disabled:opacity-50">{creatingCategory ? "Creando…" : "Crear categoría"}</button>
           </div>
         </div>
       )}
@@ -443,6 +525,8 @@ export default function CartaClient({ tenant, onEditOptions }: {
         <div className="mt-4 space-y-2">
           {groups.map((g) => {
             const isCollapsed = !q && !!collapsed?.has(g.id);
+            const category = !q ? categories.find((c) => c.id === g.id) : undefined;
+            const currentGroup = category && grouping ? resolvePosGroup(category, grouping) : undefined;
             const stats = { soldOut: g.products.filter((p) => !p.isAvailable).length, hidden: g.products.filter((p) => !p.isActive).length };
             const peek = g.products.slice(0, 3); // miniaturas de la cabecera plegada
             return (
@@ -499,6 +583,13 @@ export default function CartaClient({ tenant, onEditOptions }: {
                     )}
                   </button>
                 )}
+                {currentGroup && !order && renaming?.id !== g.id && (
+                  <button type="button" aria-label={`Cambiar grupo de ${g.name}: ${currentGroup.name}`}
+                    onClick={() => setGroupEdit({ categoryId: g.id, groupId: currentGroup.id })}
+                    className="min-h-11 shrink-0 rounded-full bg-[var(--p-brand-soft)] px-3 text-xs font-semibold text-[var(--p-brand)] sm:min-h-8">
+                    <span className="block max-w-24 truncate sm:max-w-36">{currentGroup.name}</span>
+                  </button>
+                )}
                 {!q && renaming?.id !== g.id && (
                   <>
                     <div className="shrink-0 sm:hidden">
@@ -535,6 +626,17 @@ export default function CartaClient({ tenant, onEditOptions }: {
                   </>
                 )}
               </div>
+              {groupEdit?.categoryId === g.id && grouping && (
+                <form onSubmit={(event) => { event.preventDefault(); void assignGroup(); }} className="flex flex-wrap items-end gap-2 border-b border-[var(--p-line)] p-3">
+                  <label className="min-w-40 flex-1 text-sm font-medium">Grupo del TPV
+                    <NoraSelect value={groupEdit.groupId} onChange={(e) => setGroupEdit({ categoryId: g.id, groupId: e.target.value })} className="mt-1 min-h-11">
+                      {grouping.groups.map((group) => <option key={group.id} value={group.id}>{group.name}</option>)}
+                    </NoraSelect>
+                  </label>
+                  <button type="button" disabled={groupBusy} onClick={() => setGroupEdit(null)} className="min-h-11 rounded-full border border-[var(--p-line)] px-4 text-sm">Cancelar</button>
+                  <button type="submit" disabled={groupBusy} className="min-h-11 rounded-full bg-[var(--p-brand)] px-4 text-sm font-semibold text-white disabled:opacity-50">Guardar grupo</button>
+                </form>
+              )}
               {/* Móvil y tablet: filas que se tocan. Ordenador: rejilla de tarjetas por categoría. */}
               {isCollapsed ? null : (
               <div id={`cat-${g.id}`} className="p-unfold px-3 pb-3 pt-3 sm:px-4 sm:pb-4">

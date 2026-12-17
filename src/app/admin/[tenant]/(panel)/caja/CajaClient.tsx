@@ -1,5 +1,7 @@
 "use client";
 
+import { activePosGroup, type PosGroup } from "@/app/lib/posCategoryGroups";
+import PosGroupTabs from "../PosGroupTabs";
 import { BTN } from "@/app/admin/[tenant]/(panel)/buttons";
 import AddressInput from "@/app/pedir/[tenant]/checkout/AddressInput";
 import Link from "next/link";
@@ -26,7 +28,7 @@ import { ask } from "@/app/lib/dialog";
 // la tienda. Ver docs/CAJA.md
 
 type Product = { id: string; name: string; description: string; basePriceCents: number; imageUrl?: string | null; modifierGroups: MenuModifierGroup[]; isCombo?: boolean; comboSlots?: ComboSlotDef[] };
-type Category = { id: string; slug: string; name: string; products: Product[] };
+type Category = { id: string; slug: string; name: string; products: Product[]; posGroup?: PosGroup };
 type Line = { key: string; productId: string; name: string; unitPriceCents: number; quantity: number; optionIds: string[]; comboChoices?: ComboChoice[]; modifiers: OrderLineModifier[]; note?: string; discountCents?: number };
 // Pedido aparcado («en espera»): se guarda en este dispositivo hasta recuperarlo.
 type Parked = { id: string; savedAt: string; label: string; lines: Line[]; mode: Mode; source: "COUNTER" | "PHONE"; name: string; phone: string; address: string; notes: string; coupon: string };
@@ -131,6 +133,7 @@ export default function CajaClient({
   const [categories, setCategories] = useState<Category[] | null>(null);
   const [error, setError] = useState("");
   const [cat, setCat] = useState("");
+  const [posGroupId, setPosGroupId] = useState("");
   const [query, setQuery] = useState("");
   const [lines, setLines] = useState<Line[]>([]);
   const [optionsFor, setOptionsFor] = useState<Product | null>(null);
@@ -224,7 +227,7 @@ export default function CajaClient({
 
   useEffect(() => {
     let alive = true;
-    fetch(`/api/menu/${tenant}`, { cache: "no-store" })
+    fetch(`/api/menu/${tenant}?pos=1`, { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error("No se pudo cargar la carta"))))
       .then((d) => {
         if (!alive) return;
@@ -276,12 +279,21 @@ export default function CajaClient({
       .then((d) => d && setTop((d as TopResponse).productIds))
       .catch(() => {});
   }, [tenant]);
+  const grouped = categories?.some((c) => c.posGroup) ?? false;
+  const grouping = useMemo(() => {
+    const visible = (categories ?? []).filter((c) => c.products.length);
+    return grouped ? activePosGroup(visible, posGroupId) : { groups: [], activeId: "", visible };
+  }, [categories, grouped, posGroupId]);
   const shelves = useMemo(() => {
-    if (!categories) return [];
-    const byId = new Map(categories.flatMap((c) => c.products.map((p) => [p.id, p] as const)));
+    const products = grouping.visible.flatMap((c) => c.products);
+    const byId = new Map(products.map((p) => [p.id, p]));
     const best = top.flatMap((id) => byId.get(id) ?? []);
-    return [...(best.length ? [{ id: TOP_SLUG, slug: TOP_SLUG, name: "Más vendidos", products: best }] : []), ...categories.filter((c) => c.products.length)];
-  }, [categories, top]);
+    return [
+      ...(grouped ? [{ id: "all", slug: "", name: "Todas", products }] : []),
+      ...(best.length ? [{ id: TOP_SLUG, slug: TOP_SLUG, name: "Más vendidos", products: best }] : []),
+      ...grouping.visible,
+    ];
+  }, [grouped, grouping.visible, top]);
   const toneOf = useMemo(() => {
     const m = new Map<string, Tone>();
     const tones = tonesFor((categories ?? []).map((c) => c.name));
@@ -309,8 +321,7 @@ export default function CajaClient({
     pressTimer.current = null;
   }
 
-  // Una categoría a la vez, como en un TPV: se ven todos sus productos sin
-  // desplazarse. Al entrar, «Más vendidos».
+  // Por defecto se ven todos los productos del grupo; las categorías los filtran.
   const shelf = shelves.find((c) => c.slug === cat) ?? shelves[0];
 
   const q = query.trim().toLowerCase();
@@ -1037,14 +1048,17 @@ export default function CajaClient({
             </div>
           </div>
           {categories && !q && (
-            <nav aria-label="Categorías" className="mt-3 flex flex-wrap gap-1.5 @xl:mt-4 @xl:gap-2">
-              {shelves.map((c) => (
-                <button key={c.id} id={`caja-chip-${c.slug}`} type="button" aria-current={c.slug === shelf?.slug || undefined} onClick={() => setCat(c.slug)} className={`p-press flex shrink-0 items-center gap-1.5 min-h-11 rounded-full px-3.5 text-sm font-semibold transition-colors ${c.slug === shelf?.slug ? "bg-[var(--p-ink)] text-white" : "bg-[var(--p-surface)] text-[var(--p-ink)] shadow-[0_1px_2px_rgba(0,0,0,0.05)]"}`}>
-                  {c.slug !== TOP_SLUG && <span aria-hidden className={`h-2.5 w-2.5 rounded-full ${toneOf.get(c.slug)?.dot ?? ""}`} />}
-                  {c.name}
-                </button>
-              ))}
-            </nav>
+            <div className="mt-3 @xl:mt-4">
+              <PosGroupTabs groups={grouping.groups} activeId={grouping.activeId} onPick={(id) => { setPosGroupId(id); setCat(""); }} />
+              <nav aria-label="Categorías" className="flex flex-wrap gap-1.5 @xl:gap-2">
+                {shelves.map((c) => (
+                  <button key={c.id} id={c.slug ? `caja-chip-${c.slug}` : undefined} type="button" aria-current={c.slug === shelf?.slug || undefined} onClick={() => setCat(c.slug)} className={`p-press flex shrink-0 items-center gap-1.5 min-h-11 rounded-full px-3.5 text-sm font-semibold transition-colors ${c.slug === shelf?.slug ? "bg-[var(--p-ink)] text-white" : "bg-[var(--p-surface)] text-[var(--p-ink)] shadow-[0_1px_2px_rgba(0,0,0,0.05)]"}`}>
+                    {c.slug && c.slug !== TOP_SLUG && <span aria-hidden className={`h-2.5 w-2.5 rounded-full ${toneOf.get(c.slug)?.dot ?? ""}`} />}
+                    {c.name}
+                  </button>
+                ))}
+              </nav>
+            </div>
           )}
         </div>
         {error && !lines.length && step === "order" && <p className="mt-2 text-sm text-[var(--p-accent)]">{error}</p>}

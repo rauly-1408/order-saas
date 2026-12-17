@@ -3,6 +3,9 @@ import { autoTranslateMenu } from "@/app/lib/menuTranslate";
 import { revalidateMenu } from "@/app/lib/menuCache";
 import { prisma } from "@/app/lib/prisma";
 import { denyUnlessTenantAdmin } from "@/app/lib/auth";
+import { cleanPosGroupName, POS_GROUP_LIMIT, posGroupNameKey, readPosGrouping } from "@/app/lib/posCategoryGroups";
+import { lockPosGrouping, savePosGrouping } from "@/app/lib/posCategoryGroupStore";
+import { randomUUID } from "node:crypto";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -13,6 +16,14 @@ function getSlug(req: NextRequest): string {
   return parts[adminIdx + 1];
 }
 
+export async function GET(req: NextRequest) {
+  const tenant = await prisma.tenant.findUnique({ where: { slug: getSlug(req) }, select: { id: true, settings: true } });
+  if (!tenant) return NextResponse.json({ error: "Restaurante no encontrado" }, { status: 404 });
+  const denied = await denyUnlessTenantAdmin(req, tenant.id);
+  if (denied) return denied;
+  return NextResponse.json(readPosGrouping(tenant.settings));
+}
+
 // POST /api/admin/[tenant]/categories
 export async function POST(req: NextRequest) {
   try {
@@ -21,30 +32,53 @@ export async function POST(req: NextRequest) {
     if (!tenant) return NextResponse.json({ error: "Tenant no encontrado" }, { status: 404 });
     const denied = await denyUnlessTenantAdmin(req, tenant.id);
     if (denied) return denied;
-    // Carta en inglés: lo nuevo o cambiado se traduce solo, después de responder.
-    after(() => autoTranslateMenu(tenant.id));
-    after(() => revalidateMenu(tenant.id));
-
     const body = await req.json();
-    const { name, description, imageUrl, sortOrder, isActive, isFeatured } = body;
-    if (!name?.trim()) return NextResponse.json({ error: "name requerido" }, { status: 400 });
+    if (body?.action === "createGroup") {
+      const name = cleanPosGroupName(body.name);
+      if (!name) return NextResponse.json({ error: "Escribe el nombre del grupo" }, { status: 400 });
+      const result = await prisma.$transaction(async (tx) => {
+        const grouping = await lockPosGrouping(tx, tenant.id);
+        if (grouping.groups.some((g) => posGroupNameKey(g.name) === posGroupNameKey(name))) return { error: "Ya existe un grupo con ese nombre" };
+        if (grouping.groups.length >= POS_GROUP_LIMIT) return { error: `Puedes tener hasta ${POS_GROUP_LIMIT} grupos` };
+        const group = { id: `group-${randomUUID()}`, name };
+        grouping.groups.push(group);
+        await savePosGrouping(tx, tenant.id, grouping);
+        return { group, ...grouping };
+      });
+      return NextResponse.json(result, { status: "error" in result ? 409 : 201 });
+    }
+
+    const { name, description, imageUrl, sortOrder, isActive, isFeatured, groupId } = body ?? {};
+    if (typeof name !== "string" || !name.trim()) return NextResponse.json({ error: "Escribe el nombre de la categoría" }, { status: 400 });
 
     // Generate slug from name
     const catSlug = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
     const unique = catSlug + '-' + Date.now();
 
-    const category = await prisma.category.create({
-      data: {
-        tenantId: tenant.id,
-        name: name.trim(),
-        slug: unique,
-        description: description?.trim() ?? null,
-        imageUrl: imageUrl?.trim() ?? null,
-        sortOrder: sortOrder ?? 0,
-        isActive: isActive ?? true,
-        isFeatured: isFeatured ?? false,
-      },
+    const category = await prisma.$transaction(async (tx) => {
+      const grouping = groupId === undefined ? null : await lockPosGrouping(tx, tenant.id);
+      if (grouping && !grouping.groups.some((g) => g.id === groupId)) return null;
+      const created = await tx.category.create({
+        data: {
+          tenantId: tenant.id,
+          name: name.trim().slice(0, 60),
+          slug: unique,
+          description: description?.trim() ?? null,
+          imageUrl: imageUrl?.trim() ?? null,
+          sortOrder: sortOrder ?? 0,
+          isActive: isActive ?? true,
+          isFeatured: isFeatured ?? false,
+        },
+      });
+      if (grouping) {
+        grouping.assignments[created.id] = groupId;
+        await savePosGrouping(tx, tenant.id, grouping);
+      }
+      return created;
     });
+    if (!category) return NextResponse.json({ error: "Elige un grupo válido" }, { status: 400 });
+    after(() => autoTranslateMenu(tenant.id));
+    after(() => revalidateMenu(tenant.id));
 
     return NextResponse.json({ ok: true, category }, { status: 201 });
   } catch {

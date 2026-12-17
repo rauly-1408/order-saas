@@ -3,6 +3,7 @@ import { autoTranslateMenu } from "@/app/lib/menuTranslate";
 import { revalidateMenu } from "@/app/lib/menuCache";
 import { prisma } from "@/app/lib/prisma";
 import { denyUnlessTenantAdmin } from "@/app/lib/auth";
+import { lockPosGrouping, savePosGrouping } from "@/app/lib/posCategoryGroupStore";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -21,14 +22,25 @@ export async function PATCH(req: NextRequest) {
     if (!tenant) return NextResponse.json({ error: "Tenant no encontrado" }, { status: 404 });
     const denied = await denyUnlessTenantAdmin(req, tenant.id);
     if (denied) return denied;
-    // Carta en inglés: lo nuevo o cambiado se traduce solo, después de responder.
-    after(() => autoTranslateMenu(tenant.id));
-    after(() => revalidateMenu(tenant.id));
+    const body = await req.json();
+    if (body?.action === "assignGroup") {
+      const result = await prisma.$transaction(async (tx) => {
+        const grouping = await lockPosGrouping(tx, tenant.id);
+        const category = await tx.category.findFirst({ where: { id: categoryId, tenantId: tenant.id }, select: { id: true } });
+        if (!category) return 404;
+        if (!grouping.groups.some((g) => g.id === body.groupId)) return 400;
+        grouping.assignments[category.id] = body.groupId;
+        await savePosGrouping(tx, tenant.id, grouping);
+        return 200;
+      });
+      if (result === 404) return NextResponse.json({ error: "Categoría no encontrada" }, { status: 404 });
+      if (result === 400) return NextResponse.json({ error: "Elige un grupo válido" }, { status: 400 });
+      return NextResponse.json({ ok: true });
+    }
 
     const category = await prisma.category.findFirst({ where: { id: categoryId, tenantId: tenant.id } });
     if (!category) return NextResponse.json({ error: "Categoría no encontrada" }, { status: 404 });
 
-    const body = await req.json();
     const name = typeof body.name === "string" ? body.name.trim().slice(0, 60) : undefined;
     if (name !== undefined && !name) return NextResponse.json({ error: "La categoría necesita un nombre" }, { status: 400 });
 
@@ -40,6 +52,8 @@ export async function PATCH(req: NextRequest) {
         ...(Number.isInteger(body.sortOrder) && { sortOrder: body.sortOrder }),
       },
     });
+    after(() => autoTranslateMenu(tenant.id));
+    after(() => revalidateMenu(tenant.id));
     return NextResponse.json({ ok: true, category: updated });
   } catch {
     return NextResponse.json({ error: "Error interno" }, { status: 500 });
