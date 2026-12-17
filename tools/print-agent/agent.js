@@ -168,6 +168,7 @@ async function api(path, init) {
 }
 
 let lastError = "";
+let idleSince = Date.now();
 let running = false;
 const confirmations = new Map();
 
@@ -191,6 +192,7 @@ async function tick() {
       log("Conectado de nuevo a la app.");
       lastError = "";
     }
+    if (jobs.length) idleSince = Date.now();
     for (const job of jobs) {
       const data = Buffer.from(job.data, "base64");
       let result;
@@ -209,6 +211,7 @@ async function tick() {
   } catch (e) {
     if (e.message !== lastError) log("Sin conexión con la app:", e.message);
     lastError = e.message;
+    idleSince = Date.now();
   } finally {
     running = false;
   }
@@ -221,7 +224,8 @@ let failures = 0;
 async function schedule() {
   await tick();
   failures = lastError ? Math.min(failures + 1, 6) : 0;
-  const delay = failures ? Math.max(normalDelay, Math.min(60000, normalDelay * 2 ** failures)) : normalDelay;
+  const idleDelay = Date.now() - idleSince >= 30000 ? Math.max(normalDelay, 5000) : normalDelay;
+  const delay = failures ? Math.max(normalDelay, Math.min(60000, normalDelay * 2 ** failures)) : idleDelay;
   setTimeout(schedule, delay + (failures ? Math.floor(Math.random() * 1000) : 0));
 }
 void schedule();
