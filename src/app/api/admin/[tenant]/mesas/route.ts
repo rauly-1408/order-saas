@@ -23,7 +23,14 @@ export const dynamic = "force-dynamic";
 
 async function context(req: NextRequest) {
   const slug = new URL(req.url).pathname.split("/").at(-2) ?? "";
-  const tenant = await prisma.tenant.findUnique({ where: { slug }, select: { id: true, settings: true, addons: true } });
+  // El sondeo de sala solo usa la zona horaria. Las acciones conservan la configuración completa.
+  type ContextTenant = Prisma.TenantGetPayload<{ select: { id: true; settings: true; addons: true } }>;
+  const tenant = req.method === "GET"
+    ? (await prisma.$queryRaw<ContextTenant[]>`
+        SELECT id, addons::text[] AS addons, jsonb_build_object('timezone', settings -> 'timezone') AS settings
+        FROM "Tenant" WHERE slug = ${slug} LIMIT 1
+      `)[0]
+    : await prisma.tenant.findUnique({ where: { slug }, select: { id: true, settings: true, addons: true } });
   if (!tenant) return { error: NextResponse.json({ error: "Tenant no encontrado" }, { status: 404 }) };
   const session = await getSessionFromRequest(req);
   if (!session) return { error: NextResponse.json({ error: "No autorizado" }, { status: 401 }) };
