@@ -138,7 +138,20 @@ export async function validate(args, { env = process.env, db = new PrismaClient(
         `;
       }, { timeout: 15_000 });
     } else {
-      await call(typeof path === "function" ? path(id) : path, method, body);
+      const result = await call(typeof path === "function" ? path(id) : path, method, body);
+      if (operation === "eats-order") {
+        if (result?.id !== id || result?.store?.id !== uberStore || result?.brand !== "UBER_EATS") {
+          throw new ValidationError("Uber sandbox order identity mismatch");
+        }
+        evidence("identity_verified", { status: 200 });
+      }
+      if (operation === "eats-stores" || operation === "delivery-stores") {
+        const stores = Array.isArray(result) ? result : result?.stores;
+        if (!Array.isArray(stores) || !stores.some((store) => (store?.store_id ?? store?.id) === uberStore)) {
+          throw new ValidationError("Uber sandbox store not found in this response");
+        }
+        evidence("identity_verified", { status: 200 });
+      }
     }
   } finally {
     await db.$disconnect();
