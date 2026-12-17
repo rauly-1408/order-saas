@@ -45,6 +45,11 @@ try {
   for (const [operation, scope, id] of [
     ["eats-order", "eats.order", "51740f16-7e9c-4496-8830-52eba90407d9"],
     ["eats-stores", "eats.store"],
+    ["pos-get", "eats.store"],
+    ["delivery-stores", "eats.store"],
+    ["store", "eats.store"],
+    ["status", "eats.store"],
+    ["delivery-order", "eats.order", "51740f16-7e9c-4496-8830-52eba90407d9"],
   ]) {
     try {
       await validate(id ? [operation, scope, id] : [operation, scope], { env: sandboxEnv });
