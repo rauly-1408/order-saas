@@ -8,6 +8,7 @@ import RoundComposer from "./RoundComposer";
 import { OUTBOX_SENT, loadLocal, pendingList, saveLocal, sendOrQueue, subscribe } from "../outbox";
 import { applyQueue, isOffline, planKey } from "./offline";
 import SalaView from "./SalaView";
+import { nextTableName } from "./tableNaming";
 import { FIXTURE_FORMS, FIXTURE_NAMES, fixtureCorner, MONTECRISTO_ZONE, type FixtureForm } from "@/app/lib/floorPlanDesign";
 import { Sheet, Stepper, hhmm, post, type Fixture, type MapData, type Shape, type Table, type TableCombo } from "./shared";
 
@@ -15,6 +16,8 @@ import { Sheet, Stepper, hhmm, post, type Fixture, type MapData, type Shape, typ
 // blanco, ocupada en el color de la marca y «pide la cuenta» en ámbar. Tocar una
 // mesa libre la abre; una ocupada, su cuenta. El gerente coloca las mesas
 // arrastrándolas y las crea de golpe («1 a 11», «B1 a B3»). Ver docs/MESAS.md
+
+type AddMode = "mesa" | "taburete" | "lote";
 
 const POLL_MS = 8000;
 type Pos = Record<string, { x: number; y: number }>;
@@ -43,7 +46,7 @@ export default function MesasClient({ tenant, userId }: { tenant: string; userId
   const [notice, setNotice] = useState("");
   const [opening, setOpening] = useState<Table | null>(null);
   const [editing, setEditing] = useState(false);
-  const [adding, setAdding] = useState(false);
+  const [adding, setAdding] = useState<AddMode | null>(null);
   const [applyingPreset, setApplyingPreset] = useState(false);
   const [editTable, setEditTable] = useState<Table | null>(null);
   const [zoneSheet, setZoneSheet] = useState<"new" | string | null>(null); // nueva zona o la que se edita
@@ -254,8 +257,8 @@ export default function MesasClient({ tenant, userId }: { tenant: string; userId
                       {applyingPreset ? "Creando plano…" : "Crear plano de Montecristo"}
                     </button>
                   )}
-                  <button type="button" onClick={() => setAdding(true)} className="p-press mt-5 rounded-full bg-[var(--p-brand)] px-5 py-2.5 text-sm font-semibold text-white">
-                    Crear mesas{currentZone ? ` en ${currentZone}` : ""}
+                  <button type="button" onClick={() => setAdding("mesa")} className="p-press mt-5 rounded-full bg-[var(--p-brand)] px-5 py-2.5 text-sm font-semibold text-white">
+                    Añadir mesa{currentZone ? ` en ${currentZone}` : ""}
                   </button>
                 </>
               ) : (
@@ -272,7 +275,7 @@ export default function MesasClient({ tenant, userId }: { tenant: string; userId
               onDirty={(d) => (planDirty.current = d)}
               onSaved={load}
               onTapTable={setEditTable}
-              onAdd={() => setAdding(true)}
+              onAdd={setAdding}
               api={api}
             />
           ) : (
@@ -365,14 +368,32 @@ export default function MesasClient({ tenant, userId }: { tenant: string; userId
           }}
         />
       )}
-      {adding && data && (
+      {(adding === "mesa" || adding === "taburete") && data && (
+        <AddOneSheet
+          key={adding}
+          kind={adding}
+          zone={currentZone || "Interior"}
+          tables={data.tables}
+          onClose={() => setAdding(null)}
+          onAdd={async (body) => {
+            const result = await post<{ created: number }>(api, { action: "addOne", storeId: data.storeId, ...body });
+            if (result.created !== 1) throw new Error(`Ya existe «${body.name}» en este local.`);
+            setAdding(null);
+            setZone(body.zone);
+            setNotice(`${adding === "taburete" ? "Taburete" : "Mesa"} ${body.name} añadido${adding === "mesa" ? "a" : ""} en ${body.zone}.`);
+            setTimeout(() => setNotice(""), 6000);
+            await load();
+          }}
+        />
+      )}
+      {adding === "lote" && data && (
         <AddSheet
           zones={zones}
           defaultZone={currentZone || "Interior"}
-          onClose={() => setAdding(false)}
+          onClose={() => setAdding(null)}
           onAdd={async (body) => {
             const r = await post<{ created: number; skipped: number }>(api, { action: "add", storeId: data.storeId, ...body });
-            setAdding(false);
+            setAdding(null);
             setZone(body.zone);
             await load();
             return r;
@@ -446,7 +467,7 @@ const FIXTURE_NEW: Record<Fixture["kind"], Omit<Fixture, "id">> = {
 type Drag = { kind: "table" | "move" | "resize"; id: string; startX: number; startY: number; moved: boolean; orig?: Fixture };
 
 // Editar el plano: seleccionar un elemento muestra sus acciones; arrastrarlo lo mueve.
-function PlanEditor({ tables, fixtures, zone, storeId, api, onSaved, onTapTable, onAdd, onDirty }: { tables: Table[]; fixtures: Fixture[]; zone: string; storeId: string | null; api: string; onSaved: () => Promise<void>; onTapTable: (t: Table) => void; onAdd: () => void; onDirty: (dirty: boolean) => void }) {
+function PlanEditor({ tables, fixtures, zone, storeId, api, onSaved, onTapTable, onAdd, onDirty }: { tables: Table[]; fixtures: Fixture[]; zone: string; storeId: string | null; api: string; onSaved: () => Promise<void>; onTapTable: (t: Table) => void; onAdd: (mode: AddMode) => void; onDirty: (dirty: boolean) => void }) {
   const box = useRef<HTMLDivElement>(null);
   // Lo guardado y lo arrastrado; las mesas sin sitio (también las recién creadas) se colocan solas.
   const [pos, setPos] = useState<Pos>(() => {
@@ -545,13 +566,15 @@ function PlanEditor({ tables, fixtures, zone, storeId, api, onSaved, onTapTable,
 
   return (
     <div className="mt-4">
-      <p className="mb-3 text-sm text-[var(--p-muted)]">Para cambiar o quitar una mesa, selecciónala y toca «Editar mesa». Arrástrala para moverla.</p>
+      <p className="mb-3 text-sm text-[var(--p-muted)]">Añade una mesa o taburete a esta zona y arrástralo a su sitio. Para cambiarlo o quitarlo, selecciónalo y toca «Editar mesa».</p>
       <div className="mb-3 flex flex-wrap items-center gap-2">
-        <button type="button" onClick={onAdd} className="p-press rounded-full bg-[var(--p-surface)] px-4 py-2 text-sm font-semibold shadow-[0_1px_2px_rgba(0,0,0,0.05)]">
-          + Mesas
-        </button>
+        {([["mesa", "+ Añadir mesa"], ["taburete", "+ Añadir taburete"], ["lote", "Añadir varias mesas"]] as const).map(([mode, label]) => (
+          <button key={mode} type="button" onClick={() => onAdd(mode)} className={`p-press rounded-full px-4 py-2 text-sm font-semibold ${mode === "lote" ? "border border-[var(--p-line)] text-[var(--p-muted)]" : "bg-[var(--p-brand-soft)] text-[var(--p-brand)]"}`}>
+            {label}
+          </button>
+        ))}
         <button type="button" onClick={() => addFixture("BAR")} className="p-press rounded-full bg-[var(--p-surface)] px-4 py-2 text-sm font-semibold shadow-[0_1px_2px_rgba(0,0,0,0.05)]">
-          + Barra
+          + Mueble de barra
         </button>
         <button type="button" onClick={() => addFixture("WALL")} className="p-press rounded-full bg-[var(--p-surface)] px-4 py-2 text-sm font-semibold shadow-[0_1px_2px_rgba(0,0,0,0.05)]">
           + Pared
@@ -817,14 +840,14 @@ function OpenSheet({ table, onClose, onOpen, onSeat }: { table: Table; onClose: 
 
 const input = "mt-1 w-full rounded-xl border border-[var(--p-line)] px-3 py-2.5 text-sm outline-none focus:border-[var(--p-brand)]";
 
-function ShapePicker({ value, onChange }: { value: Shape; onChange: (s: Shape) => void }) {
+function ShapePicker({ value, onChange, roundLabel = "Redonda o taburete" }: { value: Shape; onChange: (s: Shape) => void; roundLabel?: string }) {
   return (
     <div className="mt-1 grid grid-cols-2 gap-2" role="radiogroup" aria-label="Forma">
       {(
         [
           ["SQUARE", "Cuadrada", "rounded-md"],
           ["RECTANGLE", "Rectangular", "rounded-sm scale-x-125"],
-          ["ROUND", "Redonda o taburete", "rounded-full"],
+          ["ROUND", roundLabel, "rounded-full"],
         ] as const
       ).map(([k, label, r]) => (
         <button key={k} type="button" role="radio" aria-checked={value === k} onClick={() => onChange(k)} className={`flex items-center gap-2 rounded-xl border-2 px-3 py-2.5 text-sm font-medium ${value === k ? "border-[var(--p-ink)]" : "border-[var(--p-line)]"}`}>
@@ -833,6 +856,62 @@ function ShapePicker({ value, onChange }: { value: Shape; onChange: (s: Shape) =
         </button>
       ))}
     </div>
+  );
+}
+
+function AddOneSheet({ kind, zone, tables, onClose, onAdd }: {
+  kind: "mesa" | "taburete";
+  zone: string;
+  tables: Table[];
+  onClose: () => void;
+  onAdd: (body: { name: string; zone: string; seats: number; shape: Shape }) => Promise<void>;
+}) {
+  const stool = kind === "taburete";
+  const [name, setName] = useState(() => nextTableName(tables.map((t) => t.name), stool));
+  const [seats, setSeats] = useState(4);
+  const [shape, setShape] = useState<Shape>("SQUARE");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const cleanName = name.trim().replace(/\s+/g, " ");
+  const duplicate = tables.some((t) => t.name.toLowerCase() === cleanName.toLowerCase());
+  return (
+    <Sheet title={stool ? "Añadir taburete" : "Añadir mesa"} onClose={onClose} footer={
+      <>
+        {(error || duplicate) && <p role="alert" className="mb-2 text-sm text-[var(--p-accent)]">{error || `Ya existe «${cleanName}» en este local.`}</p>}
+        <button type="button" disabled={busy || !cleanName || duplicate}
+          onClick={async () => {
+            setBusy(true);
+            setError("");
+            try {
+              await onAdd({ name: cleanName, zone, seats: stool ? 1 : seats, shape: stool ? "ROUND" : shape });
+            } catch (e) {
+              setError(e instanceof Error ? e.message : "No se pudo añadir");
+              setBusy(false);
+            }
+          }}
+          className="p-press w-full rounded-2xl bg-[var(--p-brand)] py-3.5 text-base font-semibold text-white disabled:opacity-50">
+          {busy ? "Añadiendo…" : `Añadir ${kind}${cleanName ? ` ${cleanName}` : ""}`}
+        </button>
+      </>
+    }>
+      <p className="mb-3 text-sm text-[var(--p-muted)]">Zona: <strong>{zone}</strong></p>
+      <label className="block text-[13px] font-medium text-[var(--p-muted)]">
+        Nombre o número
+        <input value={name} onChange={(e) => { setName(e.target.value); setError(""); }}
+          maxLength={20} autoFocus className={input} />
+      </label>
+      {stool ? <p className="mt-4 text-sm">1 plaza · Redondo</p> : (
+        <>
+          <div className="mt-4 flex items-center justify-between gap-3">
+            <span className="text-sm font-medium">Plazas</span>
+            <Stepper value={seats} min={1} max={30} onChange={setSeats} label="plazas" />
+          </div>
+          <p className="mt-4 text-[13px] font-medium text-[var(--p-muted)]">Forma</p>
+          <ShapePicker value={shape} onChange={setShape} roundLabel="Redonda" />
+        </>
+      )}
+      <p className="mt-3 text-xs text-[var(--p-muted)]">Después puedes arrastrar {stool ? "el taburete" : "la mesa"} a su sitio y guardar el plano.</p>
+    </Sheet>
   );
 }
 
@@ -1011,7 +1090,7 @@ function ZoneSheet({ zone, tables, onClose, onSave, onRemove }: { zone: string |
         <input value={name} onChange={(e) => setName(e.target.value.slice(0, 30))} onKeyDown={(e) => e.key === "Enter" && clean && clean !== zone && !busy && run(() => onSave(clean))} placeholder="Terraza, Salón, Barra, Planta alta…" className={input} autoFocus />
       </label>
       {zone && <p className="mt-3 text-xs text-[var(--p-muted)]">Sus mesas y su plano pasan al nombre nuevo.{tables > 0 && ` Para quitar la zona, quita antes sus ${tables} ${tables === 1 ? "mesa" : "mesas"} o pásalas a otra zona.`}</p>}
-      {!zone && <p className="mt-3 text-xs text-[var(--p-muted)]">Después crea sus mesas con «Crear mesas» o desde «Añadir mesas».</p>}
+      {!zone && <p className="mt-3 text-xs text-[var(--p-muted)]">Después puedes añadir mesas o taburetes desde el plano.</p>}
     </Sheet>
   );
 }
