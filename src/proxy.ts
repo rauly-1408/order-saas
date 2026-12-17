@@ -54,6 +54,9 @@ export async function proxy(req: NextRequest) {
       requestHeaders.set("x-estafeten-category", category ? segment : "");
       return NextResponse.rewrite(url, { request: { headers: requestHeaders } });
     }
+    if (segment && !segment.startsWith(`${ESTAFETEN_SEO.slug}/`)) {
+      return new NextResponse(null, { status: 404 });
+    }
   }
 
   const estafetenHome = `/admin/${ESTAFETEN_SEO.slug}/home`;
