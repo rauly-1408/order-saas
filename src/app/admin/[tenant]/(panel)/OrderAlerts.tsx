@@ -82,16 +82,20 @@ export default function OrderAlerts({ tenant, canManage }: { tenant: string; can
     };
   }, []);
 
+  const lastStockCheck = useRef(0);
+  useEffect(() => { lastStockCheck.current = 0; }, [tenant, canManage]);
   const poll = useCallback(async () => {
     try {
-      const res = await fetch(`/api/orders/${tenant}/pending`, { cache: "no-store", signal: AbortSignal.timeout(15000) });
+      const checkStock = canManage && Date.now() - lastStockCheck.current >= 60000;
+      const res = await fetch(`/api/orders/${tenant}/pending?stock=${checkStock ? "1" : "0"}`, { cache: "no-store", signal: AbortSignal.timeout(15000) });
       if (res.status === 401) {
         router.replace(`/admin/${tenant}/login`);
         return;
       }
       if (!res.ok) return false;
-      const { pending: list, cancelled = [], lowStock = [] } = (await res.json()) as { pending: Pending[]; cancelled?: Cancelled[]; lowStock?: LowStock[] };
-      if (canManage) {
+      const { pending: list, cancelled = [], lowStock } = (await res.json()) as { pending: Pending[]; cancelled?: Cancelled[]; lowStock?: LowStock[] };
+      if (canManage && lowStock) {
+        lastStockCheck.current = Date.now();
         const seen = seenStock(tenant);
         const fresh = lowStock.filter((i) => !seen.has(i.id));
         // Se mantiene el aviso abierto con lo que siga bajo (y lo nuevo que entre).
