@@ -64,7 +64,11 @@ export function Switch({ checked, onChange, label }: { checked: boolean; onChang
   );
 }
 
-export default function CartaClient({ tenant }: { tenant: string; embedded?: boolean }) {
+export default function CartaClient({ tenant, onEditOptions }: {
+  tenant: string;
+  embedded?: boolean;
+  onEditOptions?: (product: { id: string; name: string }) => void;
+}) {
   const cacheKey = `carta:${tenant}`;
   const [order, setOrder] = useState<{ ids: string[]; categoryId?: string } | null>(null);
   const [savingOrder, setSavingOrder] = useState(false);
@@ -681,6 +685,17 @@ export default function CartaClient({ tenant }: { tenant: string; embedded?: boo
                     <ImagePicker tenant={tenant} value={f.imageUrl} onChange={(url) => setF({ imageUrl: url })} />
                   </div>
                 </div>
+                {editing.product && onEditOptions && (
+                  <section className="rounded-xl border border-[var(--p-line)] p-3" aria-label="Opciones de este producto">
+                    <p className="text-sm font-semibold">Opciones del producto</p>
+                    <p className="mt-1 text-xs text-[var(--p-muted)]">Añade o quita opciones y ajusta sus suplementos, por ejemplo, los refrescos de una copa.</p>
+                    <button type="button" disabled={saving} onClick={() => {
+                      if (editing.product) onEditOptions({ id: editing.product.id, name: editing.product.name });
+                    }} className="mt-2 min-h-11 rounded-full bg-[var(--p-brand-soft)] px-4 text-sm font-semibold text-[var(--p-brand)] disabled:opacity-50">
+                      Editar opciones
+                    </button>
+                  </section>
+                )}
                 {/* ¿Dónde se vende? Local y web (con «En la carta») y cada carta delivery */}
                 <section aria-labelledby="donde">
                   <p id="donde" className="text-sm font-semibold">¿Dónde se vende?</p>

@@ -3,7 +3,7 @@
 import { useState } from "react";
 import CartaClient from "./CartaClient";
 import Combos from "./Combos";
-import Opciones from "./Opciones";
+import Opciones, { type OptionsProduct } from "./Opciones";
 import CartasDelivery from "./CartasDelivery";
 import Link from "next/link";
 import { useTabFromUrl } from "../useTabFromUrl";
@@ -14,7 +14,12 @@ const TAB_KEYS = ["productos", "opciones", "combos", "delivery"] as const;
 // Carta: productos sueltos, opciones (pan, extras…) y combos / menús a precio cerrado.
 export default function CartaTabs({ tenant }: { tenant: string }) {
   const [tab, setTab] = useState<(typeof TAB_KEYS)[number]>("productos");
-  useTabFromUrl(TAB_KEYS, setTab); // ?tab=opciones o un enlace de NORA
+  const [optionProduct, setOptionProduct] = useState<OptionsProduct | null>(null);
+  function openTab(next: (typeof TAB_KEYS)[number]) {
+    setOptionProduct(null);
+    setTab(next);
+  }
+  useTabFromUrl(TAB_KEYS, openTab); // ?tab=opciones o un enlace de NORA
   return (
     <div className="text-[var(--p-ink)]">
       <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Carta</h1>
@@ -35,7 +40,7 @@ export default function CartaTabs({ tenant }: { tenant: string }) {
             key={k}
             type="button"
             aria-pressed={tab === k}
-            onClick={() => setTab(k)}
+            onClick={() => openTab(k)}
             className={`${tab === k ? BTN.primary : BTN.secondary} min-h-12 w-full px-3 text-center text-[13px] leading-snug transition-colors duration-200 hover:brightness-[0.98] sm:w-auto sm:px-5 sm:text-sm`}
           >
             {l}
@@ -46,7 +51,21 @@ export default function CartaTabs({ tenant }: { tenant: string }) {
       <Link href={`/admin/${tenant}/configuracion/idiomas`} className="-mt-3 mb-3 inline-flex min-h-11 items-center text-xs font-medium text-[var(--p-brand)]">
         🌐 Carta en inglés → Configuración · Idiomas
       </Link>
-      {tab === "productos" ? <CartaClient tenant={tenant} embedded /> : tab === "opciones" ? <Opciones tenant={tenant} /> : tab === "combos" ? <Combos tenant={tenant} /> : <CartasDelivery tenant={tenant} />}
+      {(tab === "productos" || optionProduct) && (
+        <div hidden={tab !== "productos"}>
+          <CartaClient tenant={tenant} embedded onEditOptions={(product) => {
+            setOptionProduct(product);
+            setTab("opciones");
+          }} />
+        </div>
+      )}
+      {tab === "opciones" && (
+        <Opciones tenant={tenant} product={optionProduct ?? undefined}
+          onBackToProduct={optionProduct ? () => openTab("productos") : undefined}
+        />
+      )}
+      {tab === "combos" && <Combos tenant={tenant} />}
+      {tab === "delivery" && <CartasDelivery tenant={tenant} />}
     </div>
   );
 }

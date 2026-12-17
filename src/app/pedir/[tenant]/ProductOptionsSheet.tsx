@@ -237,7 +237,8 @@ export default function ProductOptionsSheet({ product, onClose, onAdd, lang = "e
             // defecto para que el pan y la guarnición sean lo primero que se ve.
             // El título es el nombre del grupo, editable por cada restaurante.
             if (!group.isRequired) {
-              const isOpen = !!open[group.id];
+              // Los refrescos de una copa se eligen al tomar la comanda, no son extras ocultos.
+              const isOpen = open[group.id] ?? (withNote && /^refresco-incluido(?:-\d+)?$/.test(group.code));
               const chosenOptions = group.options.filter((o) => chosen.includes(o.id));
               const extraCents = chosenOptions.reduce((acc, o) => acc + o.priceDeltaCents, 0);
               const prices = [...new Set(group.options.map((o) => o.priceDeltaCents))];
