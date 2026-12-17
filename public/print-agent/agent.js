@@ -161,7 +161,7 @@ function sendToUsbPrinter(name, data) {
 }
 
 async function api(path, init) {
-  const res = await fetch(URL_BASE + path, { ...init, headers: { Authorization: `Bearer ${TOKEN}`, "Content-Type": "application/json", ...(init && init.headers) } });
+  const res = await fetch(URL_BASE + path, { signal: AbortSignal.timeout(15000), ...init, headers: { Authorization: `Bearer ${TOKEN}`, "Content-Type": "application/json", ...(init && init.headers) } });
   if (res.status === 401) throw new Error("Token no válido: cópialo de nuevo desde Configuración → Impresoras");
   if (!res.ok) throw new Error(`La app respondió ${res.status}`);
   return res.json();
@@ -215,5 +215,13 @@ async function tick() {
 }
 
 log(`Agente de impresión en marcha → ${URL_BASE} (cada ${EVERY_MS / 1000} s). Ctrl+C para parar.`);
-tick();
-setInterval(tick, Math.max(1000, EVERY_MS));
+// Keep normal print latency; back off only when the server is unavailable.
+const normalDelay = Number.isFinite(EVERY_MS) ? Math.max(1000, EVERY_MS) : 2000;
+let failures = 0;
+async function schedule() {
+  await tick();
+  failures = lastError ? Math.min(failures + 1, 6) : 0;
+  const delay = failures ? Math.max(normalDelay, Math.min(60000, normalDelay * 2 ** failures)) : normalDelay;
+  setTimeout(schedule, delay + (failures ? Math.floor(Math.random() * 1000) : 0));
+}
+void schedule();
