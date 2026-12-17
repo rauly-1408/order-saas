@@ -10,7 +10,7 @@ import { applyQueue, isOffline, planKey } from "./offline";
 import SalaView from "./SalaView";
 import { nextTableName } from "./tableNaming";
 import { FIXTURE_FORMS, FIXTURE_NAMES, fixtureCorner, MONTECRISTO_ZONE, type FixtureForm } from "@/app/lib/floorPlanDesign";
-import { Sheet, Stepper, hhmm, post, type Fixture, type MapData, type Shape, type Table, type TableCombo } from "./shared";
+import { FixtureIcon, Sheet, Stepper, hhmm, post, type Fixture, type MapData, type Shape, type Table, type TableCombo } from "./shared";
 
 // Mesas: el plano de la sala por zonas (Interior, Terraza, Barra…). Libre en
 // blanco, ocupada en el color de la marca y «pide la cuenta» en ámbar. Tocar una
@@ -460,8 +460,8 @@ const FIXTURE_NEW: Record<Fixture["kind"], Omit<Fixture, "id">> = {
   BAR: { kind: "BAR", x: 30, y: 70, w: 35, h: 8, label: "Barra" },
   WALL: { kind: "WALL", x: 5, y: 50, w: 30, h: 1.5, label: "" },
   LABEL: { kind: "LABEL", x: 40, y: 90, w: 20, h: 6, label: "Texto" },
-  DOOR: { kind: "DOOR", x: 5, y: 60, w: 12, h: 8, label: "Puerta", form: "RECTANGLE" },
-  BATHROOM: { kind: "BATHROOM", x: 75, y: 5, w: 20, h: 12, label: "Baño", form: "RECTANGLE" },
+  DOOR: { kind: "DOOR", x: 5, y: 60, w: 12, h: 8, label: "Entrada", form: "ROUNDED" },
+  BATHROOM: { kind: "BATHROOM", x: 75, y: 5, w: 20, h: 12, label: "Baño", form: "ROUNDED" },
 };
 
 type Drag = { kind: "table" | "move" | "resize"; id: string; startX: number; startY: number; moved: boolean; orig?: Fixture };
@@ -497,7 +497,7 @@ function PlanEditor({ tables, fixtures, zone, storeId, api, onSaved, onTapTable,
     setFx((l) => [...l, f]);
     setMoved(true);
     setSelectedId(f.id);
-    setEditFx(f);
+    if (kind !== "DOOR" && kind !== "BATHROOM") setEditFx(f);
   }
 
   function move(e: React.PointerEvent) {
@@ -583,7 +583,10 @@ function PlanEditor({ tables, fixtures, zone, storeId, api, onSaved, onTapTable,
           + Texto
         </button>
         {(["DOOR", "BATHROOM"] as const).map(kind => <button key={kind} type="button" onClick={() => addFixture(kind)}
-          className="p-press rounded-full bg-[var(--p-surface)] px-4 py-2 text-sm font-semibold shadow-[0_1px_2px_rgba(0,0,0,0.05)]">+ {FIXTURE_NAMES[kind]}</button>)}
+          className="p-press inline-flex items-center gap-2 rounded-full bg-[var(--p-surface)] px-4 py-2 text-sm font-semibold shadow-[0_1px_2px_rgba(0,0,0,0.05)]">
+          <FixtureIcon kind={kind} className="size-4 text-sky-900" />
+          Añadir {FIXTURE_NAMES[kind].toLowerCase()}
+        </button>)}
         <button type="button" onClick={save} disabled={!dirty || saving} className="p-press ml-auto rounded-full bg-[var(--p-brand)] px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">
           {saving ? "Guardando…" : "Guardar plano"}
         </button>
@@ -629,7 +632,11 @@ function PlanEditor({ tables, fixtures, zone, storeId, api, onSaved, onTapTable,
             className={`absolute flex ${selectedId === f.id ? "z-10 outline outline-2 outline-offset-2 outline-[var(--p-brand)]" : ""} cursor-grab touch-none select-none items-center justify-center text-center text-[10px] font-semibold uppercase tracking-wide ring-2 ring-[var(--p-brand-soft)] sm:text-sm ${f.kind === "BAR" ? "rounded-md bg-[var(--p-brand)] opacity-75 text-white" : f.kind === "WALL" ? "rounded-sm bg-neutral-600" : f.kind === "DOOR" || f.kind === "BATHROOM" ? "rounded-md bg-sky-100 text-sky-900" : "rounded-md bg-black/[0.03] text-[var(--p-muted)]"}`}
           >
             {f.kind === "WALL" && <span aria-hidden className="absolute left-1/2 top-1/2 h-full min-h-9 w-full min-w-9 -translate-x-1/2 -translate-y-1/2" />}
-            {f.kind !== "WALL" && <span className={f.kind === "BAR" && isTall(f) ? "[writing-mode:vertical-rl]" : ""}>{f.label}</span>}
+            {f.kind === "DOOR" || f.kind === "BATHROOM" ? (
+              <FixtureIcon kind={f.kind} className="h-3/4 max-h-7 w-3/4 max-w-7" />
+            ) : f.kind !== "WALL" && (
+              <span className={f.kind === "BAR" && isTall(f) ? "[writing-mode:vertical-rl]" : ""}>{f.label}</span>
+            )}
             {selectedId === f.id && (
               <span
                 aria-hidden

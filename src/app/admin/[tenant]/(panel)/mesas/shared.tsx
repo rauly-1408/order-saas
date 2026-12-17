@@ -1,5 +1,6 @@
 "use client";
 
+import { DoorOpen, Toilet } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { STORE_VARS } from "../storeVars";
@@ -15,6 +16,11 @@ export type Table = { id: string; name: string; zone: string; seats: number; sha
 export type TableCombo = { id: string; tables: string[]; min: number; max: number; priority: number };
 export type { Fixture } from "@/app/lib/floorPlanDesign";
 import type { Fixture } from "@/app/lib/floorPlanDesign";
+export function FixtureIcon({ kind, className }: { kind: "DOOR" | "BATHROOM"; className: string }) {
+  const Icon = kind === "DOOR" ? DoorOpen : Toilet;
+  return <Icon aria-hidden="true" className={className} />;
+}
+
 export type MapData = { stores: { id: string; name: string }[]; storeId: string | null; canManage: boolean; canCharge?: boolean; sees: boolean; tables: Table[]; fixtures: Record<string, Fixture[]>; zones?: string[]; combos?: TableCombo[] };
 
 export type CuentaLine = { id: string; name: string; quantity: number; totalCents: number; discountCents: number; modifiers: string[]; note: string | null; courtesy?: boolean; ready?: boolean }; // ready: la cocina o la barra lo marcó listo
