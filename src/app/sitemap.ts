@@ -12,7 +12,10 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const host = (await headers()).get("host")?.split(":")[0].toLowerCase();
   const estafetenHost = new URL(ESTAFETEN_SEO.origin).hostname;
   const isEstafetenHost = host === estafetenHost || host === `www.${estafetenHost}`;
+  // La carta pública de EstáFetén tiene una URL fija. El sitemap sigue disponible si falla la base de datos.
+  if (isEstafetenHost) return [{ url: ESTAFETEN_CANONICAL }];
+
   // Sin el restaurante de demostración: es para enseñar NorApp, no para Google.
-  const tenants = await prisma.tenant.findMany({ where: { slug: isEstafetenHost ? ESTAFETEN_SEO.slug : { not: "demo" } }, select: { slug: true, updatedAt: true } });
+  const tenants = await prisma.tenant.findMany({ where: { slug: { not: "demo" } }, select: { slug: true, updatedAt: true } });
   return tenants.map((t) => ({ url: t.slug === ESTAFETEN_SEO.slug ? ESTAFETEN_CANONICAL : `${origin}/pedir/${t.slug}`, lastModified: t.updatedAt, changeFrequency: "daily" as const, priority: 1 }));
 }
