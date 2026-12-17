@@ -1,6 +1,7 @@
 "use client";
 import NoraSelect from "@/app/components/NoraSelect";
 
+import { ChevronDown, Plus } from "lucide-react";
 import { ask } from "@/app/lib/dialog";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import CuentaView from "./CuentaView";
@@ -566,33 +567,38 @@ function PlanEditor({ tables, fixtures, zone, storeId, api, onSaved, onTapTable,
 
   return (
     <div className="mt-4">
-      <p className="mb-3 text-sm text-[var(--p-muted)]">Añade una mesa o taburete a esta zona y arrástralo a su sitio. Para cambiarlo o quitarlo, selecciónalo y toca «Editar mesa».</p>
-      <div className="mb-3 flex flex-wrap items-center gap-2">
-        {([["mesa", "+ Añadir mesa"], ["taburete", "+ Añadir taburete"], ["lote", "Añadir varias mesas"]] as const).map(([mode, label]) => (
-          <button key={mode} type="button" onClick={() => onAdd(mode)} className={`p-press rounded-full px-4 py-2 text-sm font-semibold ${mode === "lote" ? "border border-[var(--p-line)] text-[var(--p-muted)]" : "bg-[var(--p-brand-soft)] text-[var(--p-brand)]"}`}>
-            {label}
-          </button>
-        ))}
-        <button type="button" onClick={() => addFixture("BAR")} className="p-press rounded-full bg-[var(--p-surface)] px-4 py-2 text-sm font-semibold shadow-[0_1px_2px_rgba(0,0,0,0.05)]">
-          + Mueble de barra
-        </button>
-        <button type="button" onClick={() => addFixture("WALL")} className="p-press rounded-full bg-[var(--p-surface)] px-4 py-2 text-sm font-semibold shadow-[0_1px_2px_rgba(0,0,0,0.05)]">
-          + Pared
-        </button>
-        <button type="button" onClick={() => addFixture("LABEL")} className="p-press rounded-full bg-[var(--p-surface)] px-4 py-2 text-sm font-semibold shadow-[0_1px_2px_rgba(0,0,0,0.05)]">
-          + Texto
-        </button>
-        {(["DOOR", "BATHROOM"] as const).map(kind => <button key={kind} type="button" onClick={() => addFixture(kind)}
-          className="p-press inline-flex items-center gap-2 rounded-full bg-[var(--p-surface)] px-4 py-2 text-sm font-semibold shadow-[0_1px_2px_rgba(0,0,0,0.05)]">
-          <FixtureIcon kind={kind} className="size-4 text-sky-900" />
-          Añadir {FIXTURE_NAMES[kind].toLowerCase()}
-        </button>)}
-        <button type="button" onClick={save} disabled={!dirty || saving} className="p-press ml-auto rounded-full bg-[var(--p-brand)] px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">
+      <div className="mb-3 flex flex-wrap items-center gap-2 rounded-2xl border border-[var(--p-line)] bg-[var(--p-surface)] p-2">
+        <details className="relative">
+          <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 whitespace-nowrap rounded-xl bg-[var(--p-brand-soft)] px-3 text-sm font-semibold text-[var(--p-brand)] [&::-webkit-details-marker]:hidden">
+            <Plus aria-hidden="true" size={16} />
+            Añadir al plano
+            <ChevronDown aria-hidden="true" size={14} />
+          </summary>
+          <div className="absolute left-0 top-full z-30 mt-1 grid w-52 rounded-xl border border-[var(--p-line)] bg-[var(--p-surface)] p-1 shadow-lg">
+            {([["mesa", "Mesa"], ["taburete", "Taburete"], ["lote", "Varias mesas"]] as const).map(([mode, label]) => (
+              <button key={mode} type="button" className="min-h-11 rounded-lg px-3 text-left text-sm hover:bg-[var(--p-bg)]" onClick={event => {
+                const menu = event.currentTarget.closest("details");
+                if (menu) menu.open = false;
+                onAdd(mode);
+              }}>{label}</button>
+            ))}
+            <div className="my-1 border-t border-[var(--p-line)]" />
+            {(["BAR", "WALL", "LABEL", "DOOR", "BATHROOM"] as const).map(kind => (
+              <button key={kind} type="button" className="flex min-h-11 items-center gap-2 rounded-lg px-3 text-left text-sm hover:bg-[var(--p-bg)]" onClick={event => {
+                const menu = event.currentTarget.closest("details");
+                if (menu) menu.open = false;
+                addFixture(kind);
+              }}>
+                {kind === "DOOR" || kind === "BATHROOM" ? <FixtureIcon kind={kind} className="size-4 text-sky-900" /> : null}
+                {kind === "BAR" ? "Mueble de barra" : FIXTURE_NAMES[kind]}
+              </button>
+            ))}
+          </div>
+        </details>
+        <button type="button" onClick={save} disabled={!dirty || saving} className="p-press ml-auto min-h-11 rounded-xl bg-[var(--p-brand)] px-3 text-sm font-semibold text-white disabled:opacity-50 sm:order-last">
           {saving ? "Guardando…" : "Guardar plano"}
         </button>
-      </div>
-      <div className="mb-3 flex min-h-14 flex-wrap items-center gap-2 rounded-xl border border-[var(--p-line)] bg-[var(--p-surface)] px-3 py-1.5">
-        <div className="min-w-[155px] flex-1">
+        <div className="min-w-0 basis-full sm:flex-1 sm:basis-40">
           <NoraSelect aria-label="Elemento del plano" value={selectedTable || selectedFixture ? selectedId : ""}
             onChange={event => setSelectedId(event.target.value || undefined)}
             className="rounded-xl bg-[var(--p-bg)] px-3 text-sm font-semibold">
@@ -662,8 +668,8 @@ function PlanEditor({ tables, fixtures, zone, storeId, api, onSaved, onTapTable,
               style={{ left: `${p.x}%`, top: `${p.y}%`, rotate: `${angle}deg` }}
               className={`absolute flex ${t.shape === "RECTANGLE" ? "aspect-[3/2] w-[12%] min-w-[60px] max-w-[130px]" : t.shape === "ROUND" && t.seats === 1 ? "aspect-square w-[4%] min-w-[25px] max-w-[52px]" : TILE} ${selectedId === t.id ? "z-10 outline outline-2 outline-offset-2 outline-[var(--p-brand)]" : ""} -translate-x-1/2 -translate-y-1/2 cursor-grab touch-none select-none flex-col items-center justify-center bg-white text-center shadow-[0_2px_8px_rgba(0,0,0,0.18)] ring-2 ring-[var(--p-brand)] active:cursor-grabbing ${t.shape === "ROUND" ? "rounded-full" : "rounded-xl"}`}
             >
-              <span style={{ rotate: `${-angle}deg` }}>
-                <span className="block text-sm font-semibold leading-none sm:text-base">{t.name}</span>
+              <span className="max-w-full px-1" style={{ rotate: `${-angle}deg` }}>
+                <span title={t.name} className="block truncate text-sm font-semibold leading-none sm:text-base">{t.name}</span>
                 {t.seats > 1 && <span className="mt-0.5 hidden text-[10px] text-[var(--p-muted)] sm:block">{t.seats} pax</span>}
               </span>
             </div>
