@@ -28,7 +28,16 @@ export default async function handle(req) {
     } catch { console.warn("sandbox upstream unavailable"); return 503; }
   }
   const status = await send("forward");
-  if (status === 200 && JSON.parse(new TextDecoder().decode(body)).event_type === "orders.notification")
-    waitUntil(send("replay"));
+  const replayEvent = process.env.UBER_SANDBOX_REPLAY_EVENT_ID;
+  if (status === 200 && replayEvent && process.env.VERCEL_ENV === "preview") {
+    try {
+      const event = JSON.parse(new TextDecoder().decode(body));
+      if (event.event_type === "orders.notification" && event.event_id === replayEvent) {
+        waitUntil(send("replay"));
+      }
+    } catch {
+      // The forward response remains authoritative.
+    }
+  }
   return reply(status);
 }

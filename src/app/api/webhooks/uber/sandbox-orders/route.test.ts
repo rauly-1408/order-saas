@@ -2,11 +2,12 @@ import { createHmac } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { POST } from "./route";
 
-const { findFirst, findUnique, findOrder, createOrder } = vi.hoisted(() => ({
-  findFirst: vi.fn(), findUnique: vi.fn(), findOrder: vi.fn(), createOrder: vi.fn(),
+const { findFirst, findUnique, findOrder, createOrder, executeRaw } = vi.hoisted(() => ({
+  findFirst: vi.fn(), findUnique: vi.fn(), findOrder: vi.fn(), createOrder: vi.fn(), executeRaw: vi.fn(),
 }));
 vi.mock("@/app/lib/prisma", () => ({
   prisma: {
+    $executeRaw: executeRaw,
     store: { findFirst, findUnique },
     order: { findUnique: findOrder },
   },
@@ -14,8 +15,8 @@ vi.mock("@/app/lib/prisma", () => ({
 vi.mock("@/app/lib/createOrder", () => ({ createOrderWithNumber: createOrder }));
 
 const id = "11111111-2222-4333-8444-555555555555";
-const uberStore = "sandbox-uber-store";
-const store = "sandbox-norapp-store";
+const uberStore = "e4aacad4-c83c-4a09-9458-dd0b41527a5b";
+const store = "norapp-uber-sandbox-store";
 const key = "test-fixture-signing-key-not-a-real-secret";
 const creds = { [store]: { UBER_EATS: { token: "fixture-token-this-is-not-a-real-token", printKitchen: false } } };
 const event = { event_type: "orders.notification", event_id: "fixture-fa228", resource_href: "https://api.uber.com/do-not-follow", meta: { user_id: uberStore, resource_id: id } };
@@ -38,7 +39,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   Object.entries({
     VERCEL_ENV: "preview", UBER_SANDBOX_INGEST_ENABLED: "1", UBER_SANDBOX_SIGNING_KEY: key,
-    UBER_SANDBOX_CLIENT_ID: "fixture-client", UBER_SANDBOX_CLIENT_SECRET: "fixture-api-secret",
+    UBER_SANDBOX_CLIENT_ID: "5iq9hzcnlqPsmXohah9vnzrrcF8xRE94", UBER_SANDBOX_CLIENT_SECRET: "fixture-api-secret",
     UBER_SANDBOX_UBER_STORE_ID: uberStore, UBER_SANDBOX_NORAPP_STORE_ID: store,
     UBER_SANDBOX_EXPECTED_DB_HOST: "staging-db.test", DATABASE_URL: "postgresql://test@staging-db.test/sandbox",
     MARKETPLACE_ORDER_CREDENTIALS: JSON.stringify(creds),
@@ -87,9 +88,8 @@ describe("Uber sandbox → Norapp's marketplace route", () => {
     expect(fetchMock).not.toHaveBeenCalled();
     expect(createOrder).not.toHaveBeenCalled();
   });
-  it("rejects a bad signature, a production event, and another Uber store", async () => {
+  it("rejects a bad signature and another Uber store", async () => {
     expect((await POST(request(event, "0".repeat(64)))).status).toBe(401);
-    expect((await POST(request(event, undefined, "production"))).status).toBe(401);
     expect((await POST(request({ ...event, meta: { ...event.meta, user_id: "different-store" } }))).status).toBe(403);
     expect(fetchMock).not.toHaveBeenCalled();
   });
@@ -123,26 +123,24 @@ it("rejects OAuth credentials as signing keys and rejects ambiguous signatures",
   expect(createOrder).toHaveBeenCalledTimes(1);
 });
 
-it("requires a signed, pinned store and matching sandbox API result for other environment labels", async () => {
-  const tenantStore = "e4aacad4-c83c-4a09-9458-dd0b41527a5b";
-  const local = "norapp-uber-sandbox-store";
-  const notice = { ...event, meta: { ...event.meta, user_id: tenantStore } };
-  const submit = (env: string, sig?: string) => POST(request(notice, sig, env));
-  expect((await submit("testing")).status).toBe(401);
-  vi.stubEnv("UBER_SANDBOX_CLIENT_ID", "5iq9hzcnlqPsmXohah9vnzrrcF8xRE94");
-  vi.stubEnv("UBER_SANDBOX_UBER_STORE_ID", tenantStore);
-  vi.stubEnv("UBER_SANDBOX_NORAPP_STORE_ID", local);
-  vi.stubEnv("MARKETPLACE_ORDER_CREDENTIALS", JSON.stringify({ [local]: creds[store] }));
-  for (const env of ["prod", "live", "sandbox,production", "unknown"]) {
-    expect((await submit(env)).status).toBe(401);
-  }
-  expect((await submit("production", "0".repeat(64))).status).toBe(401);
-  expect((await POST(request(event, undefined, "production"))).status).toBe(403);
-  expect(fetchMock).not.toHaveBeenCalled();
-  expect((await submit("production")).status).toBe(422);
-  expect(createOrder).not.toHaveBeenCalled();
-  fetchMock.mockResolvedValueOnce(Response.json({ access_token: "fixture-access-token" }))
-    .mockResolvedValueOnce(Response.json({ ...details(), store: { id: tenantStore } }));
-  expect((await submit("production")).status).toBe(200);
+it("ignores the unsigned environment label and checks order identity in sandbox", async () => {
+  expect((await POST(request(event, undefined, "production"))).status).toBe(200);
   expect(createOrder).toHaveBeenCalledTimes(1);
+  vi.stubEnv("UBER_SANDBOX_CLIENT_ID", "different-app");
+  expect((await POST(request())).status).toBe(404);
 });
+
+it.each(["store.provisioned", "store.deprovisioned", "store.menu_refresh_request", "store.status.changed"])(
+  "records signed %s once and acknowledges duplicate delivery", async (event_type) => {
+    const notice = { ...event, event_type, meta: { user_id: uberStore, resource_id: uberStore } };
+    executeRaw.mockResolvedValueOnce(1).mockResolvedValueOnce(0).mockRejectedValueOnce(new Error("unavailable"));
+    expect((await POST(request(notice, "0".repeat(64)))).status).toBe(401);
+    expect((await POST(request(notice, undefined, "production"))).status).toBe(200);
+    expect((await POST(request(notice))).status).toBe(200);
+    expect((await POST(request(notice))).status).toBe(503);
+    expect(executeRaw).toHaveBeenCalledTimes(3);
+    expect(executeRaw.mock.calls[0].slice(1)).toEqual([notice.event_id, event_type, uberStore]);
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(createOrder).not.toHaveBeenCalled();
+  },
+);
