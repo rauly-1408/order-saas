@@ -4,7 +4,7 @@ import { activePosGroup, type PosGroup } from "@/app/lib/posCategoryGroups";
 import PosGroupTabs from "../PosGroupTabs";
 import { BTN } from "@/app/admin/[tenant]/(panel)/buttons";
 import { ask } from "@/app/lib/dialog";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import ProductOptionsSheet, { NOTE_CHIPS, type SheetProduct } from "@/app/pedir/[tenant]/ProductOptionsSheet";
 import ComboSheet, { type ComboProduct } from "@/app/pedir/[tenant]/ComboSheet";
@@ -58,10 +58,6 @@ export default function RoundComposer({ tenant, orderId, opening, tableName, lab
   const [naming, setNaming] = useState(false);
   const [namingBusy, setNamingBusy] = useState(false);
   const portal = usePortal();
-  const productScroll = useRef<HTMLDivElement>(null);
-  function scrollProductsToTop() {
-    if (productScroll.current) productScroll.current.scrollTop = 0;
-  }
   const [categories, setCategories] = useState<Category[] | null>(menuCache?.tenant === tenant ? menuCache.cats : null);
   const [cat, setCat] = useState("");
   const [posGroupId, setPosGroupId] = useState("");
@@ -289,7 +285,7 @@ export default function RoundComposer({ tenant, orderId, opening, tableName, lab
           </button>
         )}
         <h2 className="hidden min-w-0 flex-1 truncate text-base font-semibold text-[var(--p-muted)] sm:block">Nueva ronda</h2>
-        <input value={query} onChange={(e) => { scrollProductsToTop(); setQuery(e.target.value); }} placeholder="Buscar producto…" aria-label="Buscar producto" className="ml-auto w-full min-w-0 rounded-full sm:max-w-sm border border-[var(--p-line)] bg-[var(--p-bg)] px-4 py-3 text-base outline-none focus:border-[var(--p-brand)]" />
+        <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Buscar producto…" aria-label="Buscar producto" className="ml-auto w-full min-w-0 rounded-full sm:max-w-sm border border-[var(--p-line)] bg-[var(--p-bg)] px-4 py-3 text-base outline-none focus:border-[var(--p-brand)]" />
       </header>
 
       <div className="flex min-h-0 flex-1">
@@ -297,10 +293,10 @@ export default function RoundComposer({ tenant, orderId, opening, tableName, lab
         <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
           {categories && !q && (
             <div className="shrink-0 bg-[var(--p-bg)] px-3 pt-3 pb-2 sm:px-5">
-              <PosGroupTabs groups={grouping.groups} activeId={grouping.activeId} onPick={(id) => { scrollProductsToTop(); setPosGroupId(id); setCat(""); }} />
+              <PosGroupTabs groups={grouping.groups} activeId={grouping.activeId} onPick={(id) => { setPosGroupId(id); setCat(""); }} />
               <nav className="flex flex-wrap gap-1.5 sm:gap-2" aria-label="Categorías">
                 {grouping.visible.map((c, i) => (
-                  <button key={c.id} type="button" onClick={() => { scrollProductsToTop(); setCat((current) => grouped && current === c.slug ? "" : c.slug); }} aria-pressed={c.slug === activeCategory?.slug} className={`p-press flex shrink-0 items-center gap-2 min-h-11 rounded-full px-3 text-sm font-semibold sm:px-5 sm:text-[15px] ${c.slug === activeCategory?.slug ? "bg-[var(--p-ink)] text-white" : "bg-[var(--p-surface)] shadow-[0_1px_2px_rgba(0,0,0,0.05)]"}`}>
+                  <button key={c.id} type="button" onClick={() => setCat((current) => grouped && current === c.slug ? "" : c.slug)} aria-pressed={c.slug === activeCategory?.slug} className={`p-press flex shrink-0 items-center gap-2 min-h-11 rounded-full px-3 text-sm font-semibold sm:px-5 sm:text-[15px] ${c.slug === activeCategory?.slug ? "bg-[var(--p-ink)] text-white" : "bg-[var(--p-surface)] shadow-[0_1px_2px_rgba(0,0,0,0.05)]"}`}>
                     <span aria-hidden className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: colorOf.get(c.products[0]?.id) ?? sectionColor(i) }} />
                     {c.name}
                   </button>
@@ -310,7 +306,7 @@ export default function RoundComposer({ tenant, orderId, opening, tableName, lab
           )}
           {/* Solo las tarjetas se desplazan; el recorte empieza debajo de los filtros. */}
           <div
-            ref={productScroll}
+            key={JSON.stringify([grouping.activeId, activeCategory?.id, q])}
             role="region"
             aria-label="Productos de la ronda"
             tabIndex={0}
