@@ -357,10 +357,16 @@ export default function SalaView({
           {list.map((t) => {
             const o = t.open!;
             const m = mins(o.openedAt, now);
+            const name = t.name.trim();
+            const characters = Array.from(name);
+            const badge = characters.length > 4 ? characters[0].toLocaleUpperCase("es") : name;
             return (
               <li key={t.id}>
                 <button type="button" onClick={() => tap(t)} className={`flex w-full items-center gap-3 px-4 py-2.5 text-left hover:bg-black/[0.025] ${selectedId === t.id ? "bg-[var(--p-brand-soft)]" : ""}`}>
-                  <span className={`flex h-10 w-10 shrink-0 items-center justify-center text-sm font-bold ${t.shape === "ROUND" ? "rounded-full" : "rounded-xl"} ${o.billRequested ? "bg-amber-300 text-amber-950" : "bg-[var(--p-brand)] text-white"}`}>{t.name}</span>
+                  <span aria-hidden="true" title={t.name} className={`flex size-10 shrink-0 items-center justify-center overflow-hidden px-1 font-bold ${badge.length === 4 ? "text-xs" : "text-sm"} ${t.shape === "ROUND" ? "rounded-full" : "rounded-xl"} ${o.billRequested ? "bg-amber-300 text-amber-950" : "bg-[var(--p-brand)] text-white"}`}>
+                    <span className="min-w-0 truncate">{badge}</span>
+                  </span>
+                  <span className="sr-only">Mesa {t.name}</span>
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-medium">
                       {!!o.joined?.length && <span className="font-semibold">+ {o.joined.join(" + ")} · </span>}
