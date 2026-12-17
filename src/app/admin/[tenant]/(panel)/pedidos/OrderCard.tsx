@@ -124,7 +124,7 @@ export default function OrderCard({ order, perms = ALL_PERMS, estimates, now, bu
           {order.source && SOURCE_LABEL[order.source] && (
             <>
               <span aria-hidden>·</span>
-              <span className="whitespace-nowrap">{SOURCE_LABEL[order.source]}{order.marketplaceOrderId && ` · ${order.marketplaceOrderId}`}</span>
+              <span className="min-w-0 max-w-full wrap-anywhere">{SOURCE_LABEL[order.source]}{order.marketplaceOrderId && ` · ${order.marketplaceOrderId}`}</span>
             </>
           )}
           {order.status === "DELIVERING" && (
