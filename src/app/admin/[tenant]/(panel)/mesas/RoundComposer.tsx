@@ -1,5 +1,7 @@
 "use client";
 
+import { activePosGroup, type PosGroup } from "@/app/lib/posCategoryGroups";
+import PosGroupTabs from "../PosGroupTabs";
 import { BTN } from "@/app/admin/[tenant]/(panel)/buttons";
 import { ask } from "@/app/lib/dialog";
 import { useEffect, useMemo, useState } from "react";
@@ -20,7 +22,7 @@ import { loadLocal, saveLocal, sendOrQueue } from "../outbox";
 // Ver docs/MESAS.md
 
 type Product = { id: string; name: string; description: string; basePriceCents: number; imageUrl?: string | null; modifierGroups: MenuModifierGroup[]; isCombo?: boolean; comboSlots?: ComboSlotDef[] };
-type Category = { id: string; slug: string; name: string; products: Product[] };
+type Category = { id: string; slug: string; name: string; products: Product[]; posGroup?: PosGroup };
 type Line = {
   key: string;
   productId: string | null; // null = producto libre
@@ -57,7 +59,8 @@ export default function RoundComposer({ tenant, orderId, opening, tableName, lab
   const [namingBusy, setNamingBusy] = useState(false);
   const portal = usePortal();
   const [categories, setCategories] = useState<Category[] | null>(menuCache?.tenant === tenant ? menuCache.cats : null);
-  const [cat, setCat] = useState(categories?.[0]?.slug ?? "");
+  const [cat, setCat] = useState("");
+  const [posGroupId, setPosGroupId] = useState("");
   const [query, setQuery] = useState("");
   const [lines, setLines] = useState<Line[]>([]);
   const [optionsFor, setOptionsFor] = useState<Product | null>(null);
@@ -71,9 +74,8 @@ export default function RoundComposer({ tenant, orderId, opening, tableName, lab
   const [pad, setPad] = useState<{ i: number; mode: "qty" | "price" } | null>(null); // teclado de cantidad o precio
 
   useEffect(() => {
-    if (categories) return;
     let alive = true;
-    fetch(`/api/menu/${tenant}`, { cache: "no-store" })
+    fetch(`/api/menu/${tenant}?pos=1`, { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error("No se pudo cargar la carta"))))
       .then((d) => {
         if (!alive) return;
@@ -81,28 +83,31 @@ export default function RoundComposer({ tenant, orderId, opening, tableName, lab
         const cats = ((d.categories ?? []) as Category[]).filter((c) => c.products.length > 0); // sin categorías vacías
         menuCache = { tenant, cats };
         setCategories(cats);
-        setCat(cats[0]?.slug ?? "");
       })
       .catch((e) => {
         if (!alive) return;
         const saved = loadLocal<Category[]>(`menu:${tenant}`)?.filter((c) => c.products.length > 0);
         if (saved) {
           setCategories(saved);
-          setCat(saved[0]?.slug ?? "");
         } else setError(e instanceof Error ? e.message : "No se pudo cargar la carta");
       });
     return () => {
       alive = false;
     };
-  }, [tenant, categories]);
+  }, [tenant]);
 
   const catalog = useMemo(() => new Map<string, ChoiceProduct>((categories ?? []).flatMap((c) => c.products.filter((p) => !p.isCombo).map((p) => [p.id, { id: p.id, name: p.name, modifierGroups: p.modifierGroups }]))), [categories]);
   const q = query.trim().toLowerCase();
+  const grouped = categories?.some((c) => c.posGroup) ?? false;
+  const grouping = useMemo(() => grouped
+    ? activePosGroup(categories ?? [], posGroupId)
+    : { groups: [], activeId: "", visible: categories ?? [] }, [categories, grouped, posGroupId]);
+  const activeCategory = grouping.visible.find((c) => c.slug === cat) ?? (!grouped ? grouping.visible[0] : undefined);
   const shown = useMemo(() => {
     if (!categories) return [];
     if (q) return categories.flatMap((c) => c.products.filter((p) => p.name.toLowerCase().includes(q)));
-    return categories.find((c) => c.slug === cat)?.products ?? [];
-  }, [categories, cat, q]);
+    return activeCategory?.products ?? grouping.visible.flatMap((c) => c.products);
+  }, [categories, activeCategory, grouping.visible, q]);
 
   const count = lines.reduce((a, l) => a + l.quantity, 0);
   const total = lines.reduce((a, l) => a + lineTotal(l), 0);
@@ -287,14 +292,18 @@ export default function RoundComposer({ tenant, orderId, opening, tableName, lab
         {/* Carta */}
         <div className="min-h-0 flex-1 overflow-y-auto px-3 pt-3 pb-36 sm:px-5 lg:pb-6">
           {categories && !q && (
-            <nav className="flex flex-wrap gap-1.5 pb-1 sm:gap-2" aria-label="Categorías">
-              {categories.map((c, i) => (
-                <button key={c.id} type="button" onClick={() => setCat(c.slug)} aria-pressed={c.slug === cat} className={`p-press flex shrink-0 items-center gap-2 rounded-full px-5 py-3 text-[15px] font-semibold ${c.slug === cat ? "bg-[var(--p-ink)] text-white" : "bg-[var(--p-surface)] shadow-[0_1px_2px_rgba(0,0,0,0.05)]"}`}>
-                  <span aria-hidden className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: sectionColor(i) }} />
-                  {c.name}
-                </button>
-              ))}
-            </nav>
+            <div className="sticky top-0 z-10 bg-[var(--p-bg)] pb-2">
+              <PosGroupTabs groups={grouping.groups} activeId={grouping.activeId} onPick={(id) => { setPosGroupId(id); setCat(""); }} />
+              <nav className="flex flex-wrap gap-1.5 sm:gap-2" aria-label="Categorías">
+                {grouped && <button type="button" onClick={() => setCat("")} aria-pressed={!activeCategory} className={`p-press min-h-11 rounded-full px-4 text-sm font-semibold ${!activeCategory ? "bg-[var(--p-ink)] text-white" : "bg-[var(--p-surface)]"}`}>Todas</button>}
+                {grouping.visible.map((c, i) => (
+                  <button key={c.id} type="button" onClick={() => setCat(c.slug)} aria-pressed={c.slug === activeCategory?.slug} className={`p-press flex shrink-0 items-center gap-2 rounded-full px-5 py-3 text-[15px] font-semibold ${c.slug === activeCategory?.slug ? "bg-[var(--p-ink)] text-white" : "bg-[var(--p-surface)] shadow-[0_1px_2px_rgba(0,0,0,0.05)]"}`}>
+                    <span aria-hidden className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: colorOf.get(c.products[0]?.id) ?? sectionColor(i) }} />
+                    {c.name}
+                  </button>
+                ))}
+              </nav>
+            </div>
           )}
           {!categories ? (
             <p className="py-10 text-center text-sm text-[var(--p-muted)]">{error || "Cargando la carta…"}</p>
