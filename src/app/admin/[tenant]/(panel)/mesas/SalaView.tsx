@@ -84,6 +84,11 @@ function TableTile({ t, now, selected, dimmed, compact = false, onTap }: { t: Ta
   const m = o ? mins(o.openedAt, now) : 0;
   const round = t.shape === "ROUND";
   const externalName = compact && t.name.length > 5;
+  const occupiedSize = compact && o && t.shape !== "RECTANGLE"
+    ? round
+      ? t.seats === 1 ? "@max-[34rem]/floor:min-w-8!" : "@max-[34rem]/floor:min-w-10!"
+      : "@max-[34rem]/floor:min-w-12!"
+    : "";
   const joined = Boolean(o?.joinedTo); // junta a otra mesa: los datos van en la principal
   const surface = !o ? (t.reservation ? "bg-blue-50 text-blue-900 ring-2 ring-blue-400" : "bg-white text-[var(--p-ink)] ring-1 ring-black/10") : o.billRequested ? "bg-amber-300 text-amber-950 ring-2 ring-amber-500" : "bg-[var(--p-brand)] text-white";
   return (
@@ -94,19 +99,19 @@ function TableTile({ t, now, selected, dimmed, compact = false, onTap }: { t: Ta
       title={t.name}
       aria-label={`Mesa ${t.name}${o?.label ? ` (${o.label})` : ""}${o?.joinedTo ? `, junta con la mesa ${o.joinedTo}` : ""}: ${o ? `${o.billRequested ? "pide la cuenta" : "ocupada"}, ${o.guests ?? "?"} comensales, ${m} minutos, ${euros(o.totalCents)}` : `libre, ${t.seats} plazas${t.reservation ? `, reservada a las ${hhmm(t.reservation.at)} para ${t.reservation.name}` : ""}`}`}
       style={{ left: `${t.posX}%`, top: `${t.posY}%` }}
-      className={`p-press absolute ${t.shape === "RECTANGLE" ? "aspect-[3/2]" : "aspect-square"} -translate-x-1/2 -translate-y-1/2 transition-opacity ${round && t.seats === 1 ? "w-[4%] min-w-[25px] max-w-[52px]" : t.shape === "RECTANGLE" ? "w-[12%] min-w-[65px] max-w-[145px]" : compact ? (round ? "min-h-0 w-[min(7%,calc(var(--floor-height,600px)*0.12))] min-w-7 max-w-[80px]" : "min-h-0 w-[min(10%,calc(var(--floor-height,600px)*0.16))] min-w-8 max-w-[120px]") : round ? "w-[7%] min-w-[44px] max-w-[80px]" : "w-[10%] min-w-[56px] max-w-[120px]"} ${dimmed ? "opacity-30" : ""}`}
+      className={`p-press absolute ${t.shape === "RECTANGLE" ? "aspect-[3/2]" : "aspect-square"} -translate-x-1/2 -translate-y-1/2 transition-opacity ${round && t.seats === 1 ? "w-[4%] min-w-[25px] max-w-[52px]" : t.shape === "RECTANGLE" ? "w-[12%] min-w-[65px] max-w-[145px]" : compact ? (round ? "min-h-0 w-[min(7%,calc(var(--floor-height,600px)*0.12))] min-w-7 max-w-[80px]" : "min-h-0 w-[min(10%,calc(var(--floor-height,600px)*0.16))] min-w-8 max-w-[120px]") : round ? "w-[7%] min-w-[44px] max-w-[80px]" : "w-[10%] min-w-[56px] max-w-[120px]"} ${occupiedSize} ${dimmed ? "opacity-30" : ""}`}
     >
       {!round && <span className="pointer-events-none absolute inset-0" style={{ rotate: `${t.rotation ?? 0}deg` }}>
         {chairSlots(t.seats).map((c, i) => <Chair key={i} side={c.side} at={c.at} busy={Boolean(o)} />)}
       </span>}
       <span
         style={{ rotate: round ? undefined : `${t.rotation ?? 0}deg` }}
-        className={`absolute flex flex-col items-center justify-center overflow-hidden text-center shadow-[0_3px_10px_-3px_rgba(0,0,0,0.3)] ${round ? "inset-0 rounded-full" : "inset-[15%] rounded-xl"} ${surface} ${selected ? "outline outline-[3px] outline-offset-2 outline-[var(--p-ink)]" : ""}`}
+        className={`absolute flex flex-col items-center justify-center overflow-hidden text-center shadow-[0_3px_10px_-3px_rgba(0,0,0,0.3)] ${round ? "inset-0 rounded-full" : "inset-[15%] rounded-xl"} ${surface} ${compact && o && !round ? "@max-[34rem]/floor:inset-[7%]" : ""} ${selected ? "outline outline-[3px] outline-offset-2 outline-[var(--p-ink)]" : ""}`}
       >
         <span className="flex min-w-0 max-w-full flex-col items-center px-0.5" style={{ rotate: round ? undefined : `${-(t.rotation ?? 0)}deg` }}>
-        <span className={`max-w-full truncate text-[13px] font-bold leading-none sm:text-base ${externalName ? "hidden @min-[34rem]/floor:block" : ""}`}>{t.name}</span>
+        <span className={`max-w-full truncate text-[13px] font-bold leading-none sm:text-base ${compact && o ? "@max-[34rem]/floor:text-sm" : ""} ${externalName ? "hidden @min-[34rem]/floor:block" : ""}`}>{t.name}</span>
         {o ? (
-          !joined && <span className="mt-0.5 flex items-center gap-0.5 text-[9px] font-semibold leading-none opacity-90 sm:text-[11px]">
+          !joined && <span className={`mt-0.5 flex items-center gap-0.5 text-[9px] font-semibold leading-none opacity-90 sm:text-[11px] ${compact ? "@max-[34rem]/floor:text-[11px]" : ""}`}>
             <PersonIcon />
             {o.guests ?? "?"}
           </span>
@@ -129,7 +134,7 @@ function TableTile({ t, now, selected, dimmed, compact = false, onTap }: { t: Ta
         <span className={`absolute -bottom-2 left-1/2 z-10 max-w-[140%] -translate-x-1/2 truncate rounded-full bg-[var(--p-ink)] px-1.5 py-0.5 text-[9px] font-semibold leading-none text-white shadow sm:text-[10px] ${externalName ? "hidden @min-[34rem]/floor:block" : ""}`}>{o.label}</span>
       )}
       {o && !joined && (
-        <span className={`absolute -top-1 left-1/2 z-10 -translate-x-1/2 whitespace-nowrap rounded-full px-1.5 py-0.5 text-[9px] font-bold tabular-nums leading-none shadow sm:text-[10px] ${timeTone(m)}`}>{m < 60 ? `${m}′` : `${Math.floor(m / 60)}h${String(m % 60).padStart(2, "0")}`}</span>
+        <span className={`absolute -top-1 left-1/2 z-10 -translate-x-1/2 whitespace-nowrap rounded-full px-1.5 py-0.5 text-[9px] font-bold tabular-nums leading-none shadow sm:text-[10px] ${compact ? "@max-[34rem]/floor:bottom-full @max-[34rem]/floor:top-auto @max-[34rem]/floor:mb-0.5 @max-[34rem]/floor:text-[11px]" : ""} ${timeTone(m)}`}>{m < 60 ? `${m}′` : `${Math.floor(m / 60)}h${String(m % 60).padStart(2, "0")}`}</span>
       )}
       {o?.waiter && !round && !joined && (
         <span title={o.waiter} className="absolute -bottom-1 -right-1 z-10 flex h-5 min-w-5 items-center justify-center rounded-full bg-[var(--p-ink)] px-1 text-[9px] font-bold text-white shadow ring-2 ring-white">
