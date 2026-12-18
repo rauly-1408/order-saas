@@ -103,9 +103,9 @@ function TableTile({ t, now, selected, dimmed, compact = false, onTap }: { t: Ta
         className={`absolute flex flex-col items-center justify-center overflow-hidden text-center shadow-[0_3px_10px_-3px_rgba(0,0,0,0.3)] ${round ? "inset-0 rounded-full" : "inset-[15%] rounded-xl"} ${surface} ${compact && o && !round ? "@max-[34rem]/floor:inset-[7%]" : ""} ${selected ? "outline outline-[3px] outline-offset-2 outline-[var(--p-ink)]" : ""}`}
       >
         <span className="flex min-w-0 max-w-full flex-col items-center px-0.5" style={{ rotate: round ? undefined : `${-(t.rotation ?? 0)}deg` }}>
-        <span className={`max-w-full truncate text-[13px] font-bold leading-none sm:text-base ${compact && o ? "@max-[34rem]/floor:text-sm" : ""} ${externalName ? "hidden @min-[34rem]/floor:block" : ""}`}>{t.name}</span>
+        <span className={`max-w-full truncate leading-none sm:text-base ${o ? "text-[10px] font-medium sm:font-bold" : "text-[13px] font-bold"} ${externalName ? "hidden @min-[34rem]/floor:block" : ""}`}>{t.name}</span>
         {o ? (
-          !joined && <span className={`mt-0.5 flex items-center gap-0.5 text-[9px] font-semibold leading-none opacity-90 sm:text-[11px] ${o.label ? "max-sm:hidden" : ""} ${compact ? "@max-[34rem]/floor:text-[11px]" : ""}`}>
+          !joined && <span className="mt-0.5 flex items-center gap-0.5 text-[11px] font-semibold leading-none sm:opacity-90">
             <PersonIcon />
             {o.guests ?? "?"}
           </span>
