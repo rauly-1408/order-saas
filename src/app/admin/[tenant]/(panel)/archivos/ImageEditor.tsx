@@ -1,7 +1,8 @@
 "use client";
+import NoraChevron from "@/app/components/NoraChevron";
 
 import AnchoredMenu from "@/app/components/AnchoredMenu";
-import { ArrowLeft, ChevronDown, CircleAlert, Crop, Download, FlipHorizontal, FlipVertical, Lock, LockOpen, Maximize2, Redo2, Undo2, RotateCcw, RotateCw, Save } from "lucide-react";
+import { ArrowLeft, CircleAlert, Crop, Download, FlipHorizontal, FlipVertical, Lock, LockOpen, Maximize2, Redo2, Undo2, RotateCcw, RotateCw, Save } from "lucide-react";
 import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
 import { MAX_IMAGE_SIDE, type MediaItem } from "@/app/lib/media";
 
@@ -234,7 +235,7 @@ export default function ImageEditor({ image, details, references, actions, onMet
                   <span className="hidden sm:inline">Guardar</span>
                 </button>
                 <button ref={saveTrigger} type="button" aria-expanded={saveMenu} disabled={saving || metadataBusy || !source} onClick={() => setSaveMenu(open => !open)} className={`${button} min-w-11 rounded-l-none bg-white px-2 text-slate-900`} aria-label="Opciones de guardado">
-                  <ChevronDown size={16} aria-hidden />
+                  <NoraChevron />
                 </button>
                 {saveMenu && (
                   <AnchoredMenu anchor={saveTrigger} width={176} align="end" onClose={() => setSaveMenu(false)} className="!border-white/15 !bg-[#232a2e] !text-white">
@@ -312,7 +313,7 @@ export default function ImageEditor({ image, details, references, actions, onMet
           </section>
           <details name="herramienta-imagen" className="group rounded-xl border border-white/15 bg-[#232a2e]">
             <summary className="flex min-h-12 cursor-pointer list-none items-center gap-2 px-4 text-sm font-semibold [&::-webkit-details-marker]:hidden">
-              <Crop size={16} aria-hidden /> Recortar y transformar <ChevronDown size={16} aria-hidden className="ml-auto group-open:rotate-180" />
+              <Crop size={16} aria-hidden /> Recortar y transformar <NoraChevron className="ml-auto group-open:rotate-180" />
             </summary>
             <fieldset disabled={saving || !source} className="space-y-4 border-t border-white/15 p-4">
               <p className="text-xs text-white/70">{canPan ? "Arrastra la imagen para ajustar el encuadre." : "Acerca la imagen para tener margen y moverla."}</p>
@@ -355,7 +356,7 @@ export default function ImageEditor({ image, details, references, actions, onMet
           </details>
           <details name="herramienta-imagen" className="group rounded-xl border border-white/15 bg-[#232a2e]">
             <summary className="flex min-h-12 cursor-pointer list-none items-center gap-2 px-4 text-sm font-semibold [&::-webkit-details-marker]:hidden">
-              <Maximize2 size={16} aria-hidden /> Cambiar tamaño <ChevronDown size={16} aria-hidden className="ml-auto group-open:rotate-180" />
+              <Maximize2 size={16} aria-hidden /> Cambiar tamaño <NoraChevron className="ml-auto group-open:rotate-180" />
             </summary>
             <div className="space-y-3 border-t border-white/15 p-4">
               <p className="text-xs text-white/70">Desbloquea la proporción para cambiar el encuadre. Después de aplicar, arrastra la foto para ajustarlo.</p>

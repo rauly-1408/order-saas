@@ -1,4 +1,5 @@
 "use client";
+import NoraChevron from "@/app/components/NoraChevron";
 
 import { MARKETPLACE_SOURCES } from "@/app/lib/marketplaceSources";
 import NoraSelect from "@/app/components/NoraSelect";
@@ -418,7 +419,7 @@ export default function CajaPanel({ tenant, canSeeTakings, newOrder }: { tenant:
         <details key={cash.storeId} className="group mt-4 rounded-2xl border border-[var(--p-line)] bg-[var(--p-surface)]">
           <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-sm font-semibold [&::-webkit-details-marker]:hidden">
             Gestionar cajas
-            <svg aria-hidden="true" viewBox="0 0 16 16" fill="none" className="size-4 shrink-0 transition-transform group-open:rotate-180"><path d="m4 6 4 4 4-4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" /></svg>
+            <NoraChevron className="transition-transform group-open:rotate-180" />
           </summary>
           <div className="border-t border-[var(--p-line)] p-4">
             <h2 className="text-sm font-semibold">Añadir otra caja</h2>
@@ -544,7 +545,7 @@ export default function CajaPanel({ tenant, canSeeTakings, newOrder }: { tenant:
                 return (
                   <li key={o.id} className={`rounded-2xl bg-[var(--p-surface)] px-3 text-sm shadow-[0_1px_2px_rgba(0,0,0,0.05)] ring-1 ring-black/[0.04] ${isOpen ? "pb-3" : ""}`}>
                     <button type="button" onClick={() => toggle(o)} aria-expanded={isOpen} className={`flex min-h-14 w-full items-center gap-3 py-2 text-left ${cancelled ? "opacity-60" : ""}`}>
-                      <span aria-hidden className={`text-[var(--p-muted)] transition-transform ${isOpen ? "rotate-90" : ""}`}>›</span>
+                      <span aria-hidden className={`text-[var(--p-muted)] transition-transform ${isOpen ? "rotate-90" : ""}`}><NoraChevron className="-rotate-90" /></span>
                       <span className="min-w-0 flex-1">
                         <span className="block truncate">
                           <span className="font-bold">#{o.orderNumber}</span> <span className="font-medium">{o.customerName}</span>
@@ -679,13 +680,13 @@ export default function CajaPanel({ tenant, canSeeTakings, newOrder }: { tenant:
               {key === "from" ? "Desde" : "Hasta"}
               <input type="date" className={HISTORY_DATE} value={historyQuery[key]} onChange={(event) => { setHistoryPage(1); setHistoryQuery({ ...historyQuery, [key]: event.target.value }); }} />
             </label>)}
-            <label className={HISTORY_FILTER_LABEL}>Local<NoraSelect chevronIcon className={SELECT} value={historyQuery.store} onChange={(event) => { setHistoryPage(1); setHistoryQuery({ ...historyQuery, store: event.target.value, register: "" }); }}>
+            <label className={HISTORY_FILTER_LABEL}>Local<NoraSelect className={SELECT} value={historyQuery.store} onChange={(event) => { setHistoryPage(1); setHistoryQuery({ ...historyQuery, store: event.target.value, register: "" }); }}>
               <option value="">Locales disponibles</option>{history?.stores.map((store) => <option key={store.id} value={store.id}>{store.name}</option>)}
             </NoraSelect></label>
-            <label className={HISTORY_FILTER_LABEL}>Caja<NoraSelect chevronIcon className={SELECT} value={historyQuery.register} onChange={(event) => { setHistoryPage(1); setHistoryQuery({ ...historyQuery, register: event.target.value }); }}>
+            <label className={HISTORY_FILTER_LABEL}>Caja<NoraSelect className={SELECT} value={historyQuery.register} onChange={(event) => { setHistoryPage(1); setHistoryQuery({ ...historyQuery, register: event.target.value }); }}>
               <option value="">Todas</option><option value="main">Principal</option>{history?.registers.filter((register) => !historyQuery.store || register.storeId === historyQuery.store).map((register) => <option key={register.id} value={register.id}>{register.name}</option>)}
             </NoraSelect></label>
-            <label className={HISTORY_FILTER_LABEL}>Empleado<NoraSelect chevronIcon className={SELECT} value={historyQuery.employee} onChange={(event) => { setHistoryPage(1); setHistoryQuery({ ...historyQuery, employee: event.target.value }); }}>
+            <label className={HISTORY_FILTER_LABEL}>Empleado<NoraSelect className={SELECT} value={historyQuery.employee} onChange={(event) => { setHistoryPage(1); setHistoryQuery({ ...historyQuery, employee: event.target.value }); }}>
               <option value="">Todos</option>{history?.employees.map((employee) => <option key={employee.id} value={employee.id}>{employee.name}</option>)}
             </NoraSelect></label>
             <a className="self-end rounded-xl bg-black/[0.05] px-3 py-3 text-center text-sm font-semibold" href={`${historyApi}&format=csv`}>Exportar CSV</a>
@@ -853,7 +854,7 @@ function ClosingCard({ c, activityUrl, open, onToggle, onPrint, onPrintHere, onP
   return (
     <li id={`cierre-${c.id}`} className={`rounded-2xl bg-[var(--p-surface)] px-3 text-sm max-sm:px-2 shadow-[0_1px_2px_rgba(0,0,0,0.05)] ring-1 ring-black/[0.04] ${open ? "pb-3 max-sm:pb-2" : ""}`}>
       <button type="button" onClick={onToggle} aria-expanded={open} className="no-print flex min-h-14 w-full items-center gap-3 py-3 text-left">
-        <span aria-hidden className={`text-[var(--p-muted)] transition-transform ${open ? "rotate-90" : ""}`}>›</span>
+        <span aria-hidden className={`text-[var(--p-muted)] transition-transform ${open ? "rotate-90" : ""}`}><NoraChevron className="-rotate-90" /></span>
         <span className="min-w-0 flex-1">
           <span className="block truncate font-semibold first-letter:uppercase">{dayLabel(c.closedAt)}</span>
           <span className="mt-0.5 block break-words text-xs leading-relaxed text-[var(--p-muted)]">

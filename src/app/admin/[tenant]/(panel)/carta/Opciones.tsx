@@ -1,4 +1,5 @@
 "use client";
+import NoraChevron from "@/app/components/NoraChevron";
 
 import { ask } from "@/app/lib/dialog";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -299,7 +300,7 @@ export default function Opciones({ tenant, product, onBackToProduct }: {
                         <span className="text-xs text-[var(--p-muted)]">
                           {on}/{ids.length}
                         </span>
-                        <span aria-hidden className="text-[var(--p-muted)] transition-transform group-open/cat:rotate-90">›</span>
+                        <span aria-hidden className="text-[var(--p-muted)] transition-transform group-open/cat:rotate-90"><NoraChevron className="-rotate-90" /></span>
                       </summary>
                       <ul className="grid gap-x-3 px-3 pb-3 sm:grid-cols-2">
                         {c.products.map((p) => (

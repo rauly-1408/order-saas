@@ -1,6 +1,7 @@
 "use client";
+import NoraChevron from "@/app/components/NoraChevron";
 
-import { ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import Link from "next/link";
 import { usePrintPreview } from "../PrintPreview";
 import { useRouter } from "next/navigation";
@@ -304,7 +305,7 @@ export default function FacturasClient({ tenant, initialOrder, initialTicket, in
                   >
                     {[10, 20, 30, 40, 50].map(size => <option key={size} value={size}>{size}</option>)}
                   </select>
-                  <ChevronDown aria-hidden="true" size={16} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[var(--p-brand)]" />
+                  <NoraChevron className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[var(--p-brand)]" />
                 </span>
               </label>
               {(history.length > 0 || selecting) && <button type="button" onClick={() => { setSelecting(v => !v); setSelected([]); }} className="min-h-11 font-semibold text-[var(--p-ink)]">{selecting ? "Cancelar selección" : "Seleccionar"}</button>}

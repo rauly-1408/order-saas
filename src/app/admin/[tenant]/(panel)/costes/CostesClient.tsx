@@ -1,4 +1,5 @@
 "use client";
+import NoraChevron from "@/app/components/NoraChevron";
 
 import AnchoredMenu from "@/app/components/AnchoredMenu";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -64,7 +65,7 @@ function MobileCostNavigation({ tab, onChange }: { tab: TabKey; onChange: (tab: 
       <button ref={trigger} type="button" aria-expanded={open} aria-controls="costes-mobile-nav" onClick={() => setOpen(v => !v)} className="flex min-h-[64px] w-full items-center gap-3 rounded-2xl border border-[var(--p-line)] bg-[var(--p-surface)] p-3 text-left shadow-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--p-brand)]">
         <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--p-brand-soft)] text-[var(--p-brand)]"><SectionIcon tab={tab}/></span>
         <span className="min-w-0 flex-1"><span className="block text-xs text-[var(--p-muted)]">{group?.label}</span><span className="block text-base font-semibold">{TABS.find(t => t.key === tab)?.label}</span></span>
-        <svg aria-hidden="true" className={`mr-1 transition-transform ${open ? "rotate-180" : ""}`} width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="m6 9 6 6 6-6" strokeLinecap="round" strokeLinejoin="round"/></svg>
+        <NoraChevron className={`mr-1 transition-transform ${open ? "rotate-180" : ""}`} />
       </button>
       {open && <AnchoredMenu anchor={trigger} id="costes-mobile-nav" aria-label="Secciones de costes" onClose={() => setOpen(false)} className="p-2 md:hidden">
         {COST_GROUPS.map(g => <section key={g.label} className="border-b border-[var(--p-line)] px-1 pb-2 pt-2 last:border-0 last:pb-0">

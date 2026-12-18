@@ -1,7 +1,8 @@
 "use client";
+import NoraChevron from "@/app/components/NoraChevron";
 import NoraSelect from "@/app/components/NoraSelect";
 
-import { ChevronDown, Plus } from "lucide-react";
+import { Plus } from "lucide-react";
 import { ask } from "@/app/lib/dialog";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import CuentaView from "./CuentaView";
@@ -572,7 +573,7 @@ function PlanEditor({ tables, fixtures, zone, storeId, api, onSaved, onTapTable,
           <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 whitespace-nowrap rounded-xl bg-[var(--p-brand-soft)] px-3 text-sm font-semibold text-[var(--p-brand)] [&::-webkit-details-marker]:hidden">
             <Plus aria-hidden="true" size={16} />
             Añadir al plano
-            <ChevronDown aria-hidden="true" size={14} />
+            <NoraChevron />
           </summary>
           <div className="absolute left-0 top-full z-30 mt-1 grid w-52 rounded-xl border border-[var(--p-line)] bg-[var(--p-surface)] p-1 shadow-lg">
             {([["mesa", "Mesa"], ["taburete", "Taburete"], ["lote", "Varias mesas"]] as const).map(([mode, label]) => (
@@ -755,11 +756,14 @@ function FixtureSheet({ f, onClose, onSave, onRemove }: { f: Fixture; onClose: (
         </div>
         <label className="block text-sm font-medium">
           Forma
-          <select aria-label="Forma del elemento" value={draft.form ?? "ROUNDED"}
-            onChange={(e) => setDraft(current => ({ ...current, form: e.target.value as FixtureForm }))}
-            className="mt-1 block min-h-11 w-full rounded-xl border border-[var(--p-line)] bg-[var(--p-surface)] px-3">
-            {FIXTURE_FORMS.map(form => <option key={form} value={form}>{form === "RECTANGLE" ? "Rectangular" : form === "OVAL" ? "Ovalada" : "Bordes redondeados"}</option>)}
-          </select>
+          <span className="relative block">
+            <select aria-label="Forma del elemento" value={draft.form ?? "ROUNDED"}
+              onChange={(e) => setDraft(current => ({ ...current, form: e.target.value as FixtureForm }))}
+              className="mt-1 block min-h-11 w-full appearance-none rounded-xl border border-[var(--p-line)] bg-[var(--p-surface)] pl-3 pr-9">
+              {FIXTURE_FORMS.map(form => <option key={form} value={form}>{form === "RECTANGLE" ? "Rectangular" : form === "OVAL" ? "Ovalada" : "Bordes redondeados"}</option>)}
+            </select>
+            <NoraChevron className="absolute right-3 top-1/2 -translate-y-1/2" />
+          </span>
         </label>
       </div>
       {f.kind !== "WALL" && (

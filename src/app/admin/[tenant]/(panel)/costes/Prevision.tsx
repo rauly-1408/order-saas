@@ -1,6 +1,7 @@
 "use client";
+import NoraChevron from "@/app/components/NoraChevron";
 
-import { ChevronDown } from "lucide-react";
+
 import { useEffect, useMemo, useState } from "react";
 import { shortfall, sumForecasts, type Forecast } from "@/app/lib/forecast";
 import { formatQty, type Ingredient, type Overview } from "./types";
@@ -88,7 +89,7 @@ export default function Prevision({ data, api, onOrder }: Props) {
             <label className={`relative flex min-h-12 min-w-0 cursor-pointer flex-col items-center justify-center rounded-xl border px-0.5 py-1.5 text-center focus-within:ring-2 focus-within:ring-[var(--p-brand)] @min-[40rem]:hidden ${extraDay ? "border-[var(--p-brand)] bg-[var(--p-brand-soft)] text-[var(--p-brand)]" : "border-[var(--p-line)] text-[var(--p-ink)]"}`}>
               <span aria-hidden className="flex items-center justify-center gap-0.5 whitespace-nowrap text-[11px] font-semibold">
                 {extraDay ? cap(dateLabel(extraDay.ymd, { weekday: "short" })) : "Más días"}
-                <ChevronDown size={11} className="shrink-0" />
+                <NoraChevron className="shrink-0" />
               </span>
               {extraDay && <span aria-hidden className="text-[11px] text-[var(--p-muted)]">{dateLabel(extraDay.ymd, { day: "numeric", month: "short" })}</span>}
               <select aria-label="Más días de previsión" value={extraDay ? String(sel) : ""} onChange={(event) => setSel(Number(event.target.value))}
@@ -241,7 +242,7 @@ function Needs({
         <>
           <button type="button" aria-expanded={showRest} onClick={() => setShowRest(!showRest)} className="p-press mt-2 flex min-h-11 w-full items-center justify-between px-4 text-left text-sm font-semibold text-[var(--p-brand)]">
             {showRest ? "Ocultar el resto" : `Ver los otros ${rest.length} ingredientes`}
-            <span aria-hidden className={`transition-transform duration-200 ${showRest ? "rotate-90" : ""}`}>›</span>
+            <span aria-hidden className={`transition-transform duration-200 ${showRest ? "rotate-90" : ""}`}><NoraChevron className="-rotate-90" /></span>
           </button>
           {showRest && <NeedList title="Tienes o no controlas el stock" rows={rest} />}
         </>

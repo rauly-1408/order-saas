@@ -97,7 +97,7 @@ export default function Facturacion({ tenant }: { tenant: string }) {
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <label className="block min-w-0 text-sm">
             Entorno
-            <NoraSelect chevronIcon aria-label="Entorno" value={cfg.environment} onChange={(e) => set({ environment: e.target.value as Cfg["environment"] })} className={`${input} max-w-full`}>
+            <NoraSelect aria-label="Entorno" value={cfg.environment} onChange={(e) => set({ environment: e.target.value as Cfg["environment"] })} className={`${input} max-w-full`}>
               <option value="PRUEBAS">Pruebas</option>
               <option value="PRODUCCION">Producción</option>
             </NoraSelect>

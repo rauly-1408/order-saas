@@ -1,4 +1,5 @@
 "use client";
+import NoraChevron from "@/app/components/NoraChevron";
 
 import { useCallback, useEffect, useState } from "react";
 
@@ -51,7 +52,7 @@ export default function LendCaja({ tenant }: { tenant: string }) {
   return (
     <section aria-label="Dejar la caja" className="mt-4 rounded-3xl bg-[var(--p-surface)] p-5 ring-1 ring-[var(--p-line)] shadow-[0_1px_2px_rgba(0,0,0,0.04)] lg:p-6">
       <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} className="flex min-h-12 w-full items-center gap-3 text-left">
-        <span aria-hidden className={`text-[var(--p-muted)] transition-transform ${open ? "rotate-90" : ""}`}>›</span>
+        <span aria-hidden className={`text-[var(--p-muted)] transition-transform ${open ? "rotate-90" : ""}`}><NoraChevron className="-rotate-90" /></span>
         <span className="min-w-0 flex-1">
           <span className="block text-lg font-semibold">Dejar la caja a otra persona</span>
           <span className="block text-sm text-[var(--p-muted)]">

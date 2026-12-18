@@ -1,4 +1,5 @@
 "use client";
+import NoraChevron from "@/app/components/NoraChevron";
 
 import { useMemo, useState } from "react";
 import { margin } from "@/app/lib/costs";
@@ -165,7 +166,7 @@ function RiseRow({
         </span>
         {r.dishes.length > 0 && (
           <span aria-hidden className={`text-[var(--p-faint)] transition-transform duration-200 ${open ? "rotate-90" : ""}`}>
-            ›
+            <NoraChevron className="-rotate-90" />
           </span>
         )}
       </button>
@@ -284,9 +285,7 @@ function InformeAlergenos({ data, onGoToRecipes }: { data: Overview; onGoToRecip
                   {noData ? <> · <span className="text-amber-700">{noData} sin datos</span></> : null}
                 </span>
               </span>
-              <svg viewBox="0 0 20 20" className={`h-4 w-4 shrink-0 text-[var(--p-faint)] transition-transform ${isOpen ? "rotate-90" : ""}`} aria-hidden>
-                <path d="M7 4l6 6-6 6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-              </svg>
+              <NoraChevron className={`text-[var(--p-faint)] transition-transform ${isOpen ? "" : "-rotate-90"}`} />
             </button>
             {isOpen && (
             <ul className="divide-y divide-[var(--p-line)] border-t border-[var(--p-line)] bg-[var(--p-bg)]">

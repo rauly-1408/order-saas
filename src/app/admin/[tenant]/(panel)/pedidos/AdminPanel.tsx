@@ -1,4 +1,5 @@
 "use client";
+import NoraChevron from "@/app/components/NoraChevron";
 import NoraSelect from "@/app/components/NoraSelect";
 
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -501,7 +502,7 @@ export default function AdminPanel({ tenant, perms = ALL_PERMS, newOrder = null 
 
           {tableRounds.some(r => r.status === "SERVED") && <details className="mt-5 rounded-2xl bg-[var(--p-surface)] shadow-[0_1px_2px_rgba(0,0,0,0.04)] [&[open]]:pb-3 sm:[&[open]]:pb-4"><summary className="cursor-pointer px-5 py-4 text-[15px] font-semibold">Rondas servidas · {tableRounds.filter(r => r.status === "SERVED").length}</summary><ul className="mx-3 space-y-2 rounded-2xl bg-[var(--p-bg)] p-2 sm:mx-4 sm:p-3">{tableRounds.filter(r => r.status === "SERVED").map(r => <li key={r.id} className="rounded-2xl bg-[var(--p-surface)] px-3 text-sm shadow-[0_1px_2px_rgba(0,0,0,0.05)] ring-1 ring-black/[0.04]"><details className="group open:pb-3">
                 <summary className="flex min-h-14 w-full cursor-pointer list-none items-center gap-3 py-2 text-left">
-                  <span aria-hidden className="text-[var(--p-muted)] transition-transform group-open:rotate-90">›</span>
+                  <span aria-hidden className="text-[var(--p-muted)] transition-transform group-open:rotate-90"><NoraChevron className="-rotate-90" /></span>
                   <span className="min-w-0 flex-1"><span className="block truncate"><span className="font-bold">{r.orderNumber != null ? "#" + r.orderNumber : ""}</span> <span className="font-medium">Mesa {r.tableName}</span></span><span className="block truncate text-xs text-[var(--p-muted)]">Ronda {r.round} · {new Date(r.servedAt ?? r.createdAt).toLocaleTimeString("es-ES",{hour:"2-digit",minute:"2-digit"})}</span></span>
                   <span className="flex shrink-0 flex-col items-end gap-1"><span className="font-semibold tabular-nums">{toEuros(r.totalCents)}</span><span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700">Servido</span></span>
                 </summary>
@@ -522,7 +523,7 @@ export default function AdminPanel({ tenant, perms = ALL_PERMS, newOrder = null 
                   <li key={o.id} className={`rounded-2xl bg-[var(--p-surface)] px-3 text-sm shadow-[0_1px_2px_rgba(0,0,0,0.05)] ring-1 ring-black/[0.04] ${openHist === o.id ? "pb-3" : ""}`}>
                     {/* Nombre y hora arriba; de dónde viene y cómo, debajo; importe y estado a la derecha. Nada cortado. */}
                     <button type="button" onClick={() => setOpenHist(openHist === o.id ? null : o.id)} aria-expanded={openHist === o.id} className={`flex min-h-14 w-full items-center gap-3 py-2 text-left ${o.status === "CANCELLED" ? "opacity-60" : ""}`}>
-                      <span aria-hidden className={`text-[var(--p-muted)] transition-transform ${openHist === o.id ? "rotate-90" : ""}`}>›</span>
+                      <span aria-hidden className={`text-[var(--p-muted)] transition-transform ${openHist === o.id ? "rotate-90" : ""}`}><NoraChevron className="-rotate-90" /></span>
                       <span className="min-w-0 flex-1">
                         <span className="block truncate">
                           <span className="font-bold">{orderLabel(o)}</span> <span className="font-medium">{o.customerName}</span>

@@ -1,4 +1,5 @@
 "use client";
+import NoraChevron from "@/app/components/NoraChevron";
 import { uniqueProducts } from "@/app/lib/productCategoryOrder";
 import { defaultPosGroup, resolvePosGroup, type PosGrouping } from "@/app/lib/posCategoryGroups";
 import { ActionMenu } from "@/app/components/AnchoredMenu";
@@ -585,7 +586,7 @@ export default function CartaClient({ tenant, onEditOptions }: {
                     className="flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-xl py-1 text-left sm:min-h-0 sm:gap-3 sm:pr-2"
                   >
                     <span aria-hidden className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-black/[0.05] text-lg leading-none text-[var(--p-muted)] transition-transform duration-150 group-hover/cat:bg-black/[0.08] ${isCollapsed ? "" : "rotate-90"}`}>
-                      ›
+                      <NoraChevron className="-rotate-90" />
                     </span>
                     <h2 className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-[15px] font-semibold">
                       <span className="min-w-0 [overflow-wrap:anywhere]">{g.name}</span>
@@ -612,7 +613,7 @@ export default function CartaClient({ tenant, onEditOptions }: {
                 )}
                 {currentGroup && grouping && !order && renaming?.id !== g.id && (
                   <span className="max-w-28 shrink-0 sm:max-w-44">
-                    <NoraSelect chevronIcon aria-label={`Cambiar grupo de ${g.name}`} value={currentGroup.id} disabled={groupBusy}
+                    <NoraSelect aria-label={`Cambiar grupo de ${g.name}`} value={currentGroup.id} disabled={groupBusy}
                       onChange={event => {
                         const groupId = event.target.value;
                         if (groupId !== currentGroup.id) void assignGroup(g.id, groupId);

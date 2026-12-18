@@ -1,4 +1,5 @@
 "use client";
+import NoraChevron from "@/app/components/NoraChevron";
 
 import Image from "next/image";
 import Link from "next/link";
@@ -208,7 +209,7 @@ export default function CartasDelivery({ tenant }: { tenant: string }) {
           return (
             <section key={c.id} className="overflow-hidden rounded-2xl bg-[var(--p-surface)] shadow-[0_1px_2px_rgba(0,0,0,0.04)]">
               <button type="button" aria-expanded={isOpen} onClick={() => setOpenCats((o) => { const n = new Set(o); if (n.has(c.id)) n.delete(c.id); else n.add(c.id); return n; })} className="flex min-h-14 w-full items-center gap-3 px-4 text-left">
-                <span aria-hidden className={`text-[var(--p-muted)] transition-transform ${isOpen ? "rotate-90" : ""}`}>›</span>
+                <span aria-hidden className={`text-[var(--p-muted)] transition-transform ${isOpen ? "rotate-90" : ""}`}><NoraChevron className="-rotate-90" /></span>
                 <span className="flex-1 font-semibold">{c.name}</span>
                 <span className="text-xs text-[var(--p-muted)]">{sold} de {c.products.length} se venden</span>
               </button>
