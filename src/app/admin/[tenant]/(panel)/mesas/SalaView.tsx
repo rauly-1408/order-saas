@@ -112,9 +112,6 @@ function TableTile({ t, now, selected, dimmed, compact = false, onTap }: { t: Ta
         ) : (
           !round && <span className={`mt-0.5 whitespace-nowrap text-[9px] leading-none text-[var(--p-faint)] sm:text-[11px] ${compact ? "hidden @min-[34rem]/floor:block" : ""}`}>{t.seats} pax</span>
         )}
-        {o?.label && !joined && (
-          <span className="mt-0.5 block max-w-full truncate text-[9px] font-semibold leading-tight sm:hidden">{o.label}</span>
-        )}
         </span>
       </span>
       {externalName && (
@@ -128,7 +125,7 @@ function TableTile({ t, now, selected, dimmed, compact = false, onTap }: { t: Ta
       {o?.joinedTo ? (
         <span className={`absolute -bottom-2 left-1/2 z-10 max-w-[140%] -translate-x-1/2 truncate whitespace-nowrap rounded-full bg-[var(--p-ink)] px-1.5 py-0.5 text-[9px] font-semibold leading-none text-white shadow sm:text-[10px] ${hideOnCompactFloor}`}>con {o.joinedTo}</span>
       ) : o?.label && (
-        <span className={`absolute -bottom-2 left-1/2 z-10 max-w-[140%] -translate-x-1/2 truncate rounded-full bg-[var(--p-ink)] px-1.5 py-0.5 text-[9px] font-semibold leading-none text-white shadow sm:text-[10px] ${hideOnCompactFloor}`}>{o.label}</span>
+        <span className={`pointer-events-none absolute -bottom-2 left-1/2 z-10 w-max max-w-[140%] -translate-x-1/2 truncate rounded-full bg-[var(--p-ink)] px-1.5 py-0.5 text-[9px] font-semibold leading-tight text-white shadow max-sm:bottom-auto max-sm:top-full max-sm:max-w-full sm:text-[10px] ${externalName && (t.posY ?? 0) <= 85 ? "max-sm:mt-5" : "max-sm:mt-0.5"}`}>{o.label}</span>
       )}
       {o && !joined && (
         <span className={`absolute -top-1 left-1/2 z-10 -translate-x-1/2 whitespace-nowrap rounded-full px-1.5 py-0.5 text-[9px] font-bold tabular-nums leading-none shadow sm:text-[10px] max-sm:bottom-full max-sm:top-auto max-sm:mb-0.5 ${timeTone(m)}`}>{m < 60 ? `${m}′` : `${Math.floor(m / 60)}h${String(m % 60).padStart(2, "0")}`}</span>
