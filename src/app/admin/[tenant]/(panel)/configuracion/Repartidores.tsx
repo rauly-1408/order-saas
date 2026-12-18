@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { Plus } from "lucide-react";
+import { useCallback, useEffect, useId, useState } from "react";
 import { toast } from "./ui";
 
 type Rider = {
@@ -26,12 +27,15 @@ function BikeIcon({ className = "h-6 w-6" }: { className?: string }) {
 }
 
 const inputClass = "w-full rounded-xl border border-[var(--p-line)] bg-[var(--p-surface)] px-3 py-2.5 text-sm text-[var(--p-ink)] outline-none focus:border-[var(--p-brand)]";
+const addButtonClass = "p-press inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full bg-[var(--p-brand)] px-4 py-2 text-sm font-semibold text-white sm:w-auto";
 const buttonClass = "p-press inline-flex h-9 items-center justify-center rounded-xl border border-[var(--p-line)] bg-[var(--p-surface)] px-3 text-sm font-medium disabled:opacity-50";
 
 export default function Repartidores({ tenant }: { tenant: string }) {
+  const titleId = useId();
   const api = `/api/admin/${tenant}/repartidores`;
   const [riders, setRiders] = useState<Rider[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
   const [saving, setSaving] = useState(false);
   const [formOpen, setFormOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -40,13 +44,15 @@ export default function Repartidores({ tenant }: { tenant: string }) {
   const [generatingCode, setGeneratingCode] = useState<string | null>(null);
 
   const load = useCallback(async () => {
+    setLoading(true);
+    setLoadError(false);
     try {
       const res = await fetch(api, { cache: "no-store" });
       const json = (await res.json().catch(() => ({}))) as { couriers?: Rider[]; error?: string };
       if (!res.ok) throw new Error(json.error ?? "No se pudieron cargar los repartidores");
       setRiders(Array.isArray(json.couriers) ? json.couriers : []);
-    } catch (error) {
-      toast(error instanceof Error ? error.message : "No se pudieron cargar los repartidores", false);
+    } catch {
+      setLoadError(true);
     } finally {
       setLoading(false);
     }
@@ -130,21 +136,26 @@ export default function Repartidores({ tenant }: { tenant: string }) {
   const activeCount = riders.filter((r) => r.active).length;
 
   return (
-    <section className="rounded-xl border border-[var(--p-line)] bg-[var(--p-surface)] px-4 py-6 md:col-span-2 md:gap-6 md:p-6">
-      <div className="flex items-start justify-between gap-4">
-        <div className="flex min-w-0 flex-1 flex-col gap-2">
-          <div className="flex items-center gap-2">
-            <BikeIcon />
-            <h3 className="text-sm font-bold leading-[22px] text-[var(--p-ink)] md:text-xl md:font-semibold md:leading-[26px] md:tracking-tight">Repartidores</h3>
-            {!loading && <span className="rounded-full bg-[var(--p-brand-soft)] px-2 py-0.5 text-xs font-medium text-[var(--p-brand-strong)]">{activeCount} activos</span>}
+    <section aria-labelledby={titleId} className="rounded-2xl border border-[var(--p-line)] bg-[var(--p-surface)] p-4 md:col-span-2 md:p-6">
+      <header className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <h3 id={titleId} className="text-lg font-semibold leading-6 text-[var(--p-ink)]">Repartidores</h3>
+            {!loading && !loadError && riders.length > 0 && (
+              <span className={`shrink-0 whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-medium tabular-nums ${activeCount ? "bg-[var(--p-brand-soft)] text-[var(--p-brand-strong)]" : "bg-[var(--p-bg)] text-[var(--p-muted)]"}`}>
+                {activeCount} {activeCount === 1 ? "activo" : "activos"}
+              </span>
+            )}
           </div>
-          <p className="text-sm text-[var(--p-muted)]">Gestiona las personas que realizan las entregas a domicilio de tu comercio.</p>
+          <p className="mt-1 text-sm text-[var(--p-muted)]">Gestiona tu equipo de reparto a domicilio.</p>
         </div>
-        <button type="button" onClick={startCreate} className="p-press inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-xl border border-[var(--p-line)] bg-[var(--p-surface)] px-4 py-2 text-sm font-medium shadow-sm">
-          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className="h-4 w-4" aria-hidden="true"><path d="M5 12h14" /><path d="M12 5v14" /></svg>
-          Agregar repartidor
-        </button>
-      </div>
+        {!loading && !loadError && riders.length > 0 && !formOpen && (
+          <button type="button" onClick={startCreate} className={`${addButtonClass} shrink-0`}>
+            <Plus aria-hidden="true" size={16} className="shrink-0" />
+            Añadir repartidor
+          </button>
+        )}
+      </header>
 
       {formOpen && (
         <div className="mt-5 rounded-xl border border-[var(--p-line)] bg-[var(--p-bg)] p-4">
@@ -167,16 +178,32 @@ export default function Repartidores({ tenant }: { tenant: string }) {
         </div>
       )}
 
-      <div className="mt-5">
+      <div className={formOpen && !riders.length ? "" : "mt-4"}>
         {loading ? (
-          <p className="py-8 text-center text-sm text-[var(--p-muted)]">Cargando repartidores…</p>
-        ) : riders.length === 0 ? (
-          <div className="flex flex-col items-center gap-2 py-8 text-center">
-            <div className="text-[var(--p-muted)]"><BikeIcon className="h-8 w-8" /></div>
-            <p className="text-sm font-semibold leading-5 text-[var(--p-ink)]">Aún no hay repartidores</p>
-            <p className="max-w-[17.5rem] text-sm font-normal leading-[1.375rem] text-[var(--p-muted)]">Agrega tus repartidores para asignarles pedidos a domicilio e imprimir sus códigos de acceso.</p>
-            <button type="button" onClick={startCreate} className={`${buttonClass} mt-2`}>Agregar el primero</button>
+          <p role="status" className="rounded-xl bg-[var(--p-bg)] p-3 text-sm text-[var(--p-muted)]">Cargando repartidores…</p>
+        ) : loadError ? (
+          <div className="flex flex-wrap items-center gap-3 rounded-xl bg-[var(--p-bg)] p-3">
+            <p role="alert" className="text-sm text-[var(--p-ink)]">No se pudieron cargar los repartidores.</p>
+            <button type="button" onClick={() => void load()} className={buttonClass}>Reintentar</button>
           </div>
+        ) : riders.length === 0 ? (
+          formOpen ? null : (
+            <div className="grid gap-3 rounded-xl bg-[var(--p-bg)] p-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:p-4">
+              <div className="flex items-start gap-3">
+                <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-[var(--p-brand-soft)] text-[var(--p-brand)]">
+                  <BikeIcon className="size-5" />
+                </span>
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold text-[var(--p-ink)]">Aún no hay repartidores</p>
+                  <p className="mt-0.5 text-sm text-[var(--p-muted)]">Añade uno para asignarle pedidos y darle un código de acceso.</p>
+                </div>
+              </div>
+              <button type="button" onClick={startCreate} className={addButtonClass}>
+                <Plus aria-hidden="true" size={16} className="shrink-0" />
+                Añadir repartidor
+              </button>
+            </div>
+          )
         ) : (
           <ul className="divide-y divide-[var(--p-line)]">
             {riders.map((rider) => (
@@ -200,10 +227,11 @@ export default function Repartidores({ tenant }: { tenant: string }) {
         )}
       </div>
 
-      <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-[var(--p-line)] pt-4">
-        <p className="text-xs text-[var(--p-muted)]">Los repartidores inactivos se conservan en el historial y pueden reactivarse.</p>
-        <span className="text-xs text-[var(--p-muted)]">Genera un código individual para cada repartidor activo.</span>
-      </div>
+      {!loading && !loadError && riders.length > 0 && (
+        <p className="mt-2 border-t border-[var(--p-line)] pt-3 text-xs text-[var(--p-muted)]">
+          Los repartidores inactivos se conservan en el historial y pueden reactivarse.
+        </p>
+      )}
 
       {accessCode && (
         <div className="fixed inset-0 z-[100] grid place-items-center bg-black/50 p-4" role="dialog" aria-modal="true" aria-labelledby="rider-code-title">
