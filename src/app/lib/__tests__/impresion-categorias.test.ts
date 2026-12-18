@@ -33,6 +33,11 @@ const lines = [
 ];
 
 describe("Impresión · comandas por categoría", () => {
+  it("conserva categorías importadas con identificadores de más de 40 caracteres", () => {
+    const categories = ["mc-carta-category-cafes-y-bebidas-calientes"];
+    const config = { printing: { printers: [{ name: "Barra", host: "POS-80", port: 0, roles: ["kitchen"], categories }] } };
+    expect(readPrinting(config).printers[0]?.categories).toEqual(categories);
+  });
   it("sin categorías, la impresora lo recibe todo", () => {
     expect(linesForPrinter(lines, printer(null), cats)).toHaveLength(4);
   });

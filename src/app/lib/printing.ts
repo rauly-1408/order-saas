@@ -96,7 +96,7 @@ export function parsePrinter(raw: unknown): Printer | null {
 
 function parseCategories(raw: unknown): string[] | null {
   if (!Array.isArray(raw)) return null;
-  const ids = [...new Set(raw.filter((x): x is string => typeof x === "string" && /^[a-z0-9_-]{1,40}$/i.test(x)))].slice(0, 100);
+  const ids = [...new Set(raw.filter((x): x is string => typeof x === "string" && /^[a-z0-9_-]{1,100}$/i.test(x)))].slice(0, 100);
   return ids.length ? ids : null; // ninguna marcada = todo
 }
 
