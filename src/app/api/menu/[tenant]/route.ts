@@ -3,7 +3,7 @@ import { rateLimit } from "@/app/lib/rateLimit";
 import { loadMenu } from "@/app/lib/menu";
 import { prisma } from "@/app/lib/prisma";
 import { shopStoreId, storeLang } from "@/app/lib/storeLang";
-import { DEFAULT_POS_GROUPS, readPosGrouping, resolvePosGroup } from "@/app/lib/posCategoryGroups";
+import { readPosGrouping, resolvePosGroup } from "@/app/lib/posCategoryGroups";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -28,15 +28,10 @@ export async function GET(req: NextRequest) {
     }
     if (url.searchParams.get("pos") === "1") {
       const grouping = readPosGrouping(tenant?.settings);
-      // Montecristo estrena la navegación. Los demás locales mantienen su
-      // TPV hasta que configuren sus categorías o creen un grupo.
-      const customizedGroups = grouping.groups.some((group, index) => group.name !== DEFAULT_POS_GROUPS[index]?.name);
-      if (tenantSlug === "montecristo" || customizedGroups || Object.keys(grouping.assignments).length) {
-        return NextResponse.json({
-          ...menu,
-          categories: menu.categories.map((category) => ({ ...category, posGroup: resolvePosGroup(category, grouping) })),
-        });
-      }
+      return NextResponse.json({
+        ...menu,
+        categories: menu.categories.map((category) => ({ ...category, posGroup: resolvePosGroup(category, grouping) })),
+      });
     }
     return NextResponse.json(menu);
   } catch (err) {
