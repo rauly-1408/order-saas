@@ -1,4 +1,5 @@
 "use client";
+import NoraCheckmark from "@/app/components/NoraCheckmark";
 import NoraChevron from "@/app/components/NoraChevron";
 import NoraSelect from "@/app/components/NoraSelect";
 
@@ -99,7 +100,7 @@ function Sections({ categories, value, onChange, disabled }: { categories: Categ
             onClick={() => onChange(on ? value.filter((x) => x !== c.id) : [...value, c.id])}
             className={`p-press min-h-9 rounded-full px-3 text-xs font-semibold ${on ? "bg-[var(--p-ink)] text-white" : "bg-black/[0.05] text-[var(--p-muted)]"}`}
           >
-            {on ? "✓ " : ""}
+            {on ? <><NoraCheckmark />{" "}</> : ""}
             {c.name}
           </button>
         );
@@ -625,7 +626,7 @@ export default function Usuarios({ tenant, overview = false }: { tenant: string;
                   <td className="py-2 pr-3">{row.label}</td>
                   {PUESTOS.map((p) => (
                     <td key={p.key} className="px-2 py-2 text-center" aria-label={row.on.includes(p.key) ? "Sí" : "No"}>
-                      {row.on.includes(p.key) ? <span className="font-bold text-emerald-700">✓</span> : <span className="text-[var(--p-muted)]">—</span>}
+                      {row.on.includes(p.key) ? <span className="font-bold text-emerald-700"><NoraCheckmark /></span> : <span className="text-[var(--p-muted)]">—</span>}
                     </td>
                   ))}
                 </tr>
@@ -726,7 +727,7 @@ function SecretDialog({ secret, onClose }: { secret: { email: string; password: 
             }}
             className="p-press mt-3 min-h-12 w-full rounded-full bg-black/[0.05] text-sm font-semibold"
           >
-            {copied ? "✓ Copiada" : "Copiar"}
+            {copied ? <><NoraCheckmark />{" Copiada"}</> : "Copiar"}
           </button>
           <p className="mt-3 text-xs text-[var(--p-muted)]">{secret.emailed ? "También se la hemos enviado a su email. " : "Dásela a esa persona en mano. "}Entra con su email y esta contraseña, y puede cambiarla en «Mi cuenta».</p>
           <button type="button" onClick={onClose} className="p-press mt-4 min-h-12 w-full rounded-full bg-[var(--p-brand)] text-[15px] font-semibold text-[var(--p-on-brand)]">

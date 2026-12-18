@@ -1,4 +1,5 @@
 "use client";
+import NoraCheckmark from "@/app/components/NoraCheckmark";
 
 import Link from "next/link";
 import { useState, useSyncExternalStore } from "react";
@@ -270,7 +271,7 @@ function Art({ kind }: { kind: CardArt }) {
           <div className="mt-2.5 grid grid-cols-5 gap-1.5">
             {[0, 1, 2, 3, 4].map((i) => (
               <span key={i} className={`flex aspect-square items-center justify-center rounded-full text-[10px] ${i < 3 ? "bg-[var(--p-brand)] text-white" : i === 4 ? "bg-amber-300" : "border border-dashed border-black/20"}`}>
-                {i < 3 ? "✓" : i === 4 ? "🎁" : ""}
+                {i < 3 ? <NoraCheckmark /> : i === 4 ? "🎁" : ""}
               </span>
             ))}
           </div>
@@ -351,7 +352,7 @@ function Art({ kind }: { kind: CardArt }) {
         <div className={`${box} w-40 space-y-2 p-3`}>
           {[0, 1, 2].map((i) => (
             <div key={i} className="flex items-center gap-2">
-              <span className={`flex h-4 w-4 items-center justify-center rounded-full text-[9px] ${i < 2 ? "bg-emerald-500 text-white" : "border border-dashed border-black/25"}`}>{i < 2 ? "✓" : ""}</span>
+              <span className={`flex h-4 w-4 items-center justify-center rounded-full text-[9px] ${i < 2 ? "bg-emerald-500 text-white" : "border border-dashed border-black/25"}`}>{i < 2 ? <NoraCheckmark /> : ""}</span>
               {bar(i === 1 ? "w-16" : "w-20")}
             </div>
           ))}

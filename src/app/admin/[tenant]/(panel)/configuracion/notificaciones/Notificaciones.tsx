@@ -1,4 +1,5 @@
 "use client";
+import NoraCheckmark from "@/app/components/NoraCheckmark";
 
 import { useEffect, useState } from "react";
 import { playOrderChime, repeatUntilAccepted, setRepeatUntilAccepted, setSoundEnabled, soundEnabled, unlockAudio } from "../../sound";
@@ -111,9 +112,9 @@ export default function Notificaciones({ tenant }: { tenant: string }) {
 
       <Card title="Avisos a tus clientes" description="Lo que recibe el cliente sin que tengas que hacer nada.">
         <ul className="space-y-2 text-sm">
-          <li>✅ <b>Página de seguimiento en directo</b>: recibido, en cocina, listo o en camino, con la hora estimada.</li>
-          <li>✅ <b>Aviso en su móvil</b> (notificación del navegador) cuando su pedido está listo o sale a reparto, si lo activa.</li>
-          <li>✅ <b>Valoración</b> al terminar, con salto a tus reseñas de Google si da 4 o 5 estrellas.</li>
+          <li><NoraCheckmark /> <b>Página de seguimiento en directo</b>: recibido, en cocina, listo o en camino, con la hora estimada.</li>
+          <li><NoraCheckmark /> <b>Aviso en su móvil</b> (notificación del navegador) cuando su pedido está listo o sale a reparto, si lo activa.</li>
+          <li><NoraCheckmark /> <b>Valoración</b> al terminar, con salto a tus reseñas de Google si da 4 o 5 estrellas.</li>
           <li className="text-[var(--p-muted)]">🔜 Avisos por WhatsApp: llegarán con la integración de WhatsApp Business.</li>
         </ul>
       </Card>

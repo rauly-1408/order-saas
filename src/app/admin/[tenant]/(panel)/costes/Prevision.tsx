@@ -1,4 +1,5 @@
 "use client";
+import NoraCheckmark from "@/app/components/NoraCheckmark";
 import NoraSelect from "@/app/components/NoraSelect";
 import NoraChevron from "@/app/components/NoraChevron";
 
@@ -236,7 +237,7 @@ function Needs({
       {missing.length > 0 ? (
         <NeedList title="Te falta" rows={missing} />
       ) : (
-        rest.length > 0 && <p className="mx-4 mt-3 rounded-xl bg-emerald-50 px-3 py-2 text-sm font-medium text-emerald-700">✓ Tienes los ingredientes que controlas</p>
+        rest.length > 0 && <p className="mx-4 mt-3 rounded-xl bg-emerald-50 px-3 py-2 text-sm font-medium text-emerald-700"><NoraCheckmark /> Tienes los ingredientes que controlas</p>
       )}
       {rest.length > 0 && (
         <>

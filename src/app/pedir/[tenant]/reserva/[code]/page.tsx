@@ -1,3 +1,4 @@
+import NoraCheckmark from "@/app/components/NoraCheckmark";
 import { prisma } from "@/app/lib/prisma";
 import { getTenantTheme, themeToCssVars, SYSTEM_DEFAULT_THEME } from "@/app/lib/tenantConfig";
 import { readBusiness } from "@/app/lib/business";
@@ -44,7 +45,7 @@ export default async function ReservaPage({ params }: { params: Promise<{ tenant
             {(address || biz.phone) && <p className="mt-5 text-[15px]">{[address, biz.phone].filter(Boolean).join(" · ")}</p>}
             {r.notes && <p className="mt-2 text-[14px] text-[var(--text-secondary)]">{r.notes}</p>}
             {r.status === "WAITLIST" && <p className="mt-4 text-[15px]">{T.bookWaitDoneText}</p>}
-            {r.status === "CONFIRMED" && r.customerConfirmedAt && <p className="mt-4 text-[15px] font-semibold text-emerald-700">✓ {T.bookGoConfirmed}</p>}
+            {r.status === "CONFIRMED" && r.customerConfirmedAt && <p className="mt-4 text-[15px] font-semibold text-emerald-700"><NoraCheckmark /> {T.bookGoConfirmed}</p>}
             {canConfirm && <ConfirmAttendance tenant={tenant} code={code} lang={lang} />}
             {canCancel && <CancelReservation tenant={tenant} code={code} lang={lang} waitlist={r.status === "WAITLIST"} tight={canConfirm} />}
             {r.status === "CANCELLED" && (

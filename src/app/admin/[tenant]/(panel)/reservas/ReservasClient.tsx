@@ -1,4 +1,5 @@
 "use client";
+import NoraCheckmark from "@/app/components/NoraCheckmark";
 import NoraSelect from "@/app/components/NoraSelect";
 
 import Link from "next/link";
@@ -126,10 +127,10 @@ export default function ReservasClient({ tenant, initialDate, canConfigure }: { 
   function Row({ r }: { r: Reservation }) {
     const chips = [
       r.isNew && { t: "Nueva · desde la web", c: "bg-[var(--p-accent)] text-white" },
-      r.status === "CONFIRMED" && r.customerConfirmedAt && { t: "✓ Confirmó que viene", c: "bg-emerald-100 text-emerald-800" },
+      r.status === "CONFIRMED" && r.customerConfirmedAt && { t: "Confirmó que viene", check: true, c: "bg-emerald-100 text-emerald-800" },
       late(r) && { t: "Llega tarde", c: "bg-red-100 text-red-700" },
       r.notes && { t: "📝 Nota", c: "bg-black/[0.05] text-[var(--p-ink)]" },
-    ].filter(Boolean) as { t: string; c: string }[];
+    ].filter(Boolean) as { t: string; c: string; check?: boolean }[];
     return (
       <li>
         <div role="button" tabIndex={0} onClick={() => setOpen(r)} onKeyDown={(e) => e.key === "Enter" && setOpen(r)} className="flex cursor-pointer items-center gap-3 px-4 py-3 hover:bg-black/[0.02] sm:gap-4 sm:px-5">
@@ -141,7 +142,7 @@ export default function ReservasClient({ tenant, initialDate, canConfigure }: { 
             </span>
             {chips.length > 0 && (
               <span className="mt-1 flex flex-wrap gap-1">
-                {chips.map((c) => <span key={c.t} className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${c.c}`}>{c.t}</span>)}
+                {chips.map((c) => <span key={c.t} className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${c.c}`}>{c.check && <><NoraCheckmark />{" "}</>}{c.t}</span>)}
               </span>
             )}
           </span>
@@ -304,7 +305,7 @@ function DetailSheet({ r, time, tableText, busy, onClose, onTable, onStatus }: {
     <Sheet title={`${r.name} · ${time}`} onClose={onClose}>
       <div className="flex flex-wrap items-center gap-2">
         <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${STATUS[r.status].cls}`}>{STATUS[r.status].label}</span>
-        {r.customerConfirmedAt && r.status === "CONFIRMED" && <span className="rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-semibold text-emerald-800">✓ Confirmó que viene</span>}
+        {r.customerConfirmedAt && r.status === "CONFIRMED" && <span className="rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-semibold text-emerald-800"><NoraCheckmark /> Confirmó que viene</span>}
         {r.reminderSentAt && !r.customerConfirmedAt && r.status === "CONFIRMED" && <span className="rounded-full bg-black/[0.05] px-2.5 py-1 text-xs text-[var(--p-muted)]">Recordatorio enviado</span>}
         <span className="text-xs text-[var(--p-muted)]">{SOURCE[r.source]}</span>
       </div>

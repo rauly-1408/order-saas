@@ -1,4 +1,5 @@
 "use client";
+import NoraCheckmark from "@/app/components/NoraCheckmark";
 import NoraChevron from "@/app/components/NoraChevron";
 
 import Image from "next/image";
@@ -32,7 +33,7 @@ export default function CartasDelivery({ tenant }: { tenant: string }) {
   const [data, setData] = useState<Data | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
   const [error, setError] = useState("");
-  const [status, setStatus] = useState("");
+  const [status, setStatus] = useState<React.ReactNode>("");
   const [busy, setBusy] = useState(false);
   const [find, setFind] = useState("");
   const [openCats, setOpenCats] = useState<Set<string>>(new Set()); // categorías abiertas (plegadas al entrar)
@@ -68,7 +69,7 @@ export default function CartasDelivery({ tenant }: { tenant: string }) {
         const r = await fetch(`${api}/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
         const d = await r.json().catch(() => ({}));
         if (!r.ok) throw new Error(d.error ?? "No se pudo guardar");
-        setStatus(`✓ ${ok}`);
+        setStatus(<><NoraCheckmark /> {ok}</>);
         setError("");
       } catch (e) {
         setStatus("");
@@ -114,7 +115,7 @@ export default function CartasDelivery({ tenant }: { tenant: string }) {
       const d = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(d.error ?? "No se pudo guardar la asignación");
       await load();
-      setStatus(webDelivery ? "✓ Carta asignada a Web propia · A domicilio" : "✓ Asignación quitada de Web propia · A domicilio");
+      setStatus(<><NoraCheckmark /> {webDelivery ? "Carta asignada a Web propia · A domicilio" : "Asignación quitada de Web propia · A domicilio"}</>);
     } catch (e) {
       setStatus("");
       setError(e instanceof Error ? e.message : "No se pudo guardar la asignación");
@@ -183,7 +184,7 @@ export default function CartasDelivery({ tenant }: { tenant: string }) {
                       }}
                       className={`p-press min-h-11 rounded-full border-2 px-4 text-sm font-semibold ${on ? "border-[var(--p-brand)] bg-[var(--p-brand-soft)] text-[var(--p-brand-strong)]" : "border-[var(--p-line)]"}`}
                     >
-                      {on ? "✓ " : ""}{p.label}
+                      {on ? <><NoraCheckmark />{" "}</> : ""}{p.label}
                     </button>
                   );
                 })}
@@ -252,7 +253,7 @@ export default function CartasDelivery({ tenant }: { tenant: string }) {
             onClose={() => setItemFor(null)}
             onSaved={async () => {
               setItemFor(null);
-              setStatus("✓ Guardado");
+              setStatus(<><NoraCheckmark /> Guardado</>);
               await load();
             }}
           />
@@ -360,7 +361,7 @@ function WebDeliveryAssignment({ assigned, anotherAssigned, busy, onSave }: { as
         onClick={() => setDraft((value) => !value)}
         className={`p-press mt-3 min-h-11 rounded-full border-2 px-4 text-sm font-semibold disabled:opacity-60 ${draft ? "border-[var(--p-brand)] bg-[var(--p-brand-soft)] text-[var(--p-brand-strong)]" : "border-[var(--p-line)]"}`}
       >
-        {draft ? "✓ Web propia · A domicilio" : "＋ Asignar a Web propia · A domicilio"}
+        {draft ? <><NoraCheckmark />{" Web propia · A domicilio"}</> : "＋ Asignar a Web propia · A domicilio"}
       </button>
       {anotherAssigned && !assigned && draft && <p className="mt-2 text-xs text-[var(--p-muted)]">Al guardar, la asignación anterior se moverá a esta carta.</p>}
       {changed ? (

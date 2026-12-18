@@ -1,4 +1,5 @@
 "use client";
+import NoraCheckmark from "@/app/components/NoraCheckmark";
 
 import { BTN } from "../buttons";
 import { ask } from "@/app/lib/dialog";
@@ -793,7 +794,7 @@ function PaySheet({ tenant, data, send, onClose, onPaid }: { tenant: string; dat
                   </div>
                   {l.quantity === 1 ? (
                     <button type="button" role="checkbox" aria-checked={n === 1} aria-label={`Paga ${l.name}`} onClick={() => setUnits((u) => ({ ...u, [l.id]: n ? 0 : 1 }))} className={`h-9 w-9 shrink-0 rounded-full border-2 text-sm font-bold ${n ? "border-[var(--p-brand)] bg-[var(--p-brand)] text-white" : "border-[var(--p-line)]"}`}>
-                      {n ? "✓" : ""}
+                      {n ? <NoraCheckmark /> : ""}
                     </button>
                   ) : (
                     <Stepper value={n} max={l.quantity} onChange={(v) => setUnits((u) => ({ ...u, [l.id]: v }))} label={l.name} />
@@ -878,5 +879,5 @@ function ReadyChip({ lines }: { lines: { ready?: boolean }[] }) {
   const ready = lines.filter((l) => l.ready).length;
   if (!ready) return null;
   const all = ready === lines.length;
-  return <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${all ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-800"}`}>{all ? "✓ Lista" : "Lista en parte"}</span>;
+  return <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${all ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-800"}`}>{all ? <><NoraCheckmark />{" Lista"}</> : "Lista en parte"}</span>;
 }

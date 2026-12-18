@@ -1,3 +1,4 @@
+import NoraCheckmark from "@/app/components/NoraCheckmark";
 import { readBusiness } from "@/app/lib/business";
 import { modifierLabels } from "@/app/lib/menuOptions";
 import QRCode from "qrcode";
@@ -96,9 +97,11 @@ export default async function ConfirmacionPage({
         <div style={{ textAlign: "center", marginBottom: "32px" }}>
           {/* Cancelado: una X en el color de aviso, no la marca de «hecho» */}
           <div className="p-rise" style={{ width: "72px", height: "72px", margin: "0 auto 18px", borderRadius: "999px", backgroundColor: order.status === "CANCELLED" ? cssVars["--brand-secondary"] : cssVars["--brand-accent"], color: order.status === "CANCELLED" ? "var(--on-secondary)" : cssVars["--on-accent"], display: "flex", alignItems: "center", justifyContent: "center" }}>
-            <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-              {order.status === "CANCELLED" ? <path d="M7 7l10 10M17 7L7 17" /> : <path d="M5 12.5l4.5 4.5L19 7.5" />}
-            </svg>
+            {order.status === "CANCELLED" ? (
+              <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                <path d="M7 7l10 10M17 7L7 17" />
+              </svg>
+            ) : <NoraCheckmark size={34} />}
           </div>
           <h1 className="p-rise" style={{ ["--i" as string]: 1, fontFamily: cssVars["--font-heading"], textTransform: cssVars["--heading-case"] as "none", fontSize: "40px", lineHeight: 1, fontWeight: cssVars["--heading-case"] === "uppercase" ? 400 : 700, marginBottom: "10px", color: cssVars["--brand-accent"] }}>{order.status === "CANCELLED" ? T.cancelled : T.orderReceived}</h1>
           <p style={{ color: cssVars["--text-secondary"], fontSize: "14px", margin: "0" }}>
@@ -231,7 +234,7 @@ export default async function ConfirmacionPage({
             )}
             {paidOnline && (
               <div style={{ fontSize: "13px", fontWeight: 600, color: cssVars["--text-secondary"], textAlign: "right" }}>
-                ✓ {order.paymentMethod === "BIZUM" ? T.paidByBizum : T.paidByCard}
+                <NoraCheckmark /> {order.paymentMethod === "BIZUM" ? T.paidByBizum : T.paidByCard}
               </div>
             )}
           </div>

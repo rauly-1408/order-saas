@@ -1,4 +1,5 @@
 "use client";
+import NoraCheckmark from "@/app/components/NoraCheckmark";
 
 import ImageEditor from "./ImageEditor";
 
@@ -483,7 +484,7 @@ export default function MediaLibrary({ tenant, kind, onPick, pickedUrl }: { tena
                           </button>
                         )}
                         <button type="button" onClick={() => copy(f)} title={copied === f.id ? "Enlace copiado" : "Copiar enlace"} aria-label={`Copiar el enlace de ${f.name}`} className={`p-press flex h-8 w-8 items-center justify-center rounded-full ${copied === f.id ? "bg-emerald-50 text-emerald-700" : "text-[var(--p-muted)] hover:bg-black/[0.05] hover:text-[var(--p-ink)]"}`}>
-                          {copied === f.id ? <CheckIcon /> : <LinkIcon />}
+                          {copied === f.id ? <NoraCheckmark size={15} /> : <LinkIcon />}
                         </button>
                         <button type="button" onClick={() => remove(f)} title="Borrar" aria-label={`Borrar ${f.name}`} className="p-press flex h-8 w-8 items-center justify-center rounded-full text-[var(--p-muted)] hover:bg-[var(--p-accent-soft)] hover:text-[var(--p-accent)]">
                           <TrashIcon />
@@ -642,7 +643,7 @@ export default function MediaLibrary({ tenant, kind, onPick, pickedUrl }: { tena
               </span>
               <div className="grid grid-cols-2 gap-2">
                 <button type="button" onClick={() => copy(preview)} className="p-press flex min-h-11 items-center justify-center gap-1.5 rounded-full border border-[var(--p-line)] px-3 text-xs font-medium">
-                  {copied === preview.id ? <CheckIcon /> : <LinkIcon />} {copied === preview.id ? "Copiado" : "Copiar enlace"}
+                  {copied === preview.id ? <NoraCheckmark size={15} /> : <LinkIcon />} {copied === preview.id ? "Copiado" : "Copiar enlace"}
                 </button>
                 <button type="button" onClick={() => remove(preview)} className="p-press flex min-h-11 items-center justify-center gap-1.5 rounded-full border border-[var(--p-line)] px-3 text-xs font-medium text-[var(--p-accent)]">
                   <TrashIcon /> Eliminar
@@ -671,13 +672,6 @@ function TrashIcon({ size = 15 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
       <path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6" />
-    </svg>
-  );
-}
-function CheckIcon({ size = 15 }: { size?: number }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-      <path d="M5 12.5l4.5 4.5L19 7.5" />
     </svg>
   );
 }

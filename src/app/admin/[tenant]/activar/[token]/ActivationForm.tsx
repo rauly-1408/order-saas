@@ -1,6 +1,7 @@
 "use client";
+import NoraCheckmark from "@/app/components/NoraCheckmark";
 
-import { ArrowRight, Check, KeyRound } from "lucide-react";
+import { ArrowRight, KeyRound } from "lucide-react";
 import { useRef, useState, type FormEvent } from "react";
 import PinFields from "../../PinFields";
 
@@ -63,7 +64,7 @@ export default function ActivationForm({ tenant, token }: { tenant: string; toke
 
   if (done) return <div className="space-y-5">
     <div role="status" className="flex items-start gap-4">
-      <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-[#ffeadb] text-[#9b3804]"><Check size={25} aria-hidden /></span>
+      <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-[#ffeadb] text-[#9b3804]"><NoraCheckmark size={25} /></span>
       <div><h1 className="text-3xl font-bold tracking-tight">Cuenta activada</h1>
         <p className="mt-1 text-sm leading-relaxed text-[#62544b]">Ya puedes entrar para consultar tu jornada.</p>
       </div>

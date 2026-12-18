@@ -1,4 +1,5 @@
 "use client";
+import NoraCheckmark from "@/app/components/NoraCheckmark";
 import NoraChevron from "@/app/components/NoraChevron";
 
 import AnchoredMenu from "@/app/components/AnchoredMenu";
@@ -71,7 +72,7 @@ function MobileCostNavigation({ tab, onChange }: { tab: TabKey; onChange: (tab: 
         {COST_GROUPS.map(g => <section key={g.label} className="border-b border-[var(--p-line)] px-1 pb-2 pt-2 last:border-0 last:pb-0">
           <h2 className="px-3 pb-1 text-[11px] font-semibold uppercase tracking-wider text-[var(--p-muted)]">{g.label}</h2>
           {g.keys.map(key => <button key={key} type="button" aria-current={tab === key ? "page" : undefined} onClick={() => { onChange(key); setOpen(false); trigger.current?.focus({ preventScroll: true }); }} className={`flex min-h-[46px] w-full items-center gap-3 rounded-xl px-3 py-2 text-left text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--p-brand)] ${tab === key ? "bg-[var(--p-brand-soft)] font-semibold text-[var(--p-brand)]" : "text-[var(--p-ink)] hover:bg-black/[0.04]"}`}>
-            <SectionIcon tab={key}/><span className="flex-1">{TABS.find(t => t.key === key)?.label}</span>{tab === key && <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="m5 12 4 4L19 6" strokeLinecap="round" strokeLinejoin="round"/></svg>}
+            <SectionIcon tab={key}/><span className="flex-1">{TABS.find(t => t.key === key)?.label}</span>{tab === key && <NoraCheckmark size={18} />}
           </button>)}
         </section>)}
       </AnchoredMenu>}
@@ -110,7 +111,7 @@ function FirstSteps({ data, onGo }: { data: Overview; onGo: (t: TabKey) => void 
           <li key={x.tab}>
             <button type="button" onClick={() => onGo(x.tab)} className={`p-press flex w-full items-start gap-3 rounded-xl px-2 py-2 text-left hover:bg-black/[0.03] ${i === next ? "bg-[var(--p-brand-soft)]" : ""}`}>
               <span aria-hidden className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold ${x.done ? "bg-emerald-100 text-emerald-700" : i === next ? "bg-[var(--p-brand)] text-white" : "bg-black/[0.06] text-[var(--p-muted)]"}`}>
-                {x.done ? "✓" : i + 1}
+                {x.done ? <NoraCheckmark /> : i + 1}
               </span>
               <span className="min-w-0 flex-1">
                 <span className={`block text-sm font-medium ${x.done ? "text-[var(--p-muted)] line-through" : ""}`}>{x.title}</span>

@@ -1,4 +1,5 @@
 "use client";
+import NoraCheckmark from "@/app/components/NoraCheckmark";
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
@@ -205,7 +206,7 @@ export function SaveBarHost() {
       {note && !dirty && (
         <div className="pointer-events-none fixed inset-x-0 bottom-0 z-50 flex justify-center px-3 pb-[max(16px,env(safe-area-inset-bottom))]">
           <div key={note.id} role="status" className="p-rise flex max-w-full items-center gap-2 rounded-2xl bg-[var(--p-surface)] px-4 py-3 text-sm font-semibold text-[var(--p-ink)] shadow-[0_18px_40px_-12px_rgba(0,0,0,0.35)] ring-1 ring-[var(--p-line)]">
-            <span aria-hidden className={`flex h-5 w-5 items-center justify-center rounded-full text-xs text-white ${note.ok ? "bg-emerald-600" : "bg-[#b42318]"}`}>{note.ok ? "✓" : "!"}</span>
+            <span aria-hidden className={`flex h-5 w-5 items-center justify-center rounded-full text-xs text-white ${note.ok ? "bg-emerald-600" : "bg-[#b42318]"}`}>{note.ok ? <NoraCheckmark /> : "!"}</span>
             {note.text}
           </div>
         </div>

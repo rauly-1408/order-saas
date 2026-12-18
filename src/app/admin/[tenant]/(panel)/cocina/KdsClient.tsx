@@ -1,4 +1,5 @@
 "use client";
+import NoraCheckmark from "@/app/components/NoraCheckmark";
 
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -256,7 +257,7 @@ export default function KdsClient({ tenant, station }: { tenant: string; station
                         <p className="text-xl font-extrabold leading-tight">{t.title}</p>
                         {t.subtitle && <p className="truncate text-sm font-semibold opacity-80">{t.subtitle}</p>}
                       </div>
-                      <span className="shrink-0 rounded-full bg-emerald-500/20 px-2.5 py-1 text-sm font-bold text-emerald-300">✓ hace {t.doneAt ? minutes(t.doneAt, now) : 0} min</span>
+                      <span className="shrink-0 rounded-full bg-emerald-500/20 px-2.5 py-1 text-sm font-bold text-emerald-300"><NoraCheckmark /> hace {t.doneAt ? minutes(t.doneAt, now) : 0} min</span>
                     </div>
                     <ul className="divide-y divide-white/5">
                       {t.lines.map((l) => (
@@ -282,7 +283,7 @@ export default function KdsClient({ tenant, station }: { tenant: string; station
           <p className="py-20 text-center text-white/60">Cargando comandas…</p>
         ) : tickets.length === 0 ? (
           <div className="flex min-h-[45vh] flex-col items-center justify-center px-4 text-center">
-            <div className="mb-3 flex size-16 items-center justify-center rounded-full bg-emerald-500/15 text-3xl text-emerald-300" aria-hidden="true">✓</div>
+            <div className="mb-3 flex size-16 items-center justify-center rounded-full bg-emerald-500/15 text-3xl text-emerald-300" aria-hidden="true"><NoraCheckmark /></div>
             <p className="text-2xl font-bold">{error ? "No se puede confirmar el estado" : "No hay comandas pendientes"}</p>
             <p className="mt-1 text-white/60">{error ? "Comprueba la conexión." : `Las nuevas comandas de ${title.toLowerCase()} aparecerán automáticamente.`}</p>
           </div>
@@ -323,7 +324,7 @@ export default function KdsClient({ tenant, station }: { tenant: string; station
                     onClick={() => advance(t)}
                     className={`m-3 min-h-16 rounded-xl text-lg font-extrabold disabled:opacity-50 ${isNew ? "bg-white/10 text-white" : "bg-emerald-500 text-white"}`}
                   >
-                    {busy === t.key ? "…" : isNew ? "Empezar preparación" : "✓ Marcar como listo"}
+                    {busy === t.key ? "…" : isNew ? "Empezar preparación" : <><NoraCheckmark />{" Marcar como listo"}</>}
                   </button>
                 </li>
               );
@@ -334,7 +335,7 @@ export default function KdsClient({ tenant, station }: { tenant: string; station
       {undo && !showDone && (
         <div className="pointer-events-none fixed inset-x-0 bottom-4 z-50 flex justify-center px-3" role="status">
           <div className="pointer-events-auto flex items-center gap-4 rounded-2xl bg-white px-5 py-3 text-[#111214] shadow-2xl">
-            <span className="text-base font-semibold">✓ {undo.t.title} lista</span>
+            <span className="text-base font-semibold"><NoraCheckmark /> {undo.t.title} lista</span>
             <button type="button" disabled={busy === `undo:${undo.t.key}`} onClick={() => backToKitchen(undo.t)} className="min-h-12 rounded-xl bg-[#111214] px-5 text-base font-bold text-white disabled:opacity-50">
               Deshacer
             </button>

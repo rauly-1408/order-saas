@@ -1,4 +1,5 @@
 "use client";
+import NoraCheckmark from "@/app/components/NoraCheckmark";
 import NoraSelect from "@/app/components/NoraSelect";
 
 import { useState } from "react";
@@ -267,7 +268,7 @@ export default function Campanas({
                         }`}
                       >
                         <span className={`mb-0.5 block text-[11px] font-semibold ${chosen ? "text-white/80" : "text-[var(--p-muted)]"}`}>
-                          {chosen ? "✓ Usando esta versión" : `Versión ${i + 1} · tócala para usarla`}
+                          {chosen ? <><NoraCheckmark />{" Usando esta versión"}</> : `Versión ${i + 1} · tócala para usarla`}
                         </span>
                         {v}
                       </button>

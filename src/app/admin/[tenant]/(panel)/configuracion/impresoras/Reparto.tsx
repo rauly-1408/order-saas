@@ -1,4 +1,5 @@
 "use client";
+import NoraCheckmark from "@/app/components/NoraCheckmark";
 
 import { isBarPrinter, isDrinkCategory, receivesCategory } from "@/app/lib/printRouting";
 import { Card, ghostBtn, toast } from "../ui";
@@ -83,7 +84,7 @@ export default function Reparto<T extends P>({ printers, categories, onChange }:
                 return (
                   <button key={p.id} type="button" aria-pressed={on} disabled={isDrink(r) && !isBarPrinter(p.name)} onClick={() => toggle(p, r)} className={`p-press min-h-10 rounded-full px-4 py-2 text-sm font-semibold ${on ? "bg-[var(--p-ink)] text-white" : "bg-[var(--p-surface)] text-[var(--p-muted)] ring-1 ring-[var(--p-line)]"}`}>
                     <span className={on ? "" : "invisible"} aria-hidden>
-                      ✓{" "}
+                      <NoraCheckmark />{" "}
                     </span>
                     {label(p)}
                   </button>

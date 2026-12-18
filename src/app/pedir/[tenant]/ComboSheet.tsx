@@ -1,4 +1,5 @@
 "use client";
+import NoraCheckmark from "@/app/components/NoraCheckmark";
 
 import { useEffect, useMemo, useState } from "react";
 import { useSheetDrag } from "./useSheetDrag";
@@ -184,7 +185,7 @@ export default function ComboSheet({ combo, catalog, onClose, onAdd, lang = "es"
                                 aria-pressed={on}
                                 className={`p-press rounded-full border px-3 py-1.5 text-[13px] ${on ? "border-[var(--brand-accent)] bg-[var(--brand-accent)] font-semibold text-[var(--on-accent)]" : "border-[var(--border)]"}`}
                               >
-                                {on && "✓ "}
+                                {on && <><NoraCheckmark />{" "}</>}
                                 {o.name}
                                 {o.priceDeltaCents > 0 && <span className="opacity-70"> +{euros(o.priceDeltaCents)}</span>}
                               </button>

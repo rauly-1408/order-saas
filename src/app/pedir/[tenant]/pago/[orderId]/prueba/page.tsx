@@ -1,3 +1,4 @@
+import NoraCheckmark from "@/app/components/NoraCheckmark";
 import { notFound, redirect } from "next/navigation";
 import { prisma } from "@/app/lib/prisma";
 import { testToken } from "@/app/lib/gateways/test";
@@ -24,7 +25,7 @@ export default async function PagoPrueba({ params }: { params: Promise<{ tenant:
       <p className="mt-3 text-sm text-[var(--text-secondary)]">{T.testPaymentHelp}</p>
       <div className="mt-7 grid gap-3">
         <a href={back("ok")} className="p-press rounded-full bg-[var(--brand-accent)] px-7 py-3 text-[15px] font-bold text-[var(--on-accent)]">
-          ✓ {T.testPayOk}
+          <NoraCheckmark /> {T.testPayOk}
         </a>
         <a href={back("ko")} className="p-press rounded-full border border-[var(--border)] px-7 py-3 text-[15px] font-semibold">
           ✕ {T.testPayKo}

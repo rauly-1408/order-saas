@@ -1,4 +1,5 @@
 "use client";
+import NoraCheckmark from "@/app/components/NoraCheckmark";
 import NoraChevron from "@/app/components/NoraChevron";
 
 import { useMemo, useState } from "react";
@@ -297,7 +298,7 @@ function InformeAlergenos({ data, onGoToRecipes }: { data: Overview; onGoToRecip
                   <li key={p.id} className={`px-4 py-2.5 ${filter && (inBase || !a.hasData) ? "opacity-45" : ""}`}>
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="flex min-w-0 items-center gap-2 font-medium">
-                        {ok && <span aria-label="Apto" className="text-emerald-600">✓</span>}
+                        {ok && <span aria-label="Apto" className="text-emerald-600"><NoraCheckmark /></span>}
                         <span className="min-w-0">{p.name}</span>
                       </span>
                       {!a.hasData ? (

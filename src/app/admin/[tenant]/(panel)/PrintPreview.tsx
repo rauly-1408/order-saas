@@ -1,4 +1,5 @@
 "use client";
+import NoraCheckmark from "@/app/components/NoraCheckmark";
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -96,7 +97,7 @@ export function usePrintPreview(tenant: string) {
       )}
       {flash && (
         <div role="status" className={`fixed bottom-[max(24px,env(safe-area-inset-bottom))] left-1/2 z-[60] -translate-x-1/2 rounded-full px-4 py-2.5 text-sm font-semibold text-white shadow-lg ${flash.ok ? "bg-[var(--p-ink)]" : "bg-red-600"}`}>
-          {flash.ok ? "✓ " : ""}
+          {flash.ok ? <><NoraCheckmark />{" "}</> : ""}
           {flash.text}
         </div>
       )}
@@ -236,7 +237,7 @@ function PrintPreviewDialog({ target, onClose, onSkip, onLoaded }: { target: Tar
           )}
           {phase.step === "done" && (
             <p className="mb-2 text-sm font-semibold text-emerald-700" role="status">
-              ✓ Impreso
+              <NoraCheckmark /> Impreso
             </p>
           )}
           {phase.step === "failed" && (

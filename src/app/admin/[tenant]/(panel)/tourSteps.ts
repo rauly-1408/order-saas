@@ -86,7 +86,7 @@ export const TOURS: Tour[] = [
     path: "cocina",
     manual: "cocina",
     steps: [
-      { title: "Pantalla de cocina", text: "Pon esta pantalla en una tablet en la cocina: salen las comandas en orden. «Empezar» las pasa a preparación y «✓ Listo» avisa al cliente o al camarero." },
+      { title: "Pantalla de cocina", text: "Pon esta pantalla en una tablet en la cocina: salen las comandas en orden. «Empezar» las pasa a preparación y «Marcar como listo» avisa al cliente o al camarero." },
       { target: "[aria-label='Qué se ve']", title: "Cocina o barra", text: "Elige qué ve esta pantalla: todo, solo cocina o solo barra." },
     ],
   },
