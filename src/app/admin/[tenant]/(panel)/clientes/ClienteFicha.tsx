@@ -1,5 +1,6 @@
 "use client";
 
+import { afterCommit } from "@/app/lib/afterCommit";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { SEGMENT_LABEL, type Segment } from "@/app/lib/retention";
@@ -30,7 +31,7 @@ export default function ClienteFicha({ api, customerId, onClose }: { api: string
   const [coupon, setCoupon] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [portal, setPortal] = useState<Element | null>(null);
-  useEffect(() => setPortal(document.querySelector(".panel") ?? document.body), []);
+  useEffect(() => afterCommit(() => setPortal(document.querySelector(".panel") ?? document.body)), []);
   useEffect(() => {
     let alive = true;
     fetch(`${api}/customers/${customerId}`, { cache: "no-store" })

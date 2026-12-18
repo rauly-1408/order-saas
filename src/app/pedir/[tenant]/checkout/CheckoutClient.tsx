@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 "use client";
+import { afterCommit } from "@/app/lib/afterCommit";
 import { ask } from "@/app/lib/dialog";
 
 import { useEffect, useState } from "react";
@@ -179,31 +180,33 @@ export default function CheckoutClient({ tenant, drinkSuggestionEnabled, theme, 
   const pickDelivery = () => void changeChannel("DELIVERY");
   // Recupera el canal y el modo de precios elegidos en la carta.
   useEffect(() => {
-    try {
-      const savedDelivery = sessionStorage.getItem("pedir-price-channel") === "DELIVERY" || (sessionStorage.getItem("pedir-channel") === "DELIVERY" && settings?.deliveryEnabled);
-      if (savedDelivery) {
-        setPriceMode("DELIVERY");
-        setChannel("DELIVERY");
-        fetch(`/api/menu/${tenant}?channel=DELIVERY`, { cache: "no-store" })
-          .then((r) => r.ok ? r.json() : null)
-          .then((menu) => {
-            if (!Array.isArray(menu?.categories)) return;
-            const prices: Record<string, number> = {};
-            const nextInfo: typeof productInfo = {};
-            for (const category of menu.categories as { id: string; products: { id: string; basePriceCents: number }[] }[]) {
-              for (const product of category.products) {
-                prices[product.id] = product.basePriceCents;
-                nextInfo[product.id] = { categoryId: category.id, basePriceCents: product.basePriceCents };
+    return afterCommit(() => {
+      try {
+        const savedDelivery = sessionStorage.getItem("pedir-price-channel") === "DELIVERY" || (sessionStorage.getItem("pedir-channel") === "DELIVERY" && settings?.deliveryEnabled);
+        if (savedDelivery) {
+          setPriceMode("DELIVERY");
+          setChannel("DELIVERY");
+          fetch(`/api/menu/${tenant}?channel=DELIVERY`, { cache: "no-store" })
+            .then((r) => r.ok ? r.json() : null)
+            .then((menu) => {
+              if (!Array.isArray(menu?.categories)) return;
+              const prices: Record<string, number> = {};
+              const nextInfo: typeof productInfo = {};
+              for (const category of menu.categories as { id: string; products: { id: string; basePriceCents: number }[] }[]) {
+                for (const product of category.products) {
+                  prices[product.id] = product.basePriceCents;
+                  nextInfo[product.id] = { categoryId: category.id, basePriceCents: product.basePriceCents };
+                }
               }
-            }
-            setDeliveryBasePrices(prices);
-            setActiveProductInfo(nextInfo);
-          })
-          .catch(() => {});
-      }
-      sessionStorage.removeItem("pedir-channel");
-    } catch {}
-  }, [settings?.deliveryEnabled]);
+              setDeliveryBasePrices(prices);
+              setActiveProductInfo(nextInfo);
+            })
+            .catch(() => {});
+        }
+        sessionStorage.removeItem("pedir-channel");
+      } catch {}
+    });
+  }, [settings?.deliveryEnabled, tenant]);
   const hasPerks = !!perks && (perks.promotions.length > 0 || !!perks.loyalty);
 
   // Con un teléfono válido, el servidor dice si es su primer pedido y cuántos sellos lleva.

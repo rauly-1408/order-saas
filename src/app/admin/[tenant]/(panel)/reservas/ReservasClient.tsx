@@ -1,4 +1,5 @@
 "use client";
+import { afterCommit } from "@/app/lib/afterCommit";
 import NoraSelect from "@/app/components/NoraSelect";
 
 import Link from "next/link";
@@ -62,9 +63,9 @@ export default function ReservasClient({ tenant, initialDate, canConfigure }: { 
   }, [api, date, store, calendarMonth]);
 
   useEffect(() => {
-    load();
+    const cancelStart = afterCommit(load);
     const t = setInterval(() => !document.hidden && load(), POLL_MS);
-    return () => clearInterval(t);
+    return () => { cancelStart(); clearInterval(t); };
   }, [load]);
 
   const day = data?.date ?? date;
@@ -152,7 +153,7 @@ export default function ReservasClient({ tenant, initialDate, canConfigure }: { 
     );
   }
 
-  const Group = ({ title, hint, tone, items }: { title: string; hint?: string; tone?: string; items: Reservation[] }) =>
+  const renderGroup = ({ title, hint, tone, items }: { title: string; hint?: string; tone?: string; items: Reservation[] }) =>
     items.length ? (
       <section className="mt-5">
         <h2 className={`mb-2 flex items-baseline gap-2 text-sm font-semibold uppercase tracking-wide ${tone ?? "text-[var(--p-muted)]"}`}>
@@ -232,10 +233,10 @@ export default function ReservasClient({ tenant, initialDate, canConfigure }: { 
         </div>
       ) : (
         <>
-          <Group title="Por confirmar" hint="Acéptalas o recházalas" tone="text-amber-800" items={pending} />
-          <Group title={isToday ? "Por llegar" : "Reservas"} items={upcoming} />
-          <Group title="En el local" items={seated} />
-          <Group title="Lista de espera" hint="Piden mesa a una hora llena; si alguien cancela les avisamos solos" items={waitlist} />
+          {renderGroup({ title: "Por confirmar", hint: "Acéptalas o recházalas", tone: "text-amber-800", items: pending })}
+          {renderGroup({ title: isToday ? "Por llegar" : "Reservas", items: upcoming })}
+          {renderGroup({ title: "En el local", items: seated })}
+          {renderGroup({ title: "Lista de espera", hint: "Piden mesa a una hora llena; si alguien cancela les avisamos solos", items: waitlist })}
         </>
       )}
 
@@ -357,12 +358,22 @@ function NewSheet({ api, storeId, date, onClose, onSaved }: { api: string; store
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
+  const minuteOf = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
   useEffect(() => {
     let alive = true;
-    setSlots(null);
+    queueMicrotask(() => { if (alive) setSlots(null); });
     fetch(`${api}?horas=1&fecha=${day}&personas=${guests}&local=${storeId}`, { cache: "no-store" })
       .then((r) => r.json())
-      .then((d) => alive && setSlots(d.slots ?? []))
+      .then((d) => {
+        if (!alive) return;
+        const next: NonNullable<typeof slots> = d.slots ?? [];
+        setSlots(next);
+        if (!next.length) return;
+        const now = new Date();
+        const minutes = now.getHours() * 60 + now.getMinutes();
+        const first = next.find((x) => minuteOf(x.time) >= minutes) ?? next[0];
+        setAt((prev) => next.some((x) => x.at === prev) ? prev : first.at);
+      })
       .catch(() => alive && setSlots([]));
     return () => {
       alive = false;
@@ -370,15 +381,7 @@ function NewSheet({ api, storeId, date, onClose, onSaved }: { api: string; store
   }, [api, day, guests, storeId]);
   // Minuto del día de cada hora libre, para el reloj; se coloca en la primera
   // a partir de ahora (o en la primera del día).
-  const minuteOf = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
   const open = (slots ?? []).map((x) => minuteOf(x.time));
-  useEffect(() => {
-    if (!slots?.length || slots.some((x) => x.at === at)) return;
-    const nowMin = new Date().getHours() * 60 + new Date().getMinutes();
-    const first = slots.find((x) => minuteOf(x.time) >= nowMin) ?? slots[0];
-    setAt(first.at);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [slots]);
   const chosen = slots?.find((s) => s.at === at);
 
   async function save(force = false) {

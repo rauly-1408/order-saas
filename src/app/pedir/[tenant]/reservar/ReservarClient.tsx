@@ -32,10 +32,13 @@ export default function ReservarClient(p: Props) {
   useEffect(() => {
     if (!p.enabled) return;
     let alive = true;
-    setSlots(null);
-    setAvailabilityError(false);
-    setCanWait(false);
-    setAt(null);
+    queueMicrotask(() => {
+      if (!alive) return;
+      setSlots(null);
+      setAvailabilityError(false);
+      setCanWait(false);
+      setAt(null);
+    });
     fetch(`/api/reservas/${p.tenant}?fecha=${day}&personas=${guests}${p.storeId ? `&local=${p.storeId}` : ""}`, { cache: "no-store" })
       .then((r) => { if (!r.ok) throw new Error("availability"); return r.json(); })
       .then((d) => {

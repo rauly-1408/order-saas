@@ -1,4 +1,5 @@
 "use client";
+import { afterCommit } from "@/app/lib/afterCommit";
 import NoraSelect from "@/app/components/NoraSelect";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -40,7 +41,7 @@ function presets(): { key: string; label: string; from: string; to: string }[] {
 const fmtDay = (s: string) => new Date(`${s}T12:00:00`).toLocaleDateString("es-ES", { day: "numeric", month: "short" });
 
 export default function InformeStock({ data, api }: { data: Overview; api: string }) {
-  const options = useMemo(presets, []);
+  const options = useMemo(() => presets(), []);
   const [range, setRange] = useState({ from: options[0].from, to: options[0].to });
   const [idleDays, setIdleDays] = useState(7);
   const [report, setReport] = useState<Report | null>(null);
@@ -64,7 +65,7 @@ export default function InformeStock({ data, api }: { data: Overview; api: strin
   }, [api, range, idleDays]);
 
   useEffect(() => {
-    load();
+    return afterCommit(load);
   }, [load]);
 
   const rows = (report?.rows ?? []).filter((r) => byId.has(r.ingredientId)).sort((a, b) => b.lossCents - a.lossCents || (byId.get(a.ingredientId)!.name.localeCompare(byId.get(b.ingredientId)!.name, "es")));

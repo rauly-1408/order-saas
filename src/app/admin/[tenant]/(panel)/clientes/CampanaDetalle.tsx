@@ -1,5 +1,6 @@
 "use client";
 
+import { afterCommit } from "@/app/lib/afterCommit";
 import { BTN } from "@/app/admin/[tenant]/(panel)/buttons";
 import { ask } from "@/app/lib/dialog";
 import { useCallback, useEffect, useState } from "react";
@@ -49,7 +50,7 @@ export default function CampanaDetalle({ api, id, onBack }: { api: string; id: s
   }, [url]);
 
   useEffect(() => {
-    load();
+    return afterCommit(load);
   }, [load]);
 
   async function mark(send: Send, status: "SENT" | "PENDING") {

@@ -1,5 +1,6 @@
 "use client";
 
+import { afterCommit } from "@/app/lib/afterCommit";
 import AnchoredMenu from "@/app/components/AnchoredMenu";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ask } from "@/app/lib/dialog";
@@ -100,7 +101,7 @@ export default function ColaboradoresClient({ tenant }: { tenant: string }) {
     }
   }, [api, month]);
   useEffect(() => {
-    void load();
+    return afterCommit(load);
   }, [load]);
 
   const flash = (t: string) => {

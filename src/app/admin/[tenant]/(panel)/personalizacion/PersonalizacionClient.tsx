@@ -1,4 +1,5 @@
 "use client";
+import { afterCommit } from "@/app/lib/afterCommit";
 import NoraSelect from "@/app/components/NoraSelect";
 import { toast, useSaveBar } from "../configuracion/ui";
 
@@ -169,7 +170,7 @@ export default function PersonalizacionClient({ tenant, embedded = false }: { te
   const [moreDesign, setMoreDesign] = useState(true);
   // Dirección de la tienda para las vistas previas de Google y WhatsApp (tras montar: sin desajuste al hidratar).
   const [host, setHost] = useState("");
-  useEffect(() => setHost(window.location.host), []);
+  useEffect(() => afterCommit(() => setHost(window.location.host)), []);
   const [colorTab, setColorTab] = useState<ColorKey | "more">("primaryColor");
   const [error, setError] = useState("");
 

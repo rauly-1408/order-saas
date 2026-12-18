@@ -14,7 +14,19 @@ async function tenantByToken(req: NextRequest) {
   const auth = req.headers.get("authorization") ?? "";
   const token = auth.startsWith("Bearer ") ? auth.slice(7).trim() : "";
   if (!/^[A-Za-z0-9_-]{20,64}$/.test(token)) return null;
-  return prisma.tenant.findFirst({ where: { settings: { path: ["printing", "agentToken"], equals: token } }, select: { id: true, settings: true } });
+  // No descargar el JSON completo ni devolver el token en cada sondeo.
+  const [tenant] = await prisma.$queryRaw<{ id: string; settings: unknown; pending: boolean }[]>`
+    SELECT t.id, jsonb_build_object('printing', jsonb_build_object(
+      'agentSeenAt', t.settings #> '{printing,agentSeenAt}',
+      'printers', CASE WHEN ${req.method === "GET" && new URL(req.url).searchParams.has("store")}
+        THEN t.settings #> '{printing,printers}' END
+    )) AS settings,
+    EXISTS (SELECT 1 FROM "PrintJob" j WHERE j."tenantId" = t.id AND j.status = 'PENDING') AS pending
+    FROM "Tenant" t
+    WHERE t.settings #> '{printing,agentToken}' = to_jsonb(${token}::text)
+    LIMIT 1
+  `;
+  return tenant ?? null;
 }
 
 export async function GET(req: NextRequest) {
@@ -26,7 +38,7 @@ export async function GET(req: NextRequest) {
 
     // «Visto por última vez»: se guarda como mucho una vez por minuto.
     const cfg = readPrinting(tenant.settings);
-    await releaseScheduledKitchen(tenant.id); // comandas de programados que ya toca empezar
+    const released = await releaseScheduledKitchen(tenant.id); // comandas de programados que ya toca empezar
     const seen = cfg.agentSeenAt ? Date.parse(cfg.agentSeenAt) : 0;
     if (Date.now() - seen > 60_000) {
       // Solo esa clave: reescribir toda la configuración podría deshacer un
@@ -35,15 +47,24 @@ export async function GET(req: NextRequest) {
       await prisma.$executeRaw`UPDATE "Tenant" SET settings = jsonb_set(settings::jsonb, '{printing,agentSeenAt}', to_jsonb(${iso}::text)) WHERE id = ${tenant.id} AND settings::jsonb ? 'printing'`;
     }
 
+    // La liberación de programados puede haber añadido trabajo tras el SELECT.
+    if (!tenant.pending && !released) return NextResponse.json({ jobs: [] });
+
     // No imprimir lo que ya no sirve: pedidos cancelados o trabajos de hace más
     // de 2 horas (p. ej. si el agente estuvo apagado toda la noche).
     const stale = new Date(Date.now() - 2 * 3_600_000);
     await prisma.printJob.updateMany({ where: { tenantId: tenant.id, status: "PENDING", createdAt: { lt: stale } }, data: { status: "FAILED", error: "Caducado: llevaba más de 2 horas en cola" } });
-    const cancelled = await prisma.printJob.findMany({ where: { tenantId: tenant.id, status: "PENDING", orderId: { not: null } }, select: { id: true, orderId: true } });
-    if (cancelled.length) {
-      const dead = await prisma.order.findMany({ where: { id: { in: cancelled.map((j) => j.orderId!) }, status: "CANCELLED" }, select: { id: true } });
-      if (dead.length) await prisma.printJob.updateMany({ where: { tenantId: tenant.id, status: "PENDING", orderId: { in: dead.map((o) => o.id) } }, data: { status: "FAILED", error: "Pedido cancelado" } });
-    }
+    // Una sola operación en PostgreSQL, sin transferir IDs de pedidos a Vercel.
+    await prisma.$executeRaw`
+      UPDATE "PrintJob" AS j
+      SET status = 'FAILED', error = 'Pedido cancelado'
+      FROM "Order" AS o
+      WHERE j."tenantId" = ${tenant.id}
+        AND j.status = 'PENDING'
+        AND o.id = j."orderId"
+        AND o."tenantId" = j."tenantId"
+        AND o.status = 'CANCELLED'
+    `;
 
     // Con varios locales, cada agente pide solo los de las impresoras de su local (--store).
     const params = new URL(req.url).searchParams;
@@ -74,7 +95,7 @@ export async function POST(req: NextRequest) {
     if (!tenant) return NextResponse.json({ error: "Token no válido" }, { status: 401 });
     const b = (await req.json().catch(() => ({}))) as { id?: unknown; ok?: unknown; error?: unknown; attempt?: unknown };
     if (typeof b.id !== "string") return NextResponse.json({ error: "Falta id" }, { status: 400 });
-    const job = await prisma.printJob.findFirst({ where: { id: b.id, tenantId: tenant.id } });
+    const job = await prisma.printJob.findFirst({ where: { id: b.id, tenantId: tenant.id }, select: { id: true, status: true, attempts: true } });
     if (!job) return NextResponse.json({ error: "Trabajo no encontrado" }, { status: 404 });
     if (job.status !== "PENDING" || (typeof b.attempt === "number" && b.attempt !== job.attempts)) {
       return NextResponse.json({ ok: true });

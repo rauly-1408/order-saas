@@ -1,4 +1,5 @@
 "use client";
+import { afterCommit } from "@/app/lib/afterCommit";
 import NoraSelect from "@/app/components/NoraSelect";
 
 import { ask } from "@/app/lib/dialog";
@@ -32,9 +33,9 @@ export default function Impresoras({ tenant }: { tenant: string }) {
     if (res.ok) setData((await res.json()) as Data);
   }, [api]);
   useEffect(() => {
-    load();
+    const cancelStart = afterCommit(load);
     const t = setInterval(load, 15_000); // estado del agente y últimas impresiones
-    return () => clearInterval(t);
+    return () => { cancelStart(); clearInterval(t); };
   }, [load]);
 
   const saved: Form | null = data && { printers: data.printers, autoKitchen: data.autoKitchen, autoReceipt: data.autoReceipt, skipPreview: !!data.skipPreview };

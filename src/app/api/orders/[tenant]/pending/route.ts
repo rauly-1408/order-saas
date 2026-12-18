@@ -30,7 +30,7 @@ export async function GET(req: NextRequest) {
     orderBy: { updatedAt: "desc" },
     select: { id: true, orderNumber: true, customerName: true, totalCents: true, channel: true, cancelReason: true },
   });
-  const lowStock = await prisma.ingredient.findMany({
+  const lowStock = new URL(req.url).searchParams.get("stock") === "0" ? undefined : await prisma.ingredient.findMany({
     where: { tenantId: tenant.id, isActive: true, trackStock: true, minStock: { not: null }, stockQty: { lte: prisma.ingredient.fields.minStock } },
     orderBy: { name: "asc" },
     take: 50,

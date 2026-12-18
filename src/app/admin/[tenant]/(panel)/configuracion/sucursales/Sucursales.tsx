@@ -39,9 +39,6 @@ export default function Sucursales({ tenant }: { tenant: string }) {
     }
   }
 
-  const goHours = (id: string) => {
-    document.cookie = `panel_store=${encodeURIComponent(id)}; path=/; max-age=31536000; samesite=lax`;
-  };
 
   return (
     <div className="space-y-5">
@@ -136,3 +133,8 @@ function StoreForm({ value, onChange }: { value: Partial<Store>; onChange: (v: P
     </div>
   );
 }
+
+
+const goHours = (id: string) => {
+  document.cookie = `panel_store=${encodeURIComponent(id)}; path=/; max-age=31536000; samesite=lax`;
+};
