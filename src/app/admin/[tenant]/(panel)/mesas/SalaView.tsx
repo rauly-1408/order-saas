@@ -125,12 +125,12 @@ function TableTile({ t, now, selected, dimmed, compact = false, onTap }: { t: Ta
       {o?.joinedTo ? (
         <span className={`absolute -bottom-2 left-1/2 z-10 max-w-[140%] -translate-x-1/2 truncate whitespace-nowrap rounded-full bg-[var(--p-ink)] px-1.5 py-0.5 text-[9px] font-semibold leading-none text-white shadow sm:text-[10px] ${hideOnCompactFloor}`}>con {o.joinedTo}</span>
       ) : o?.label && (
-        <span className={`pointer-events-none absolute -bottom-2 left-1/2 z-10 w-max max-w-[140%] -translate-x-1/2 truncate rounded-full bg-[var(--p-ink)] px-1.5 py-0.5 text-[9px] font-semibold leading-tight text-white shadow max-sm:bottom-auto max-sm:top-full max-sm:max-w-full sm:text-[10px] ${externalName && (t.posY ?? 0) <= 85 ? "max-sm:mt-5" : "max-sm:mt-0.5"}`}>{o.label}</span>
+        <span className={`pointer-events-none absolute left-1/2 top-full z-10 mt-0.5 w-max max-w-full sm:max-w-[170%] -translate-x-1/2 truncate rounded-full bg-[var(--p-ink)] px-1.5 py-0.5 text-[9px] font-semibold leading-tight text-white shadow sm:text-[10px] ${externalName && (t.posY ?? 0) <= 85 ? "@max-[34rem]/floor:mt-5" : ""}`}>{o.label}</span>
       )}
       {o && !joined && (
         <span className={`absolute -top-1 left-1/2 z-10 -translate-x-1/2 whitespace-nowrap rounded-full px-1.5 py-0.5 text-[9px] font-bold tabular-nums leading-none shadow sm:text-[10px] max-sm:bottom-full max-sm:top-auto max-sm:mb-0.5 ${timeTone(m)}`}>{m < 60 ? `${m}′` : `${Math.floor(m / 60)}h${String(m % 60).padStart(2, "0")}`}</span>
       )}
-      {o && !joined && preparation(t) && <span className={`absolute -left-1 -bottom-1 z-10 rounded-full bg-white px-1 text-[9px] font-bold text-emerald-800 shadow ${hideOnCompactFloor}`}>{o.readyUnits}/{o.lines}</span>}
+      {o && !joined && !o.label && preparation(t) && <span className={`absolute -left-1 -bottom-1 z-10 rounded-full bg-white px-1 text-[9px] font-bold text-emerald-800 shadow ${hideOnCompactFloor}`}>{o.readyUnits}/{o.lines}</span>}
       {o?.billRequested && <span aria-hidden className={`absolute -right-1 -top-1 z-10 flex h-5 w-5 animate-pulse items-center justify-center rounded-full bg-amber-500 text-[10px] font-bold text-white shadow ring-2 ring-white ${hideOnCompactFloor}`}>€</span>}
     </button>
   );
