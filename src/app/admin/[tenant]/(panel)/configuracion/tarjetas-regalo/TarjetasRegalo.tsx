@@ -8,6 +8,7 @@ import { Card, Msg, euros, ghostBtn, input, primaryBtn, toast, useSaveBar, useTe
 
 type GiftCard = { id: string; code: string; initialCents: number; balanceCents: number; active: boolean; expiresAt: string | null; note: string | null; recipient: string | null; createdAt: string; _count: { orders: number } };
 type Brand = { name: string; logoUrl: string | null; color: string };
+const createInput = `${input} block h-11 min-w-0 max-w-full box-border`;
 
 // Enlace público de la tarjeta (lo que se manda al cliente) y el mensaje de WhatsApp.
 const cardLink = (tenant: string, code: string) => `${window.location.origin}/pedir/${tenant}/regalo/${code}`;
@@ -69,21 +70,21 @@ export default function TarjetasRegalo({ tenant }: { tenant: string }) {
       <Card title="Crear tarjeta regalo" description="Cóbrala en el local como cualquier venta y mándasela al cliente por WhatsApp: le llega su tarjeta con tu logo y su código.">
         <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,340px)] lg:items-start">
           <div className="grid gap-3 sm:grid-cols-2">
-            <label className="text-xs text-[var(--p-muted)]">
+            <label className="min-w-0 text-xs text-[var(--p-muted)]">
               Importe (€)
-              <input inputMode="decimal" value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} className={input} />
+              <input inputMode="decimal" value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} className={createInput} />
             </label>
-            <label className="text-xs text-[var(--p-muted)]">
+            <label className="min-w-0 text-xs text-[var(--p-muted)]">
               Para (sale en la tarjeta)
-              <input value={form.recipient} maxLength={40} onChange={(e) => setForm({ ...form, recipient: e.target.value })} placeholder="Ana" className={input} />
+              <input value={form.recipient} maxLength={40} onChange={(e) => setForm({ ...form, recipient: e.target.value })} placeholder="Ana" className={createInput} />
             </label>
-            <label className="text-xs text-[var(--p-muted)]">
+            <label className="min-w-0 text-xs text-[var(--p-muted)]">
               Caduca (opcional)
-              <input type="date" value={form.expiresAt} onChange={(e) => setForm({ ...form, expiresAt: e.target.value })} className={input} />
+              <input type="date" value={form.expiresAt} onChange={(e) => setForm({ ...form, expiresAt: e.target.value })} className={`${createInput} appearance-none py-0`} />
             </label>
-            <label className="text-xs text-[var(--p-muted)]">
+            <label className="min-w-0 text-xs text-[var(--p-muted)]">
               Nota interna (opcional)
-              <input value={form.note} onChange={(e) => setForm({ ...form, note: e.target.value })} placeholder="Pagada con tarjeta" className={input} />
+              <input value={form.note} onChange={(e) => setForm({ ...form, note: e.target.value })} placeholder="Pagada con tarjeta" className={createInput} />
             </label>
             <button
               type="button"
