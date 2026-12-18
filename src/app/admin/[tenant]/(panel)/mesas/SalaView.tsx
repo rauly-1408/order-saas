@@ -24,13 +24,6 @@ function timeTone(m: number): string {
   if (m >= 45) return "bg-amber-400 text-amber-950";
   return "bg-emerald-500 text-white";
 }
-const initials = (name: string | null) =>
-  (name ?? "")
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((w) => w[0]!.toUpperCase())
-    .join("");
 
 // Sillas alrededor de una mesa cuadrada según las plazas (hasta 8).
 type Slot = { side: "t" | "b" | "l" | "r"; at: number };
@@ -136,11 +129,6 @@ function TableTile({ t, now, selected, dimmed, compact = false, onTap }: { t: Ta
       )}
       {o && !joined && (
         <span className={`absolute -top-1 left-1/2 z-10 -translate-x-1/2 whitespace-nowrap rounded-full px-1.5 py-0.5 text-[9px] font-bold tabular-nums leading-none shadow sm:text-[10px] ${compact ? "@max-[34rem]/floor:bottom-full @max-[34rem]/floor:top-auto @max-[34rem]/floor:mb-0.5 @max-[34rem]/floor:text-[11px]" : ""} ${timeTone(m)}`}>{m < 60 ? `${m}′` : `${Math.floor(m / 60)}h${String(m % 60).padStart(2, "0")}`}</span>
-      )}
-      {o?.waiter && !round && !joined && (
-        <span title={o.waiter} className={`absolute -bottom-1 -right-1 z-10 flex h-5 min-w-5 items-center justify-center rounded-full bg-[var(--p-ink)] px-1 text-[9px] font-bold text-white shadow ring-2 ring-white ${hideOnCompactFloor}`}>
-          {initials(o.waiter)}
-        </span>
       )}
       {o && !joined && preparation(t) && <span className={`absolute -left-1 -bottom-1 z-10 rounded-full bg-white px-1 text-[9px] font-bold text-emerald-800 shadow ${hideOnCompactFloor}`}>{o.readyUnits}/{o.lines}</span>}
       {o?.billRequested && <span aria-hidden className={`absolute -right-1 -top-1 z-10 flex h-5 w-5 animate-pulse items-center justify-center rounded-full bg-amber-500 text-[10px] font-bold text-white shadow ring-2 ring-white ${hideOnCompactFloor}`}>€</span>}
