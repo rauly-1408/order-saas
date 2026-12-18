@@ -1,4 +1,5 @@
 "use client";
+import NoraCheckmark from "@/app/components/NoraCheckmark";
 import NoraChevron from "@/app/components/NoraChevron";
 
 import { uniqueProducts } from "@/app/lib/productCategoryOrder";
@@ -237,7 +238,7 @@ export default function RoundComposer({ tenant, orderId, opening, tableName, lab
                         onClick={() => setLines((ls) => ls.map((x, j) => (j === i ? { ...x, takeaway: !x.takeaway } : x)))}
                         className={`p-press rounded-full px-3 py-2 text-sm font-semibold ${l.takeaway ? "bg-[var(--p-ink)] text-white" : "border border-[var(--p-line)] bg-[var(--p-surface)] text-[var(--p-ink)]"}`}
                       >
-                        {l.takeaway ? "✓ Para llevar" : "Para llevar"}
+                        {l.takeaway ? <><NoraCheckmark />{" Para llevar"}</> : "Para llevar"}
                       </button>
                     )}
                   </div>

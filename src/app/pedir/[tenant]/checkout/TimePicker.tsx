@@ -1,4 +1,5 @@
 "use client";
+import NoraCheckmark from "@/app/components/NoraCheckmark";
 
 import { mixBg } from "@/app/lib/cssCompat";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -238,7 +239,7 @@ export default function TimePicker({ slots, value, onChange, lang, title }: { sl
                 </button>
                 <p className="text-[17px] font-semibold">{title}</p>
                 <button type="button" onClick={confirm} aria-label={T.ok} className="p-press flex h-11 w-11 items-center justify-center rounded-full text-[22px] font-bold" style={{ backgroundColor: "var(--brand-accent)", color: "var(--on-accent)" }}>
-                  ✓
+                  <NoraCheckmark />
                 </button>
               </div>
               <Panel slots={slots} value={draft || current.at} onChange={setDraft} lang={lang} />

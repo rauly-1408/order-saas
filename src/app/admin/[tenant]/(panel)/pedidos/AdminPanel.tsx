@@ -1,4 +1,5 @@
 "use client";
+import NoraCheckmark from "@/app/components/NoraCheckmark";
 import NoraChevron from "@/app/components/NoraChevron";
 import NoraSelect from "@/app/components/NoraSelect";
 
@@ -447,7 +448,7 @@ export default function AdminPanel({ tenant, perms = ALL_PERMS, newOrder = null 
                     </p>
                   )}
                   <div className="space-y-3">
-                    {roundsByColumn(col.key).map(r => <article key={r.id} className="rounded-2xl bg-[var(--p-surface)] p-4 shadow-sm ring-1 ring-[var(--p-line)]"><p className="text-xs font-semibold text-[var(--p-muted)]">En mesa · Ronda {r.round}</p><h3 className="mt-1 text-lg font-semibold">Mesa {r.tableName}</h3><p className="text-sm font-medium">{r.status === "READY" ? "Listo para servir" : "En cocina"}</p><ul className="my-3 space-y-2 text-sm">{r.items.map(i => <li key={i.id}><span>{i.quantity}× {i.productName}{i.readyAt ? " ✓" : ""}</span>{modifierLabels(i.modifiers).length > 0 && <p className="text-xs text-[var(--p-muted)]">{modifierLabels(i.modifiers).join(" · ")}</p>}{i.note && <p className="text-xs">{i.note}</p>}</li>)}</ul>{r.status === "READY" && <button type="button" disabled={updating === r.id} onClick={() => void serveRound(r)} className="mb-3 min-h-12 w-full rounded-full bg-[var(--p-brand)] px-4 text-sm font-semibold text-[var(--p-on-brand)] disabled:opacity-50">{updating === r.id ? "Guardando…" : "Marcar como servido"}</button>}<p className="text-xs text-[var(--p-muted)]">La cuenta se gestiona desde Mesas.</p></article>)}
+                    {roundsByColumn(col.key).map(r => <article key={r.id} className="rounded-2xl bg-[var(--p-surface)] p-4 shadow-sm ring-1 ring-[var(--p-line)]"><p className="text-xs font-semibold text-[var(--p-muted)]">En mesa · Ronda {r.round}</p><h3 className="mt-1 text-lg font-semibold">Mesa {r.tableName}</h3><p className="text-sm font-medium">{r.status === "READY" ? "Listo para servir" : "En cocina"}</p><ul className="my-3 space-y-2 text-sm">{r.items.map(i => <li key={i.id}><span>{i.quantity}× {i.productName}{i.readyAt ? <>{" "}<NoraCheckmark /></> : ""}</span>{modifierLabels(i.modifiers).length > 0 && <p className="text-xs text-[var(--p-muted)]">{modifierLabels(i.modifiers).join(" · ")}</p>}{i.note && <p className="text-xs">{i.note}</p>}</li>)}</ul>{r.status === "READY" && <button type="button" disabled={updating === r.id} onClick={() => void serveRound(r)} className="mb-3 min-h-12 w-full rounded-full bg-[var(--p-brand)] px-4 text-sm font-semibold text-[var(--p-on-brand)] disabled:opacity-50">{updating === r.id ? "Guardando…" : "Marcar como servido"}</button>}<p className="text-xs text-[var(--p-muted)]">La cuenta se gestiona desde Mesas.</p></article>)}
                     {list.length === 0 && roundsByColumn(col.key).length === 0 ? (
                       <p className="rounded-2xl border border-dashed border-[var(--p-line)] bg-[var(--p-surface)] px-4 py-10 text-center text-sm text-[var(--p-faint)]">
                         {col.key === "NEW" ? "Sin pedidos nuevos" : "No hay pedidos en este estado"}
@@ -496,7 +497,7 @@ export default function AdminPanel({ tenant, perms = ALL_PERMS, newOrder = null 
                 over === "DONE" ? "border-emerald-500 bg-emerald-50 text-emerald-700" : "border-emerald-400/70 bg-emerald-50/90 text-emerald-700"
               }`}
             >
-              ✅ Suelta aquí · {dropLabel}
+              <NoraCheckmark /> Suelta aquí · {dropLabel}
             </div>
           )}
 

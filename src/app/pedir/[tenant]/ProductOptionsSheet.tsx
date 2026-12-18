@@ -1,4 +1,5 @@
 "use client";
+import NoraCheckmark from "@/app/components/NoraCheckmark";
 import NoraChevron from "@/app/components/NoraChevron";
 
 import { storefrontImageSize } from "@/app/lib/media";
@@ -299,7 +300,7 @@ export default function ProductOptionsSheet({ product, onClose, onAdd, lang = "e
                                   : "border-[var(--border)] text-[var(--text-primary)]"
                               }`}
                             >
-                              {selected && "✓ "}
+                              {selected && <><NoraCheckmark />{" "}</>}
                               {option.name}
                               {option.priceDeltaCents > 0 && !priceHint && <span className="opacity-70"> +{euros(option.priceDeltaCents)}</span>}
                               {option.allergens && option.allergens.length > 0 && <span className="opacity-70"> · {option.allergens.join(", ")}</span>}

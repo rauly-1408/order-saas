@@ -1,4 +1,5 @@
 "use client";
+import NoraCheckmark from "@/app/components/NoraCheckmark";
 import NoraSelect from "@/app/components/NoraSelect";
 
 import { ask } from "@/app/lib/dialog";
@@ -252,7 +253,7 @@ export default function OrderCard({ order, perms = ALL_PERMS, estimates, now, bu
         <span className="text-lg font-bold tabular-nums text-[var(--p-ink)]">{toEuros(order.totalCents)}</span>
         {/* Cobro: pagado (y cómo) o pendiente de cobrar en persona */}
         {order.paymentStatus === "PAID" ? (
-          <span className="whitespace-nowrap rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700">✓ Pagado{order.paymentMethod ? ` · ${PAYMENT_LABEL[order.paymentMethod] ?? order.paymentMethod}` : ""}</span>
+          <span className="whitespace-nowrap rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700"><NoraCheckmark /> Pagado{order.paymentMethod ? ` · ${PAYMENT_LABEL[order.paymentMethod] ?? order.paymentMethod}` : ""}</span>
         ) : order.paymentStatus === "REFUNDED" ? (
           <span className="whitespace-nowrap rounded-full bg-black/[0.05] px-2.5 py-1 text-xs font-semibold text-[var(--p-muted)]">Devuelto</span>
         ) : (

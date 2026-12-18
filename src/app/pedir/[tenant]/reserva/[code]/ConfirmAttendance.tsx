@@ -1,4 +1,5 @@
 "use client";
+import NoraCheckmark from "@/app/components/NoraCheckmark";
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
@@ -25,7 +26,7 @@ export default function ConfirmAttendance({ tenant, code, lang }: { tenant: stri
   return (
     <div className="mt-6">
       <button type="button" disabled={busy} onClick={confirm} className="p-press w-full rounded-full bg-[var(--brand-accent)] py-3.5 text-[15px] font-bold text-[var(--on-accent)] disabled:opacity-60 sm:w-auto sm:px-6">
-        ✓ {T.bookGoConfirm}
+        <NoraCheckmark /> {T.bookGoConfirm}
       </button>
       {error && <p className="mt-2 text-[14px] font-semibold text-red-600" role="alert">{error}</p>}
     </div>

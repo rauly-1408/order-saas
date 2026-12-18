@@ -1,4 +1,5 @@
 "use client";
+import NoraCheckmark from "@/app/components/NoraCheckmark";
 import NoraSelect from "@/app/components/NoraSelect";
 
 import Link from "next/link";
@@ -36,7 +37,7 @@ const TYPE: Record<string, string> = { F2: "Simplificada", F1: "Completa", F3: "
 function Check({ ok, children }: { ok: boolean; children: React.ReactNode }) {
   return (
     <li className="flex items-start gap-2.5 py-1.5 text-sm">
-      <span aria-hidden className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-xs font-bold ${ok ? "bg-emerald-100 text-emerald-700" : "bg-amber-100 text-amber-800"}`}>{ok ? "✓" : "!"}</span>
+      <span aria-hidden className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-xs font-bold ${ok ? "bg-emerald-100 text-emerald-700" : "bg-amber-100 text-amber-800"}`}>{ok ? <NoraCheckmark /> : "!"}</span>
       <span>{children}</span>
     </li>
   );
@@ -130,7 +131,7 @@ export default function Facturacion({ tenant }: { tenant: string }) {
         }
       >
         <p className={`inline-flex items-center gap-2 rounded-full px-3 py-1 text-sm font-semibold ${data.chain.ok ? "bg-emerald-50 text-emerald-700" : "bg-red-50 text-red-600"}`}>
-          {data.chain.ok ? `✓ Cadena íntegra · ${data.count} ${data.count === 1 ? "registro" : "registros"}` : `✗ Cadena rota en ${data.chain.brokenAt}`}
+          {data.chain.ok ? <><NoraCheckmark />{" Cadena íntegra · "}{data.count}{" "}{data.count === 1 ? "registro" : "registros"}</> : `✗ Cadena rota en ${data.chain.brokenAt}`}
         </p>
         {data.sees && data.recent.length > 0 && (
           <div className="mt-4 overflow-x-auto">
@@ -296,7 +297,7 @@ function EnvioHacienda({ api, data, onData }: { api: string; data: Data; onData:
               <b>{data.pending}</b> {data.pending === 1 ? "factura pendiente" : "facturas pendientes"} de envío
             </p>
           ) : data.count > 0 ? (
-            <p className="text-emerald-700">✓ Todo enviado</p>
+            <p className="text-emerald-700"><NoraCheckmark /> Todo enviado</p>
           ) : null}
           {data.rejected > 0 && (
             <p className="font-semibold text-red-600">

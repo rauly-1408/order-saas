@@ -1,4 +1,5 @@
 "use client";
+import NoraCheckmark from "@/app/components/NoraCheckmark";
 import NoraChevron from "@/app/components/NoraChevron";
 
 import { ask } from "@/app/lib/dialog";
@@ -144,7 +145,7 @@ export default function Idiomas({ tenant }: { tenant: string }) {
               </p>
             ) : (
               <p>
-                ✓ <b>Todo traducido</b> ({total} textos). Cuando añadas o cambies algo de la carta, se traduce solo.
+                <NoraCheckmark /> <b>Todo traducido</b> ({total} textos). Cuando añadas o cambies algo de la carta, se traduce solo.
               </p>
             )}
           </div>

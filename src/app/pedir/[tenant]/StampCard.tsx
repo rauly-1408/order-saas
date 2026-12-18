@@ -1,4 +1,5 @@
 "use client";
+import NoraCheckmark from "@/app/components/NoraCheckmark";
 
 import { ui, type Lang } from "@/app/lib/i18n";
 
@@ -53,7 +54,7 @@ export default function StampCard({ ordersRequired, stamps, rewardName, rewardRe
                   : { border: "2px dashed currentColor", opacity: 0.45 }
               }
             >
-              {on ? "✓" : i + 1}
+              {on ? <NoraCheckmark /> : i + 1}
             </span>
           );
         })}

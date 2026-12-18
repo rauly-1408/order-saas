@@ -1,4 +1,5 @@
 "use client";
+import NoraCheckmark from "@/app/components/NoraCheckmark";
 
 import { useEffect, useMemo, useState } from "react";
 import { hasPromoPoster, type PromoPoster } from "@/app/lib/storefrontMarketing";
@@ -105,7 +106,7 @@ export default function ReservarClient(p: Props) {
       <main className="mx-auto max-w-2xl px-4 pb-16 pt-8 sm:px-6">
         {done ? (
           <section className="rounded-[26px] bg-[var(--surface-0)] p-6 text-center shadow-[0_1px_2px_rgba(0,0,0,0.06)] sm:p-8" role="status">
-            <p className="text-[44px]" aria-hidden>{done.status === "PENDING" || done.status === "WAITLIST" ? "🕓" : "✅"}</p>
+            <p className="text-[44px]" aria-hidden>{done.status === "PENDING" || done.status === "WAITLIST" ? "🕓" : <NoraCheckmark />}</p>
             <h1 className="mt-2 text-[28px] font-bold">{done.status === "WAITLIST" ? T.bookWaitDone : done.status === "PENDING" ? T.bookPending : T.bookDone}</h1>
             <p className="mt-2 text-[17px] font-semibold first-letter:uppercase">{when}</p>
             <p className="text-[15px] text-[var(--text-secondary)]">{T.bookPeopleN(guests)} · {form.name}</p>

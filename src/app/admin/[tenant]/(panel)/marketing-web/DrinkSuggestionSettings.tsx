@@ -1,7 +1,8 @@
 "use client";
+import NoraCheckmark from "@/app/components/NoraCheckmark";
 
 import { useState } from "react";
-import { ArrowDown, ArrowUp, Check, Plus, ShoppingBag, Sparkles, X } from "lucide-react";
+import { ArrowDown, ArrowUp, Plus, ShoppingBag, Sparkles, X } from "lucide-react";
 import NoraSelect from "@/app/components/NoraSelect";
 import type { DrinkChannel, DrinkRule } from "@/app/lib/drinkSuggestion";
 
@@ -134,7 +135,7 @@ export default function DrinkSuggestionSettings({ tenant, stores, categories }: 
                       <input className="sr-only" type="checkbox" checked={selected} onChange={e => change({
                         channels: e.target.checked ? [...rule.channels, channel] : rule.channels.filter(item => item !== channel),
                       })} />
-                      {selected && <Check size={16} aria-hidden className="shrink-0" />}{label}
+                      {selected && <NoraCheckmark size={16} className="shrink-0" />}{label}
                     </label>;
                   })}
                 </div>

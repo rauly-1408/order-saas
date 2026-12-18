@@ -1,4 +1,5 @@
 "use client";
+import NoraCheckmark from "@/app/components/NoraCheckmark";
 
 import AnchoredMenu from "@/app/components/AnchoredMenu";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -324,7 +325,7 @@ export default function ColaboradoresClient({ tenant }: { tenant: string }) {
                     {isCurrent ? null : c.paid ? (
                       <>
                         <span className="inline-flex h-10 items-center rounded-full bg-emerald-50 px-3.5 text-xs font-semibold text-emerald-700">
-                          ✓ Pagado {euros(c.paid.amountCents)} el {new Date(c.paid.paidAt).toLocaleDateString("es-ES")}
+                          <NoraCheckmark /> Pagado {euros(c.paid.amountCents)} el {new Date(c.paid.paidAt).toLocaleDateString("es-ES")}
                         </span>
                         <button onClick={() => undoPaid(c, m)} className="p-press inline-flex min-h-11 items-center rounded-full bg-black/[0.05] px-4 text-xs font-semibold hover:bg-black/[0.08]">
                           Deshacer

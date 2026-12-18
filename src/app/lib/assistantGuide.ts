@@ -94,7 +94,7 @@ export const GUIDE: GuideEntry[] = [
     id: "cocina",
     title: "Pantalla de cocina",
     keys: ["pantalla de cocina", "kds", "cocina", "tablet cocina", "marcar listo"],
-    answer: "Menú → Día a día → Pantalla de cocina, en una tablet en la cocina. «Empezar» pasa el pedido a preparación y «✓ Listo» lo marca listo y avisa al cliente.",
+    answer: "Menú → Día a día → Pantalla de cocina, en una tablet en la cocina. «Empezar» pasa el pedido a preparación y «Marcar como listo» lo marca listo y avisa al cliente.",
   },
   {
     id: "reservas",

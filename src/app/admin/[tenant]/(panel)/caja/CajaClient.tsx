@@ -1,4 +1,5 @@
 "use client";
+import NoraCheckmark from "@/app/components/NoraCheckmark";
 
 import { uniqueProducts } from "@/app/lib/productCategoryOrder";
 import { activePosGroup, type PosGroup } from "@/app/lib/posCategoryGroups";
@@ -926,7 +927,7 @@ export default function CajaClient({
         </>
       ) : (
         <>
-          <div className="flex h-16 w-16 items-center justify-center rounded-full bg-emerald-100 text-3xl text-emerald-700">✓</div>
+          <div className="flex h-16 w-16 items-center justify-center rounded-full bg-emerald-100 text-3xl text-emerald-700"><NoraCheckmark /></div>
           <p className="mt-4 text-sm text-[var(--p-muted)]">Enviado a cocina</p>
           <p className="text-3xl font-semibold">Pedido nº {done.orderNumber}</p>
         </>
@@ -1363,7 +1364,7 @@ function CollabPicker({ collabs, value, onChange }: { collabs: { name: string; p
 function KnownCustomer({ known }: { known: ClienteResponse }) {
   return (
     <p className="mt-1.5 text-xs text-emerald-700">
-      ✓ {known.name ?? "Cliente conocido"}
+      <NoraCheckmark /> {known.name ?? "Cliente conocido"}
       {known.orders > 0 && ` · ${known.orders} ${known.orders === 1 ? "pedido" : "pedidos"}`} · datos rellenados
     </p>
   );

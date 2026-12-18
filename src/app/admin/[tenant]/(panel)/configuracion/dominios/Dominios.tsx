@@ -1,4 +1,5 @@
 "use client";
+import NoraCheckmark from "@/app/components/NoraCheckmark";
 
 import { ask } from "@/app/lib/dialog";
 import { useEffect, useState } from "react";
@@ -62,7 +63,7 @@ export default function Dominios({ tenant }: { tenant: string }) {
                 <div className="min-w-0 text-sm">
                   <p className="truncate font-semibold">{d.host}</p>
                   <p className="text-xs text-[var(--p-muted)]">
-                    {d.dns === "ok" ? "✅ El dominio ya apunta a tu tienda" : d.dns === "pending" ? "⏳ Todavía no apunta aquí (los cambios de DNS pueden tardar unas horas)" : "Pulsa «Comprobar» para ver si ya funciona"}
+                    {d.dns === "ok" ? <><NoraCheckmark />{" El dominio ya apunta a tu tienda"}</> : d.dns === "pending" ? "⏳ Todavía no apunta aquí (los cambios de DNS pueden tardar unas horas)" : "Pulsa «Comprobar» para ver si ya funciona"}
                   </p>
                 </div>
                 <div className="flex gap-2">

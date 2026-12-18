@@ -1,4 +1,5 @@
 "use client";
+import NoraCheckmark from "@/app/components/NoraCheckmark";
 import NoraSelect from "@/app/components/NoraSelect";
 
 import { useRef, useState } from "react";
@@ -120,7 +121,7 @@ export default function RecuentoVoz({ ingredients, api, onSaved }: Props) {
 
       {open && (
         <div className="border-t border-[var(--p-line)] px-4 pt-3 pb-4 sm:px-5">
-          {saved > 0 && !rows && <p className="mb-3 rounded-lg bg-emerald-50 px-3 py-2 text-sm font-semibold text-emerald-700">✓ {saved === 1 ? "Guardado 1 movimiento" : `Guardados ${saved} movimientos`}</p>}
+          {saved > 0 && !rows && <p className="mb-3 rounded-lg bg-emerald-50 px-3 py-2 text-sm font-semibold text-emerald-700"><NoraCheckmark /> {saved === 1 ? "Guardado 1 movimiento" : `Guardados ${saved} movimientos`}</p>}
 
           {!rows ? (
             <>
@@ -171,7 +172,7 @@ export default function RecuentoVoz({ ingredients, api, onSaved }: Props) {
                       <div className="flex items-start gap-2">
                         <p className="min-w-0 flex-1 truncate text-xs text-[var(--p-muted)]">«{r.heard}»</p>
                         {r.state === "done" ? (
-                          <span className="text-xs font-semibold text-emerald-700">✓ Guardado</span>
+                          <span className="text-xs font-semibold text-emerald-700"><NoraCheckmark /> Guardado</span>
                         ) : (
                           <button type="button" onClick={() => setRows((rs) => rs?.filter((x) => x.key !== r.key) ?? null)} aria-label="Quitar esta línea" className="-mt-1 -mr-1 h-8 w-8 shrink-0 rounded-full text-lg leading-none text-[var(--p-faint)] hover:text-red-500">
                             ×

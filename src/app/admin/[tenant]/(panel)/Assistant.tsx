@@ -1,4 +1,5 @@
 "use client";
+import NoraCheckmark from "@/app/components/NoraCheckmark";
 
 import { speechCtor, type Recognition } from "@/app/lib/speech";
 import { usePathname } from "next/navigation";
@@ -243,7 +244,7 @@ export default function Assistant({ tenant }: { tenant: string }) {
                   return (
                     <div key={a.productId} className="mt-3 rounded-xl bg-[var(--p-bg)] p-3">
                       {st === "done" ? (
-                        <p className="text-sm font-semibold text-emerald-700">✓ {a.available ? `«${a.productName}» vuelve a estar a la venta` : `«${a.productName}» agotado`}</p>
+                        <p className="text-sm font-semibold text-emerald-700"><NoraCheckmark /> {a.available ? `«${a.productName}» vuelve a estar a la venta` : `«${a.productName}» agotado`}</p>
                       ) : (
                         <>
                           <button type="button" disabled={st === "busy"} onClick={() => void apply(a)} className={`p-press w-full rounded-xl px-4 py-3 text-[15px] font-semibold text-white disabled:opacity-60 ${a.available ? "bg-[var(--p-brand)]" : "bg-red-600"}`}>

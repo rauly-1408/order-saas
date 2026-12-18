@@ -1,4 +1,5 @@
 "use client";
+import NoraCheckmark from "@/app/components/NoraCheckmark";
 
 import { useState } from "react";
 import { toast, useSaveBar } from "../ui";
@@ -39,7 +40,7 @@ export default function DatosNegocio({ tenant, initial, onSaved }: { tenant: str
           <p className="mt-0.5 text-[13px]">La ley (LSSI) exige mostrarlos en la tienda: {missing.join(", ").toLowerCase()}.</p>
         </div>
       ) : (
-        <div className="rounded-2xl bg-emerald-50 px-4 py-3 text-sm text-emerald-800">✓ Tienes todos los datos obligatorios. Salen en el pie de tu tienda y en los textos legales.</div>
+        <div className="rounded-2xl bg-emerald-50 px-4 py-3 text-sm text-emerald-800"><NoraCheckmark /> Tienes todos los datos obligatorios. Salen en el pie de tu tienda y en los textos legales.</div>
       )}
 
       <section className={card}>

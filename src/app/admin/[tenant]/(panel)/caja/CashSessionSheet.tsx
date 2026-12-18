@@ -1,4 +1,5 @@
 "use client";
+import NoraCheckmark from "@/app/components/NoraCheckmark";
 import NoraChevron from "@/app/components/NoraChevron";
 
 import { ask } from "@/app/lib/dialog";
@@ -272,7 +273,7 @@ export default function CashSessionSheet({
               </>
             ) : (
               <>
-                <div className="mx-auto mt-3 flex h-14 w-14 items-center justify-center rounded-full bg-emerald-100 text-2xl text-emerald-700">✓</div>
+                <div className="mx-auto mt-3 flex h-14 w-14 items-center justify-center rounded-full bg-emerald-100 text-2xl text-emerald-700"><NoraCheckmark /></div>
                 <p className="mt-3 text-sm text-[var(--p-muted)]">Recuento guardado: {euros(closed.countedCashCents)}. El encargado verá si cuadra.</p>
               </>
             )}

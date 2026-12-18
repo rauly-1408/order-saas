@@ -1,4 +1,5 @@
 "use client";
+import NoraCheckmark from "@/app/components/NoraCheckmark";
 import NoraSelect from "@/app/components/NoraSelect";
 
 import { useMemo, useRef, useState } from "react";
@@ -310,7 +311,7 @@ export default function Albaran({ data, api, onSaved, onInvoice }: { data: Overv
             {check && (
               <p className={`mt-2 rounded-lg px-3 py-2 text-center text-xs font-semibold ${check.ok ? "bg-emerald-50 text-emerald-800" : "bg-amber-50 text-amber-800"}`}>
                 {check.ok
-                  ? `✓ Las ${rows.length} líneas suman lo mismo que la factura`
+                  ? <><NoraCheckmark />{" Las "}{rows.length}{" líneas suman lo mismo que la factura"}</>
                   : check.diffCents != null
                     ? `Las líneas no cuadran con el total: ${check.diffCents > 0 ? "faltan" : "sobran"} ${euros(Math.abs(check.diffCents))}. Revisa si falta alguna línea o un descuento.`
                     : "No he podido comprobar el total. Revisa las líneas."}

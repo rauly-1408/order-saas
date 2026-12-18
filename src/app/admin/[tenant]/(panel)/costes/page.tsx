@@ -1,3 +1,4 @@
+import NoraCheckmark from "@/app/components/NoraCheckmark";
 import { requireManagerPage } from "@/app/lib/auth";
 import { prisma } from "@/app/lib/prisma";
 import CostesClient from "./CostesClient";
@@ -28,7 +29,7 @@ function CostesUpsell() {
         <ul className="mt-4 space-y-3">
           {items.map(([title, text]) => (
             <li key={title} className="flex gap-3">
-              <span className="mt-0.5 text-[var(--p-brand)]">✓</span>
+              <span className="mt-0.5 text-[var(--p-brand)]"><NoraCheckmark /></span>
               <span>
                 <span className="font-semibold">{title}.</span> <span className="text-[var(--p-muted)]">{text}</span>
               </span>

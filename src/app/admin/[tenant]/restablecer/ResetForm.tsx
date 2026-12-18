@@ -1,4 +1,5 @@
 "use client";
+import NoraCheckmark from "@/app/components/NoraCheckmark";
 
 import { useState } from "react";
 
@@ -40,7 +41,7 @@ export default function ResetForm({ tenant, tenantName, token, valid }: { tenant
         <div className="mt-8 rounded-[28px] bg-[var(--p-surface)] p-6 shadow-[0_24px_60px_-28px_rgba(0,0,0,0.35)] sm:p-8">
           {state === "done" ? (
             <div className="space-y-4">
-              <h2 className="text-lg font-semibold">Contraseña cambiada ✓</h2>
+              <h2 className="text-lg font-semibold">Contraseña cambiada <NoraCheckmark /></h2>
               <p className="text-[15px]">Ya puedes entrar con tu contraseña nueva. Por seguridad, se han cerrado las sesiones que tuvieras abiertas en otros dispositivos.</p>
               <a href={`/admin/${tenant}/login`} className="p-press block w-full rounded-full bg-[var(--p-brand)] py-3.5 text-center text-[15px] font-semibold text-white no-underline">
                 Entrar al panel

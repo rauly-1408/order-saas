@@ -1,4 +1,5 @@
 "use client";
+import NoraCheckmark from "@/app/components/NoraCheckmark";
 import NoraSelect from "@/app/components/NoraSelect";
 
 import { ask } from "@/app/lib/dialog";
@@ -246,7 +247,7 @@ export default function Consumibles({ data, api, onSaved }: { data: Overview; ap
               <div className="mt-2 flex flex-wrap gap-2" role="group" aria-label="Categorías">
                 {data.categories.map((c) => (
                   <button key={c.id} type="button" aria-pressed={form.perItemCategoryIds.includes(c.id)} onClick={() => set({ perItemCategoryIds: toggle(form.perItemCategoryIds, c.id) })} className={`rounded-full px-3 py-1.5 text-xs font-semibold ${form.perItemCategoryIds.includes(c.id) ? "bg-[var(--p-brand)] text-white" : "bg-[var(--p-surface)] ring-1 ring-[var(--p-line)]"}`}>
-                    {form.perItemCategoryIds.includes(c.id) ? "✓ " : ""}
+                    {form.perItemCategoryIds.includes(c.id) ? <><NoraCheckmark />{" "}</> : ""}
                     {c.name}
                   </button>
                 ))}
@@ -258,7 +259,7 @@ export default function Consumibles({ data, api, onSaved }: { data: Overview; ap
                 <div className="flex flex-wrap gap-2">
                   {KINDS.map((k) => (
                     <button key={k.key} type="button" aria-pressed={form.channels.includes(k.key)} onClick={() => set({ channels: toggle(form.channels, k.key) })} className={`rounded-full px-3.5 py-2 text-sm font-semibold ${form.channels.includes(k.key) ? "bg-[var(--p-ink)] text-white" : "bg-[var(--p-surface)] ring-1 ring-[var(--p-line)]"}`}>
-                      {form.channels.includes(k.key) ? "✓ " : ""}
+                      {form.channels.includes(k.key) ? <><NoraCheckmark />{" "}</> : ""}
                       {k.label}
                     </button>
                   ))}

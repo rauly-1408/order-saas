@@ -1,4 +1,5 @@
 "use client";
+import NoraCheckmark from "@/app/components/NoraCheckmark";
 import NoraChevron from "@/app/components/NoraChevron";
 
 import { MARKETPLACE_SOURCES } from "@/app/lib/marketplaceSources";
@@ -787,7 +788,7 @@ function JourneyActivity({ url }: { url: string }) {
   </div>;
 }
 
-function ClosingRow({ k, v, strong = false }: { k: string; v: string; strong?: boolean }) {
+function ClosingRow({ k, v, strong = false }: { k: string; v: React.ReactNode; strong?: boolean }) {
   return (
     <div className={`flex justify-between gap-3 ${strong ? "font-semibold" : ""}`}>
       <dt className={strong ? "" : "text-[var(--p-muted)]"}>{k}</dt>
@@ -951,7 +952,7 @@ function ClosingCard({ c, activityUrl, open, onToggle, onPrint, onPrintHere, onP
                 {!!sm?.inCents && <ClosingRow k="+ Entradas" v={euros(sm.inCents)} />}
                 {!!sm?.outCents && <ClosingRow k="− Salidas" v={euros(sm.outCents)} />}
                 <ClosingRow k="Contado al cerrar" v={euros(c.countedCashCents)} />
-                <ClosingRow k={diff === 0 ? "Cuadre perfecto" : diff > 0 ? "Sobra en el día" : "Descuadre del día"} v={diff === 0 ? "✓" : euros(Math.abs(diff))} strong />
+                <ClosingRow k={diff === 0 ? "Cuadre perfecto" : diff > 0 ? "Sobra en el día" : "Descuadre del día"} v={diff === 0 ? <NoraCheckmark /> : euros(Math.abs(diff))} strong />
               </dl>
               <p className="mt-2 text-xs text-[var(--p-muted)]">
                 Abrió {c.openedByName ?? "—"} a las {hhmm(c.openedAt)} · cerró {c.closedByName ?? "—"} a las {hhmm(c.closedAt)}

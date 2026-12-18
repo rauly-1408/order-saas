@@ -1,4 +1,5 @@
 "use client";
+import NoraCheckmark from "@/app/components/NoraCheckmark";
 import NoraChevron from "@/app/components/NoraChevron";
 import { uniqueProducts } from "@/app/lib/productCategoryOrder";
 import { defaultPosGroup, resolvePosGroup, type PosGrouping } from "@/app/lib/posCategoryGroups";
@@ -894,7 +895,7 @@ export default function CartaClient({ tenant, onEditOptions }: {
                             <DietBadges tags={[tag]} size={24} decorative />
                           </span>
                           {label}
-                          {on && <span aria-hidden>✓</span>}
+                          {on && <span aria-hidden><NoraCheckmark /></span>}
                         </button>
                       );
                     })}
