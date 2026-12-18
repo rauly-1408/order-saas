@@ -14,7 +14,7 @@ export const dynamic = "force-dynamic";
 // Los pedidos (online y Caja) cambian de estado con /api/orders/status como en
 // Pedidos. Cualquiera con acceso a Pedidos. Ver docs/PANTALLA-COCINA.md
 
-const viewOf = (v: unknown): KitchenView => (v === "COCINA" || v === "BARRA" ? v : "TODO");
+const viewOf = (v: unknown): KitchenView => (v === "TODO" || v === "BARRA" ? v : "COCINA");
 
 async function ctx(req: NextRequest) {
   const slug = new URL(req.url).pathname.split("/").at(-2) ?? "";

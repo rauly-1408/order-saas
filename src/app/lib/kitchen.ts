@@ -1,6 +1,7 @@
 import { prisma } from "@/app/lib/prisma";
-import { accessOf, defaultStationCategories } from "@/app/lib/roles";
+import { accessOf } from "@/app/lib/roles";
 import { modifierLabels } from "@/app/lib/menuOptions";
+import { defaultPosGroup, readPosGrouping, resolvePosGroup } from "@/app/lib/posCategoryGroups";
 import { tableLabel } from "@/app/lib/tables";
 
 // Pantalla de cocina (KDS): las comandas pendientes de preparar, de la tienda
@@ -28,18 +29,33 @@ export const DONE_WINDOW_MS = 3 * 3_600_000;
 
 type Who = { role: string; position?: string | null; stationCategoryIds?: string[] };
 
-// Qué secciones ve esta pantalla: las del puesto, o las de la vista elegida.
-async function sectionsFor(tenantId: string, who: Who, view: KitchenView): Promise<{ station: "COCINA" | "BARRA" | null; ids: Set<string> }> {
-  const station = accessOf(who).station ?? (view === "TODO" ? null : view);
-  if (!station) return { station: null, ids: new Set() };
-  if (accessOf(who).station) return { station, ids: new Set(who.stationCategoryIds ?? []) };
-  const cats = await prisma.category.findMany({ where: { tenantId }, select: { id: true, name: true } });
-  return { station, ids: new Set(defaultStationCategories(station, cats)) };
+// Usa la misma clasificación que el TPV y limita los puestos a sus categorías.
+async function stationFilter(tenantId: string, who: Who, view: KitchenView, productIds: string[]) {
+  const roleStation = accessOf(who).station;
+  const station = roleStation ?? (view === "TODO" ? null : view);
+  if (!station) return { station, includes: () => true };
+
+  const [tenant, products] = await Promise.all([
+    prisma.tenant.findUnique({ where: { id: tenantId }, select: { settings: true } }),
+    prisma.product.findMany({
+      where: { tenantId, id: { in: [...new Set(productIds)] } },
+      select: { id: true, category: { select: { id: true, name: true, slug: true } } },
+    }),
+  ]);
+  const grouping = readPosGrouping(tenant?.settings);
+  const categories = new Map(products.map((p) => [p.id, p.category]));
+  const allowed = roleStation ? new Set(who.stationCategoryIds ?? []) : null;
+  const includes = (productId: string) => {
+    const category = categories.get(productId);
+    if (!category) return station === "COCINA";
+    const drink = defaultPosGroup(category).id === "drinks" || resolvePosGroup(category, grouping).id === "drinks";
+    return (station === "BARRA") === drink && (!allowed || allowed.has(category.id));
+  };
+  return { station, includes };
 }
 
 // done = true → los «Hechos» (listos hace menos de 3 h), del más reciente al más antiguo.
 export async function kitchenTickets(tenantId: string, storeId: string | null, who: Who, view: KitchenView, done = false): Promise<{ station: "COCINA" | "BARRA" | null; tickets: KitchenTicket[] }> {
-  const { station, ids } = await sectionsFor(tenantId, who, view);
   const byStore = storeId ? { storeId } : {};
   const since = new Date(Date.now() - DONE_WINDOW_MS);
   const [orders, tables] = await Promise.all([
@@ -54,10 +70,8 @@ export async function kitchenTickets(tenantId: string, storeId: string | null, w
       select: { id: true, customerName: true, guests: true, joinedTableIds: true, table: { select: { name: true } }, items: { where: done ? { readyAt: { gte: since } } : { readyAt: null }, orderBy: { createdAt: "asc" }, select: { id: true, productId: true, productName: true, quantity: true, modifiers: true, note: true, round: true, createdAt: true, readyAt: true } } },
     }),
   ]);
-  // Sección de cada producto, para repartir entre cocina y barra.
-  const productIds = [...new Set([...orders.flatMap((o) => o.items), ...tables.flatMap((o) => o.items)].map((l) => l.productId))];
-  const cat = new Map((productIds.length ? await prisma.product.findMany({ where: { id: { in: productIds } }, select: { id: true, categoryId: true } }) : []).map((p) => [p.id, p.categoryId]));
-  const mine = (productId: string) => (!station ? true : cat.has(productId) ? ids.has(cat.get(productId)!) : station === "COCINA");
+  const productIds = [...orders, ...tables].flatMap((order) => order.items.map((item) => item.productId));
+  const { station, includes: mine } = await stationFilter(tenantId, who, view, productIds);
   const line = (l: { id: string; quantity: number; productName: string; modifiers: unknown; note: string | null }): KitchenLine => ({ id: l.id, quantity: l.quantity, name: l.productName, modifiers: modifierLabels(l.modifiers), note: l.note });
 
   const tickets: KitchenTicket[] = [];
@@ -105,9 +119,8 @@ export async function undoReady(tenantId: string, orderId: string, round: number
   }
   const order = await prisma.order.findFirst({ where: { id: orderId, tenantId, status: "OPEN", tableId: { not: null } }, select: { items: { where: { round, servedAt: null, readyAt: { gte: new Date(Date.now() - DONE_WINDOW_MS) } }, select: { id: true, productId: true } } } });
   if (!order) return { error: "Esa mesa ya está cobrada o cerrada" };
-  const { station, ids } = await sectionsFor(tenantId, who, view);
-  const cat = new Map((await prisma.product.findMany({ where: { id: { in: order.items.map((l) => l.productId) } }, select: { id: true, categoryId: true } })).map((p) => [p.id, p.categoryId]));
-  const lineIds = order.items.filter((l) => (!station ? true : cat.has(l.productId) ? ids.has(cat.get(l.productId)!) : station === "COCINA")).map((l) => l.id);
+  const { includes } = await stationFilter(tenantId, who, view, order.items.map((line) => line.productId));
+  const lineIds = order.items.filter((line) => includes(line.productId)).map((line) => line.id);
   if (!lineIds.length) return { error: "No hay nada de esa ronda que volver a cocina" };
   await prisma.orderLine.updateMany({ where: { id: { in: lineIds }, servedAt: null }, data: { readyAt: null } });
   return { ok: true };
@@ -118,9 +131,8 @@ export async function undoReady(tenantId: string, orderId: string, round: number
 export async function markRoundReady(tenantId: string, orderId: string, round: number, who: Who, view: KitchenView): Promise<number> {
   const order = await prisma.order.findFirst({ where: { id: orderId, tenantId, status: "OPEN", tableId: { not: null } }, select: { id: true, items: { where: { round, readyAt: null }, select: { id: true, productId: true } } } });
   if (!order) return 0;
-  const { station, ids } = await sectionsFor(tenantId, who, view);
-  const cat = new Map((await prisma.product.findMany({ where: { id: { in: order.items.map((l) => l.productId) } }, select: { id: true, categoryId: true } })).map((p) => [p.id, p.categoryId]));
-  const lineIds = order.items.filter((l) => (!station ? true : cat.has(l.productId) ? ids.has(cat.get(l.productId)!) : station === "COCINA")).map((l) => l.id);
+  const { includes } = await stationFilter(tenantId, who, view, order.items.map((line) => line.productId));
+  const lineIds = order.items.filter((line) => includes(line.productId)).map((line) => line.id);
   if (!lineIds.length) return 0;
   const r = await prisma.orderLine.updateMany({ where: { id: { in: lineIds }, readyAt: null }, data: { readyAt: new Date() } });
   return r.count;

@@ -48,7 +48,7 @@ function beep() {
 }
 
 export default function KdsClient({ tenant, station }: { tenant: string; station: "COCINA" | "BARRA" | null }) {
-  const [view, setView] = useState<KitchenView>(station ?? "TODO");
+  const [view, setView] = useState<KitchenView>(station ?? "COCINA");
   const [tickets, setTickets] = useState<KitchenTicket[] | null>(null);
   const [error, setError] = useState("");
   const [now, setNow] = useState(() => Date.now());
@@ -65,8 +65,8 @@ export default function KdsClient({ tenant, station }: { tenant: string; station
   useEffect(() => {
     setPortal((document.querySelector(".panel") as HTMLElement | null) ?? document.body);
     try {
-      const v = localStorage.getItem("kds-view") as KitchenView | null;
-      if (!station && v && VIEWS.some((x) => x.key === v)) setView(v);
+      const v = localStorage.getItem("kds-view");
+      if (!station && v === "BARRA") setView(v);
       setSound(localStorage.getItem("kds-sound") === "1");
     } catch {}
   }, [station]);
