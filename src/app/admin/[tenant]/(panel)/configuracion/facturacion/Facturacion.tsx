@@ -94,18 +94,21 @@ export default function Facturacion({ tenant }: { tenant: string }) {
       </Card>
 
       <Card title="Entorno y numeración" description="Modalidad VERI*FACTU: cada factura se envía a Hacienda al momento y el ticket lleva la leyenda «VERI*FACTU».">
-        <div className="grid gap-4 sm:grid-cols-2">
-          <label className="text-sm">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <label className="block min-w-0 text-sm">
             Entorno
-            <NoraSelect value={cfg.environment} onChange={(e) => set({ environment: e.target.value as Cfg["environment"] })} className={input}>
-              <option value="PRUEBAS">Pruebas (el QR apunta al entorno de pruebas de la AEAT)</option>
-              <option value="PRODUCCION">Producción (facturas reales)</option>
+            <NoraSelect chevronIcon aria-label="Entorno" value={cfg.environment} onChange={(e) => set({ environment: e.target.value as Cfg["environment"] })} className={`${input} max-w-full`}>
+              <option value="PRUEBAS">Pruebas</option>
+              <option value="PRODUCCION">Producción</option>
             </NoraSelect>
-          </label>
-          <label className="text-sm">
-            Letra de la serie
-            <input value={cfg.seriesPrefix} onChange={(e) => set({ seriesPrefix: e.target.value.toUpperCase().replace(/[^A-Z]/g, "").slice(0, 3) })} className={input} placeholder="T" />
             <span className="mt-1 block text-xs text-[var(--p-muted)]">
+              {cfg.environment === "PRUEBAS" ? "El QR apunta al entorno de pruebas de la AEAT." : "Entorno de facturas reales."}
+            </span>
+          </label>
+          <label className="block min-w-0 text-sm">
+            Letra de la serie
+            <input value={cfg.seriesPrefix} onChange={(e) => set({ seriesPrefix: e.target.value.toUpperCase().replace(/[^A-Z]/g, "").slice(0, 3) })} className={`${input} block min-h-11 min-w-0 max-w-full box-border`} placeholder="T" />
+            <span className="mt-1 block text-xs text-[var(--p-muted)] [overflow-wrap:anywhere]">
               Números: {cfg.seriesPrefix || "T"}
               {new Date().getFullYear()}-000001, -000002… Las rectificativas van en su propia serie (R{new Date().getFullYear()}).
             </span>
