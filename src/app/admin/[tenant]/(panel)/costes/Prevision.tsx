@@ -1,4 +1,5 @@
 "use client";
+import NoraSelect from "@/app/components/NoraSelect";
 import NoraChevron from "@/app/components/NoraChevron";
 
 
@@ -86,20 +87,19 @@ export default function Prevision({ data, api, onOrder }: Props) {
           ))}
           <DayChip active={sel === "week"} onClick={() => setSel("week")} top="7 días" bottom="Para pedir" />
           {res.days.length > 2 && (
-            <label className={`relative flex min-h-12 min-w-0 cursor-pointer flex-col items-center justify-center rounded-xl border px-0.5 py-1.5 text-center focus-within:ring-2 focus-within:ring-[var(--p-brand)] @min-[40rem]:hidden ${extraDay ? "border-[var(--p-brand)] bg-[var(--p-brand-soft)] text-[var(--p-brand)]" : "border-[var(--p-line)] text-[var(--p-ink)]"}`}>
-              <span aria-hidden className="flex items-center justify-center gap-0.5 whitespace-nowrap text-[11px] font-semibold">
-                {extraDay ? cap(dateLabel(extraDay.ymd, { weekday: "short" })) : "Más días"}
-                <NoraChevron className="shrink-0" />
-              </span>
-              {extraDay && <span aria-hidden className="text-[11px] text-[var(--p-muted)]">{dateLabel(extraDay.ymd, { day: "numeric", month: "short" })}</span>}
-              <select aria-label="Más días de previsión" value={extraDay ? String(sel) : ""} onChange={(event) => setSel(Number(event.target.value))}
-                className="absolute inset-0 w-full cursor-pointer opacity-0">
+            <div className="min-w-0 @min-[40rem]:hidden">
+              <NoraSelect aria-label="Más días de previsión" value={extraDay ? String(sel) : ""} onChange={(event) => setSel(Number(event.target.value))}
+                className={`min-h-12 justify-center! gap-1! rounded-xl border px-1 py-1.5 text-center text-[11px] font-semibold focus-visible:ring-2 focus-visible:ring-[var(--p-brand)] ${extraDay ? "border-[var(--p-brand)] bg-[var(--p-brand-soft)] text-[var(--p-brand)]" : "border-[var(--p-line)] text-[var(--p-ink)]"}`}
+                triggerLabel={<>
+                  <span className="block truncate">{extraDay ? cap(dateLabel(extraDay.ymd, { weekday: "short" })) : "Más días"}</span>
+                  {extraDay && <span className="block font-normal text-[var(--p-muted)]">{dateLabel(extraDay.ymd, { day: "numeric", month: "short" })}</span>}
+                </>}>
                 <option value="" disabled>Elegir día</option>
                 {res.days.slice(2).map((d, index) => <option key={d.ymd} value={index + 2}>
                   {cap(dateLabel(d.ymd, { weekday: "long", day: "numeric", month: "short" }))}{d.closed ? " · Cerrado" : ""}
                 </option>)}
-              </select>
-            </label>
+              </NoraSelect>
+            </div>
           )}
         </div>
 
