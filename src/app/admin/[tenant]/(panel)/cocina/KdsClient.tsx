@@ -1,5 +1,6 @@
 "use client";
 
+import { afterCommit } from "@/app/lib/afterCommit";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -58,16 +59,18 @@ export default function KdsClient({ tenant, station }: { tenant: string; station
   const seen = useRef<Set<string> | null>(null);
   const [showDone, setShowDone] = useState(false); // «Hechos»: lo marcado listo
   const [doneList, setDoneList] = useState<KitchenTicket[] | null>(null);
-  const [undo, setUndo] = useState<{ t: KitchenTicket; until: number } | null>(null); // «Deshacer» tras marcar listo
+  const [undo, setUndo] = useState<{ t: KitchenTicket } | null>(null); // «Deshacer» tras marcar listo
   const undoTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
-    setPortal((document.querySelector(".panel") as HTMLElement | null) ?? document.body);
-    try {
-      const v = localStorage.getItem("kds-view") as KitchenView | null;
-      if (!station && v && VIEWS.some((x) => x.key === v)) setView(v);
-      setSound(localStorage.getItem("kds-sound") === "1");
-    } catch {}
+    return afterCommit(() => {
+      setPortal((document.querySelector(".panel") as HTMLElement | null) ?? document.body);
+      try {
+        const v = localStorage.getItem("kds-view") as KitchenView | null;
+        if (!station && v && VIEWS.some((x) => x.key === v)) setView(v);
+        setSound(localStorage.getItem("kds-sound") === "1");
+      } catch {}
+    });
   }, [station]);
 
   const load = useCallback(async () => {
@@ -96,9 +99,9 @@ export default function KdsClient({ tenant, station }: { tenant: string; station
   }, [tenant, view]);
   useEffect(() => {
     if (!showDone) return;
-    loadDone();
+    const cancelStart = afterCommit(loadDone);
     const t = setInterval(() => !document.hidden && loadDone(), POLL_MS * 2);
-    return () => clearInterval(t);
+    return () => { cancelStart(); clearInterval(t); };
   }, [showDone, loadDone]);
 
   // Volver a cocina una comanda marcada lista por error.
@@ -123,10 +126,11 @@ export default function KdsClient({ tenant, station }: { tenant: string; station
 
   useEffect(() => {
     seen.current = null;
-    load();
+    const cancelStart = afterCommit(load);
     const t = setInterval(() => !document.hidden && load(), POLL_MS);
     const c = setInterval(() => setNow(Date.now()), 15000);
     return () => {
+      cancelStart();
       clearInterval(t);
       clearInterval(c);
     };
@@ -148,7 +152,7 @@ export default function KdsClient({ tenant, station }: { tenant: string; station
       // Marcada lista: unos segundos para deshacer si fue sin querer.
       if (t.kind === "round" || t.status === "PREPARING") {
         if (undoTimer.current) clearTimeout(undoTimer.current);
-        setUndo({ t, until: Date.now() + 10_000 });
+        setUndo({ t });
         undoTimer.current = setTimeout(() => setUndo(null), 10_000);
       }
       await load();

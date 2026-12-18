@@ -1,5 +1,6 @@
 "use client";
 
+import { afterCommit } from "@/app/lib/afterCommit";
 import { activePosGroup, type PosGroup } from "@/app/lib/posCategoryGroups";
 import PosGroupTabs from "../PosGroupTabs";
 import { BTN } from "@/app/admin/[tenant]/(panel)/buttons";
@@ -168,9 +169,11 @@ export default function CajaClient({
   const [hoy, setHoy] = useState<HoyResponse | null>(null);
   const [hideTakings, setHideTakings] = useState(false); // ojo tachado: importes tapados
   useEffect(() => {
-    try {
-      setHideTakings(localStorage.getItem("caja:hideTakings") === "1");
-    } catch {}
+    return afterCommit(() => {
+      try {
+        setHideTakings(localStorage.getItem("caja:hideTakings") === "1");
+      } catch {}
+    });
   }, []);
   function toggleHide() {
     setHideTakings((v) => {
@@ -184,16 +187,18 @@ export default function CajaClient({
   const [editing, setEditing] = useState<string | null>(null); // línea desplegada
   const [parked, setParked] = useState<Parked[]>([]);
   const [parkedOpen, setParkedOpen] = useState(false);
-  const [parkedReady, setParkedReady] = useState(false);
+  const [parkedReady, setParkedReady] = useState<string | null>(null);
   useEffect(() => {
-    try {
-      const raw = localStorage.getItem(parkedKey(tenant));
-      if (raw) setParked(JSON.parse(raw) as Parked[]);
-    } catch {}
-    setParkedReady(true);
+    return afterCommit(() => {
+      try {
+        const raw = localStorage.getItem(parkedKey(tenant));
+        setParked(raw ? JSON.parse(raw) as Parked[] : []);
+      } catch { setParked([]); }
+      setParkedReady(tenant);
+    });
   }, [tenant]);
   useEffect(() => {
-    if (!parkedReady) return;
+    if (parkedReady !== tenant) return;
     try {
       localStorage.setItem(parkedKey(tenant), JSON.stringify(parked));
     } catch {}
@@ -222,7 +227,9 @@ export default function CajaClient({
   // animación de entrada de la página encierra los elementos «fixed».
   const [portal, setPortal] = useState<HTMLElement | null>(null);
   useEffect(() => {
-    setPortal((document.querySelector(".panel") as HTMLElement | null) ?? document.body);
+    return afterCommit(() => {
+      setPortal((document.querySelector(".panel") as HTMLElement | null) ?? document.body);
+    });
   }, []);
 
   useEffect(() => {
@@ -331,15 +338,15 @@ export default function CajaClient({
   useEffect(() => {
     const p = phone.replace(/[\s-]/g, "");
     if (!/^(?:\+34|0034)?[6789]\d{8}$/.test(p)) {
-      setKnown(null);
-      return;
+      return afterCommit(() => setKnown(null));
     }
     let alive = true;
     const t = setTimeout(() => {
       fetch(`/api/admin/${tenant}/caja/cliente?telefono=${encodeURIComponent(p)}`, { cache: "no-store" })
         .then((r) => (r.ok ? r.json() : null))
         .then((d: ClienteResponse | null) => {
-          if (!alive || !d?.found) return setKnown(null);
+          if (!alive) return;
+          if (!d?.found) return setKnown(null);
           setKnown(d);
           if (d.name) setName((n) => n || d.name || "");
           if (d.addresses[0]) setAddress((a) => a || d.addresses[0].address);
@@ -370,7 +377,7 @@ export default function CajaClient({
 
   function add(product: Product, extra: { optionIds: string[]; comboChoices?: ComboChoice[]; modifiers: OrderLineModifier[]; unitPriceCents: number; note?: string }) {
     // Con nota, línea aparte (no se suma a la misma sin nota).
-    const key = `${product.id}::${[...extra.optionIds].sort().join(",")}${extra.comboChoices?.length ? `::${comboChoicesKey(extra.comboChoices)}` : ""}${extra.note ? `::${Date.now()}` : ""}`;
+    const key = `${product.id}::${[...extra.optionIds].sort().join(",")}${extra.comboChoices?.length ? `::${comboChoicesKey(extra.comboChoices)}` : ""}${extra.note ? `::${crypto.randomUUID()}` : ""}`;
     setLines((ls) => {
       const i = ls.findIndex((l) => l.key === key);
       if (i >= 0) return ls.map((l, j) => (j === i ? { ...l, quantity: l.quantity + 1 } : l));

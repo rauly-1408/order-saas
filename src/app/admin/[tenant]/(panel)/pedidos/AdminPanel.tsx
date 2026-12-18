@@ -1,4 +1,5 @@
 "use client";
+import { afterCommit } from "@/app/lib/afterCommit";
 import NoraSelect from "@/app/components/NoraSelect";
 
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -41,11 +42,13 @@ export default function AdminPanel({ tenant, perms = ALL_PERMS, newOrder = null 
   // «＋ Nuevo pedido» encima del tablero, sin cambiar de página (?nuevo=telefono lo abre por teléfono).
   const [composer, setComposer] = useState<null | { phone: boolean }>(null);
   useEffect(() => {
-    const q = new URLSearchParams(window.location.search).get("nuevo");
-    if (q && newOrder) {
-      setComposer({ phone: q === "telefono" });
-      window.history.replaceState(null, "", window.location.pathname);
-    }
+    return afterCommit(() => {
+      const q = new URLSearchParams(window.location.search).get("nuevo");
+      if (q && newOrder) {
+        setComposer({ phone: q === "telefono" });
+        window.history.replaceState(null, "", window.location.pathname);
+      }
+    });
   }, [newOrder]);
   const router = useRouter();
   const [orders, setOrders] = useState<Order[]>([]);
@@ -133,10 +136,11 @@ export default function AdminPanel({ tenant, perms = ALL_PERMS, newOrder = null 
   }, [tenant, router, storeFilter]);
 
   useEffect(() => {
-    loadOrders();
+    const cancelStart = afterCommit(loadOrders);
     const poll = setInterval(loadOrders, POLL_MS);
     const clock = setInterval(() => setNow(Date.now()), CLOCK_MS);
     return () => {
+      cancelStart();
       clearInterval(poll);
       clearInterval(clock);
     };
@@ -149,18 +153,20 @@ export default function AdminPanel({ tenant, perms = ALL_PERMS, newOrder = null 
     const id = window.location.hash.startsWith("#pedido-") ? window.location.hash.slice(8) : "";
     const order = id ? orders.find((o) => o.id === id) : undefined;
     if (!order) return;
-    focused.current = true;
-    const col = COLUMNS.find((c) => c.statuses.includes(order.status));
-    if (col) setTab(col.key);
-    requestAnimationFrame(() => {
-      const el = [...document.querySelectorAll<HTMLElement>(`[id="pedido-${id}"]`)].find((n) => n.offsetParent !== null);
-      if (!el) return;
-      el.scrollIntoView({ block: "center", behavior: "smooth" });
-      el.style.outline = "3px solid var(--p-brand)";
-      el.style.outlineOffset = "2px";
-      setTimeout(() => { el.style.outline = ""; el.style.outlineOffset = ""; }, 2600);
+    return afterCommit(() => {
+      focused.current = true;
+      const col = COLUMNS.find((c) => c.statuses.includes(order.status));
+      if (col) setTab(col.key);
+      requestAnimationFrame(() => {
+        const el = [...document.querySelectorAll<HTMLElement>(`[id="pedido-${id}"]`)].find((n) => n.offsetParent !== null);
+        if (!el) return;
+        el.scrollIntoView({ block: "center", behavior: "smooth" });
+        el.style.outline = "3px solid var(--p-brand)";
+        el.style.outlineOffset = "2px";
+        setTimeout(() => { el.style.outline = ""; el.style.outlineOffset = ""; }, 2600);
+      });
+      window.history.replaceState(null, "", window.location.pathname + window.location.search);
     });
-    window.history.replaceState(null, "", window.location.pathname + window.location.search);
   }, [orders]);
 
   // Pedido nuevo detectado por el aviso global: refrescar el tablero ya.

@@ -1,5 +1,6 @@
 "use client";
 
+import { afterCommit } from "@/app/lib/afterCommit";
 import { ask } from "@/app/lib/dialog";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { readPanelCache, writePanelCache } from "../../panelCache";
@@ -63,14 +64,16 @@ export default function Idiomas({ tenant }: { tenant: string }) {
 
   // Al entrar: si el inglés está activo y falta algo, se traduce solo.
   useEffect(() => {
-    reload()
-      .then((d) => {
-        if (!autoRan.current && d.english && d.aiEnabled && d.texts.some((t) => !t.en)) {
-          autoRan.current = true;
-          translate("missing");
-        }
-      })
-      .catch((e) => setError(e instanceof Error ? e.message : "No se pudieron cargar los textos"));
+    return afterCommit(() => {
+      reload()
+        .then((d) => {
+          if (!autoRan.current && d.english && d.aiEnabled && d.texts.some((t) => !t.en)) {
+            autoRan.current = true;
+            translate("missing");
+          }
+        })
+        .catch((e) => setError(e instanceof Error ? e.message : "No se pudieron cargar los textos"));
+    });
   }, [reload, translate]);
 
   const keyOf = (t: MenuText) => `${t.ref}|${t.field}`;

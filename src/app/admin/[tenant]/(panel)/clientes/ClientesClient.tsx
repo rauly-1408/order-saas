@@ -1,5 +1,6 @@
 "use client";
 
+import { afterCommit } from "@/app/lib/afterCommit";
 import { useCallback, useEffect, useState } from "react";
 import type { Overview } from "./types";
 import { readPanelCache, writePanelCache } from "../panelCache";
@@ -43,7 +44,7 @@ export default function ClientesClient({ tenant }: { tenant: string }) {
   }, [api, tenant]);
 
   useEffect(() => {
-    reload();
+    return afterCommit(reload);
   }, [reload]);
 
   return (

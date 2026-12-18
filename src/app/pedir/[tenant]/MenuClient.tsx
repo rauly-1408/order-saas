@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 "use client";
 
+import { afterCommit } from "@/app/lib/afterCommit";
 import Link from "next/link";
 import { ESTAFETEN_CATEGORIES } from "@/app/lib/estafetenSeo";
 import NoraSelect from "@/app/components/NoraSelect";
@@ -113,8 +114,7 @@ export default function MenuClient({ tenant, tenantName, localMenu = false, cate
       deliverySelected = !menuOnly && sessionStorage.getItem("pedir-price-channel") === "DELIVERY";
     } catch {}
     if (!deliverySelected) {
-      setCategories(initialCategories);
-      return () => { cancelled = true; };
+      return afterCommit(() => setCategories(initialCategories));
     }
     fetch(`/api/menu/${tenant}?channel=DELIVERY`, { cache: "no-store" })
       .then((response) => response.ok ? response.json() : null)
@@ -139,12 +139,8 @@ export default function MenuClient({ tenant, tenantName, localMenu = false, cate
     router.refresh();
   }
   const { items, addItem, inc, dec, remove, reprice } = useCart();
-  const [activeCategory, setActiveCategory] = useState(categoryPageSlug ?? categories[0]?.slug ?? "");
-  useEffect(() => {
-    if (!categories.some((category) => category.slug === activeCategory)) {
-      setActiveCategory(categories[0]?.slug ?? "");
-    }
-  }, [categories, activeCategory]);
+  const [selectedCategory, setActiveCategory] = useState(categoryPageSlug ?? categories[0]?.slug ?? "");
+  const activeCategory = categories.some((c) => c.slug === selectedCategory) ? selectedCategory : categories[0]?.slug ?? "";
   // Producto cuyo selector de opciones (pan, guarnición, extras) está abierto.
   const [optionsFor, setOptionsFor] = useState<MenuProduct | null>(null);
   // Combo cuyo selector de pasos está abierto, y lo que se puede elegir dentro.
@@ -315,13 +311,15 @@ export default function MenuClient({ tenant, tenantName, localMenu = false, cate
   const secondUnitSeen = useRef(false);
   useEffect(() => {
     if (menuOnly || !secondUnitPromo || eligiblePromoQuantity <= 0 || secondUnitSeen.current) return;
-    const key = `pedir-second-unit-seen:${tenant}`;
-    secondUnitSeen.current = true;
-    try {
-      if (sessionStorage.getItem(key)) return;
-      sessionStorage.setItem(key, "1");
-    } catch {}
-    setSecondUnitModalOpen(true);
+    return afterCommit(() => {
+      const key = `pedir-second-unit-seen:${tenant}`;
+      secondUnitSeen.current = true;
+      try {
+        if (sessionStorage.getItem(key)) return;
+        sessionStorage.setItem(key, "1");
+      } catch {}
+      setSecondUnitModalOpen(true);
+    });
   }, [eligiblePromoQuantity, secondUnitPromo, tenant, menuOnly]);
   const canSchedule = !!store?.slots && (store.slots.TAKEAWAY.length > 0 || store.slots.DELIVERY.length > 0);
   const firstSlug = categories[0]?.slug;
@@ -396,11 +394,13 @@ export default function MenuClient({ tenant, tenantName, localMenu = false, cate
   const showPickup = hasPickup && (orderChannel === "TAKEAWAY" || !hasDelivery);
   useEffect(() => {
     if (menuOnly) return;
-    try {
-      const selected = sessionStorage.getItem("pedir-channel") || sessionStorage.getItem("pedir-price-channel");
-      if (selected === "DELIVERY" || selected === "TAKEAWAY") setOrderChannel(selected);
-      else setStartChoice(true);
-    } catch { setStartChoice(true); }
+    return afterCommit(() => {
+      try {
+        const selected = sessionStorage.getItem("pedir-channel") || sessionStorage.getItem("pedir-price-channel");
+        if (selected === "DELIVERY" || selected === "TAKEAWAY") setOrderChannel(selected);
+        else setStartChoice(true);
+      } catch { setStartChoice(true); }
+    });
   }, [menuOnly]);
   function selectPickup() {
     deliveryRequest.current++;

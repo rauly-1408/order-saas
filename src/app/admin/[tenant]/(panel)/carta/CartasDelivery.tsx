@@ -1,5 +1,6 @@
 "use client";
 
+import { afterCommit } from "@/app/lib/afterCommit";
 import Image from "next/image";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -303,7 +304,7 @@ function ItemSheet({ tenant, list, product, onClose, onSaved }: { tenant: string
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [portal, setPortal] = useState<Element | null>(null);
-  useEffect(() => setPortal(document.querySelector(".panel") ?? document.body), []);
+  useEffect(() => afterCommit(() => setPortal(document.querySelector(".panel") ?? document.body)), []);
   async function save() {
     if (item.offered && item.priceText && parseEurosOrNull(item.priceText) === "bad") return setError("Escribe el precio en euros, por ejemplo 6,90, o déjalo vacío.");
     setBusy(true);

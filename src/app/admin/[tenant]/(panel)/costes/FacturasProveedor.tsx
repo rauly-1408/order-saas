@@ -1,5 +1,6 @@
 "use client";
 
+import { afterCommit } from "@/app/lib/afterCommit";
 import { useCallback, useEffect, useState } from "react";
 import type { InvoiceLineRecord, VatRow } from "@/app/lib/invoice";
 import { euros } from "./types";
@@ -47,7 +48,7 @@ export default function FacturasProveedor({ api, refresh }: { api: string; refre
     }
   }, [api]);
   useEffect(() => {
-    void load();
+    return afterCommit(load);
   }, [load, refresh]);
 
   if (error) return <p className="text-sm text-[var(--p-accent)]">{error}</p>;

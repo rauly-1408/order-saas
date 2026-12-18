@@ -1,5 +1,6 @@
 "use client";
 
+import { afterCommit } from "@/app/lib/afterCommit";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "./ui";
 
@@ -52,7 +53,7 @@ export default function Repartidores({ tenant }: { tenant: string }) {
     }
   }, [api]);
 
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => afterCommit(() => { void load(); }), [load]);
 
   function startCreate() {
     setEditingId(null);

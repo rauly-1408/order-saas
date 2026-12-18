@@ -1,5 +1,6 @@
 "use client";
 
+import { afterCommit } from "@/app/lib/afterCommit";
 import { ask } from "@/app/lib/dialog";
 import { useCallback, useEffect, useState } from "react";
 import { readPanelCache, writePanelCache } from "../panelCache";
@@ -59,7 +60,7 @@ export default function Combos({ tenant }: { tenant: string }) {
   }, [api, cacheKey]);
 
   useEffect(() => {
-    reload();
+    return afterCommit(reload);
   }, [reload]);
 
   async function save() {

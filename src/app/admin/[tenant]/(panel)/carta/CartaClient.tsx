@@ -1,4 +1,5 @@
 "use client";
+import { afterCommit } from "@/app/lib/afterCommit";
 import { defaultPosGroup, resolvePosGroup, type PosGrouping } from "@/app/lib/posCategoryGroups";
 import { ActionMenu } from "@/app/components/AnchoredMenu";
 import NoraSelect from "@/app/components/NoraSelect";
@@ -95,7 +96,7 @@ export default function CartaClient({ tenant, onEditOptions }: {
     } catch {
       setDelivery([]);
     }
-  }, [tenant]);
+  }, [tenant, setDelivery]);
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState("");
   const [renaming, setRenaming] = useState<{ id: string; name: string } | null>(null);
@@ -113,7 +114,9 @@ export default function CartaClient({ tenant, onEditOptions }: {
   const [busy, setBusy] = useState<string | null>(null); // producto con un cambio rápido en curso
   const [portal, setPortal] = useState<HTMLElement | null>(null);
   useEffect(() => {
-    setPortal((document.querySelector(".panel") as HTMLElement | null) ?? document.body);
+    return afterCommit(() => {
+      setPortal((document.querySelector(".panel") as HTMLElement | null) ?? document.body);
+    });
   }, []);
   // Categorías plegadas (se recuerdan en este dispositivo). Al principio todas
   // menos la primera, que queda abierta para que se vea cómo funcionan.
@@ -121,11 +124,13 @@ export default function CartaClient({ tenant, onEditOptions }: {
   const [collapsed, setCollapsed] = useState<Set<string> | null>(null);
   useEffect(() => {
     if (collapsed !== null || categories.length === 0) return;
-    try {
-      const saved = localStorage.getItem(collapsedKey);
-      if (saved) return setCollapsed(new Set(JSON.parse(saved) as string[]));
-    } catch {}
-    setCollapsed(new Set(categories.slice(1).map((c) => c.id)));
+    return afterCommit(() => {
+      try {
+        const saved = localStorage.getItem(collapsedKey);
+        if (saved) return setCollapsed(new Set(JSON.parse(saved) as string[]));
+      } catch {}
+      setCollapsed(new Set(categories.slice(1).map((c) => c.id)));
+    });
   }, [categories, collapsed, collapsedKey]);
   const setCollapsedAndSave = (next: Set<string>) => {
     setCollapsed(next);
@@ -162,7 +167,7 @@ export default function CartaClient({ tenant, onEditOptions }: {
     }
   }, [tenant, cacheKey]);
   useEffect(() => {
-    fetchData();
+    return afterCommit(fetchData);
   }, [fetchData]);
 
   const flash = (ok: boolean, text: string) => {

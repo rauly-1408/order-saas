@@ -494,7 +494,7 @@ function PlanEditor({ tables, fixtures, zone, storeId, api, onSaved, onTapTable,
   const drag = useRef<Drag | null>(null);
 
   function addFixture(kind: Fixture["kind"]) {
-    const f = { ...FIXTURE_NEW[kind], id: `f${Date.now()}` };
+    const f = { ...FIXTURE_NEW[kind], id: `f${crypto.randomUUID()}` };
     setFx((l) => [...l, f]);
     setMoved(true);
     setSelectedId(f.id);

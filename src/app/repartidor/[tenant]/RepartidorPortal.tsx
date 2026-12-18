@@ -1,4 +1,5 @@
 "use client";
+import { afterCommit } from "@/app/lib/afterCommit";
 import NoraSelect from "@/app/components/NoraSelect";
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
@@ -49,9 +50,9 @@ export default function RepartidorPortal({ tenant }: { tenant: string }) {
   }, [api]);
 
   useEffect(() => {
-    void load();
+    const cancelStart = afterCommit(load);
     const timer = window.setInterval(() => void load(), 15000);
-    return () => window.clearInterval(timer);
+    return () => { cancelStart(); window.clearInterval(timer); };
   }, [load]);
 
   async function login(e: FormEvent) {

@@ -1,5 +1,6 @@
 "use client";
 
+import { afterCommit } from "@/app/lib/afterCommit";
 import AnchoredMenu from "@/app/components/AnchoredMenu";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTabFromUrl } from "../useTabFromUrl";
@@ -145,7 +146,7 @@ export default function CostesClient({ tenant }: { tenant: string }) {
   }, [api, tenant]);
 
   useEffect(() => {
-    reload();
+    return afterCommit(reload);
   }, [reload]);
 
   // Enlace directo a una pestaña (p. ej. el aviso de stock → ?tab=compras, o un enlace de NORA).

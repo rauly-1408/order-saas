@@ -1,5 +1,6 @@
 "use client";
 
+import { afterCommit } from "@/app/lib/afterCommit";
 import { ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
 import Link from "next/link";
 import { usePrintPreview } from "../PrintPreview";
@@ -147,8 +148,10 @@ export default function FacturasClient({ tenant, initialOrder, initialTicket, in
   );
 
   useEffect(() => {
-    if (initialOrder) lookup(`pedido=${encodeURIComponent(initialOrder)}`);
-    else if (initialTicket) lookup(`buscar=${encodeURIComponent(initialTicket)}`);
+    return afterCommit(() => {
+      if (initialOrder) lookup(`pedido=${encodeURIComponent(initialOrder)}`);
+      else if (initialTicket) lookup(`buscar=${encodeURIComponent(initialTicket)}`);
+    });
   }, [api, initialOrder, initialTicket, lookup]);
 
   async function issue(e: React.FormEvent) {

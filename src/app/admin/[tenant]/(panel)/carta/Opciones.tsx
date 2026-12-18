@@ -1,5 +1,6 @@
 "use client";
 
+import { afterCommit } from "@/app/lib/afterCommit";
 import { ask } from "@/app/lib/dialog";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { readPanelCache, writePanelCache } from "../panelCache";
@@ -66,7 +67,7 @@ export default function Opciones({ tenant, product, onBackToProduct }: {
     }
   }, [api, cacheKey]);
   useEffect(() => {
-    void reload();
+    return afterCommit(reload);
   }, [reload]);
 
   const productName = useMemo(() => new Map((data?.categories ?? []).flatMap((c) => c.products.map((p) => [p.id, p.name] as const))), [data]);
