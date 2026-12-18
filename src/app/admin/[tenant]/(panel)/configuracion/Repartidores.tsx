@@ -44,13 +44,12 @@ export default function Repartidores({ tenant }: { tenant: string }) {
   const [generatingCode, setGeneratingCode] = useState<string | null>(null);
 
   const load = useCallback(async () => {
-    setLoading(true);
-    setLoadError(false);
     try {
       const res = await fetch(api, { cache: "no-store" });
       const json = (await res.json().catch(() => ({}))) as { couriers?: Rider[]; error?: string };
       if (!res.ok) throw new Error(json.error ?? "No se pudieron cargar los repartidores");
       setRiders(Array.isArray(json.couriers) ? json.couriers : []);
+      setLoadError(false);
     } catch {
       setLoadError(true);
     } finally {
@@ -59,6 +58,12 @@ export default function Repartidores({ tenant }: { tenant: string }) {
   }, [api]);
 
   useEffect(() => { void load(); }, [load]);
+
+  function retryLoad() {
+    setLoading(true);
+    setLoadError(false);
+    void load();
+  }
 
   function startCreate() {
     setEditingId(null);
@@ -184,7 +189,7 @@ export default function Repartidores({ tenant }: { tenant: string }) {
         ) : loadError ? (
           <div className="flex flex-wrap items-center gap-3 rounded-xl bg-[var(--p-bg)] p-3">
             <p role="alert" className="text-sm text-[var(--p-ink)]">No se pudieron cargar los repartidores.</p>
-            <button type="button" onClick={() => void load()} className={buttonClass}>Reintentar</button>
+            <button type="button" onClick={retryLoad} className={buttonClass}>Reintentar</button>
           </div>
         ) : riders.length === 0 ? (
           formOpen ? null : (
