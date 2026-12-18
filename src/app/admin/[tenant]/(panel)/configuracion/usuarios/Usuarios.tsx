@@ -359,10 +359,10 @@ export default function Usuarios({ tenant, overview = false }: { tenant: string;
                 <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[var(--p-muted)]" aria-hidden />
                 <input aria-label="Buscar empleados" placeholder="Nombre, teléfono o correo" value={search} onChange={event => setSearch(event.target.value)} className={`${input} !mt-0 !pl-9`} />
               </label>
-              <NoraSelect aria-label="Puesto" value={positionFilter} onChange={event => setPositionFilter(event.target.value as typeof positionFilter)} className={`${input} !mt-0`}>
+              <NoraSelect chevronIcon aria-label="Puesto" value={positionFilter} onChange={event => setPositionFilter(event.target.value as typeof positionFilter)} className={`${input} !mt-0`}>
                 <option value="all">Cualquier puesto</option>{PUESTOS.map(p => <option key={p.key} value={p.key}>{p.label}</option>)}
               </NoraSelect>
-              <NoraSelect aria-label="Acceso" value={accessFilter} onChange={event => setAccessFilter(event.target.value)} className={`${input} !mt-0`}>
+              <NoraSelect chevronIcon aria-label="Acceso" value={accessFilter} onChange={event => setAccessFilter(event.target.value)} className={`${input} !mt-0`}>
                 <option value="all">Cualquier acceso</option>{["Cuenta activa", "Sin invitar", "Activación pendiente", "Enlace caducado", "Desactivada"].map(label => <option key={label}>{label}</option>)}
               </NoraSelect>
               {stores.length > 1 && <NoraSelect aria-label="Local" value={storeFilter} onChange={event => setStoreFilter(event.target.value)} className={`${input} !mt-0`}>
