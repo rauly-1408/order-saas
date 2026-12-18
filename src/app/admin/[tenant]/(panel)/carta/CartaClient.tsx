@@ -1,4 +1,5 @@
 "use client";
+import { ChevronDown } from "lucide-react";
 import { defaultPosGroup, resolvePosGroup, type PosGrouping } from "@/app/lib/posCategoryGroups";
 import { ActionMenu } from "@/app/components/AnchoredMenu";
 import NoraSelect from "@/app/components/NoraSelect";
@@ -107,7 +108,7 @@ export default function CartaClient({ tenant, onEditOptions }: {
   const [editingGroupId, setEditingGroupId] = useState<string | null>(null);
   const [newGroupName, setNewGroupName] = useState("");
   const [groupBusy, setGroupBusy] = useState(false);
-  const [groupEdit, setGroupEdit] = useState<{ categoryId: string; groupId: string } | null>(null);
+  const [creatingGroup, setCreatingGroup] = useState(false);
   const [creatingCategory, setCreatingCategory] = useState(false);
   const [categoryToDelete, setCategoryToDelete] = useState<Category | null>(null);
   const [deleteConfirmation, setDeleteConfirmation] = useState("");
@@ -198,6 +199,7 @@ export default function CartaClient({ tenant, onEditOptions }: {
       if (!res.ok) throw new Error(result.error ?? "No se pudo guardar el grupo");
       setGrouping({ groups: result.groups, assignments: result.assignments });
       setEditingGroupId(null);
+      setCreatingGroup(false);
       setNewGroupName("");
       if (addingCategory && !editingGroupId) setNewCategoryGroup(result.group.id);
       flash(true, `Grupo «${result.group.name}» ${editingGroupId ? "actualizado" : "creado"}`);
@@ -206,9 +208,8 @@ export default function CartaClient({ tenant, onEditOptions }: {
     } finally { setGroupBusy(false); }
   }
 
-  async function assignGroup() {
-    if (!groupEdit || groupBusy) return;
-    const { categoryId, groupId } = groupEdit;
+  async function assignGroup(categoryId: string, groupId: string) {
+    if (groupBusy) return;
     setGroupBusy(true);
     try {
       const res = await fetch(`${groupApi}/${encodeURIComponent(categoryId)}`, {
@@ -217,7 +218,6 @@ export default function CartaClient({ tenant, onEditOptions }: {
       });
       if (!res.ok) throw new Error((await res.json()).error ?? "No se pudo guardar el grupo");
       setGrouping((prev) => prev ? { ...prev, assignments: { ...prev.assignments, [categoryId]: groupId } } : prev);
-      setGroupEdit(null);
       flash(true, "Grupo de la categoría guardado");
     } catch (e) {
       flash(false, e instanceof Error ? e.message : "No se pudo guardar el grupo");
@@ -485,21 +485,28 @@ export default function CartaClient({ tenant, onEditOptions }: {
             {grouping?.groups.map(group => (
               <li key={group.id} className="flex items-center justify-between gap-2">
                 <span className="min-w-0 wrap-anywhere text-sm">{group.name}</span>
-                <button type="button" aria-label={`Editar ${group.name}`} disabled={groupBusy} onClick={() => { setEditingGroupId(group.id); setNewGroupName(group.name); }}
+                <button type="button" aria-label={`Editar ${group.name}`} disabled={groupBusy} onClick={() => { setCreatingGroup(false); setEditingGroupId(group.id); setNewGroupName(group.name); }}
                   className="min-h-11 shrink-0 rounded-lg px-3 text-sm font-semibold text-[var(--p-brand)] hover:bg-[var(--p-brand-soft)]">Editar</button>
               </li>
             ))}
           </ul>
-          <form onSubmit={event => { event.preventDefault(); void saveGroup(); }} className="flex flex-col gap-2 border-t border-[var(--p-line)] pt-3 sm:flex-row sm:items-end">
-            <label className="min-w-0 flex-1 text-sm font-medium">{editingGroupId ? "Editar nombre del grupo" : "Nombre del nuevo grupo"}
-              <input maxLength={40} value={newGroupName} onChange={e => setNewGroupName(e.target.value)}
-                className="mt-1 min-h-11 w-full rounded-xl px-3" />
-            </label>
-            <div className="flex justify-end gap-2">
-              {editingGroupId && <button type="button" disabled={groupBusy} onClick={() => { setEditingGroupId(null); setNewGroupName(""); }} className="min-h-11 rounded-xl border border-[var(--p-line)] px-4 text-sm">Cancelar</button>}
-              <button type="submit" disabled={!grouping || !newGroupName.trim() || groupBusy} className="min-h-11 rounded-xl bg-[var(--p-brand)] px-4 text-sm font-semibold text-white disabled:opacity-50">{editingGroupId ? "Guardar nombre" : "Crear grupo"}</button>
-            </div>
-          </form>
+          {creatingGroup || editingGroupId ? (
+            <form onSubmit={event => { event.preventDefault(); void saveGroup(); }} className="flex flex-col gap-2 border-t border-[var(--p-line)] pt-3 sm:flex-row sm:items-end">
+              <label className="min-w-0 flex-1 text-sm font-medium">{editingGroupId ? "Editar nombre del grupo" : "Nombre del nuevo grupo"}
+                <input key={editingGroupId ?? "new"} autoFocus maxLength={40} value={newGroupName} onChange={e => setNewGroupName(e.target.value)}
+                  className="mt-1 min-h-11 w-full rounded-xl px-3" />
+              </label>
+              <div className="flex justify-end gap-2">
+                <button type="button" disabled={groupBusy} onClick={() => { setEditingGroupId(null); setCreatingGroup(false); setNewGroupName(""); }} className="min-h-11 rounded-xl border border-[var(--p-line)] px-4 text-sm">Cancelar</button>
+                <button type="submit" disabled={!grouping || !newGroupName.trim() || groupBusy} className="min-h-11 rounded-xl bg-[var(--p-brand)] px-4 text-sm font-semibold text-white disabled:opacity-50">{editingGroupId ? "Guardar nombre" : "Crear grupo"}</button>
+              </div>
+            </form>
+          ) : (
+            <button type="button" disabled={!grouping || groupBusy} onClick={() => { setNewGroupName(""); setCreatingGroup(true); }}
+              className="min-h-11 rounded-xl bg-[var(--p-brand-soft)] px-4 text-sm font-semibold text-[var(--p-brand)] disabled:opacity-50">
+              + CREAR NUEVO GRUPO
+            </button>
+          )}
         </section>
       )}
       {addingCategory && (
@@ -598,12 +605,15 @@ export default function CartaClient({ tenant, onEditOptions }: {
                     )}
                   </button>
                 )}
-                {currentGroup && !order && renaming?.id !== g.id && (
-                  <button type="button" aria-label={`Cambiar grupo de ${g.name}: ${currentGroup.name}`}
-                    onClick={() => setGroupEdit({ categoryId: g.id, groupId: currentGroup.id })}
-                    className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full bg-[var(--p-brand-soft)] px-3 text-xs font-semibold text-[var(--p-brand)] sm:min-h-8">
-                    <span className="block max-w-24 truncate sm:max-w-36">{currentGroup.name}</span><span aria-hidden="true">⌄</span>
-                  </button>
+                {currentGroup && grouping && !order && renaming?.id !== g.id && (
+                  <span className="relative shrink-0 rounded-full bg-[var(--p-brand-soft)] text-[var(--p-brand)]">
+                    <select aria-label={`Cambiar grupo de ${g.name}`} value={currentGroup.id} disabled={groupBusy}
+                      onChange={event => void assignGroup(g.id, event.target.value)}
+                      className="min-h-11 max-w-28 cursor-pointer appearance-none truncate rounded-full! bg-transparent! pl-3 pr-7 text-xs font-semibold disabled:opacity-50 sm:max-w-44">
+                      {grouping.groups.map(group => <option key={group.id} value={group.id}>{group.name}</option>)}
+                    </select>
+                    <ChevronDown aria-hidden="true" size={14} className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2" />
+                  </span>
                 )}
                 {!q && renaming?.id !== g.id && (
                   <>
@@ -641,20 +651,6 @@ export default function CartaClient({ tenant, onEditOptions }: {
                   </>
                 )}
               </div>
-              {groupEdit?.categoryId === g.id && grouping && (
-                <form onSubmit={(event) => { event.preventDefault(); void assignGroup(); }} className="grid gap-3 border-b border-[var(--p-line)] p-3">
-                  <label className="min-w-0 text-sm font-medium">Cambiar grupo del TPV
-                    <NoraSelect aria-label={`Grupo del TPV de ${g.name}`} value={groupEdit.groupId} onChange={(e) => setGroupEdit({ categoryId: g.id, groupId: e.target.value })}
-                      className="mt-1 rounded-xl border border-[var(--p-line)] bg-[var(--p-bg)] px-3 py-2 font-semibold">
-                      {grouping.groups.map((group) => <option key={group.id} value={group.id}>{group.name}</option>)}
-                    </NoraSelect>
-                  </label>
-                  <div className="flex flex-wrap justify-end gap-2">
-                    <button type="button" disabled={groupBusy} onClick={() => setGroupEdit(null)} className="min-h-11 rounded-xl border border-[var(--p-line)] px-4 text-sm">Cancelar</button>
-                    <button type="submit" disabled={groupBusy} className="min-h-11 rounded-xl bg-[var(--p-brand)] px-4 text-sm font-semibold text-white disabled:opacity-50">Guardar asignación</button>
-                  </div>
-                </form>
-              )}
               {/* Móvil y tablet: filas que se tocan. Ordenador: rejilla de tarjetas por categoría. */}
               {isCollapsed ? null : (
               <div id={`cat-${g.id}`} className="p-unfold px-3 pb-3 pt-3 sm:px-4 sm:pb-4">
