@@ -35,9 +35,14 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Faltan campos requeridos: name, basePriceCents, categoryId" }, { status: 400 });
     }
 
-    // Verificar que la categoría pertenece al tenant
-    const category = await prisma.category.findFirst({ where: { id: categoryId, tenantId: tenant.id } });
-    if (!category) return NextResponse.json({ error: "Categoría no encontrada" }, { status: 404 });
+    const requested: unknown = body.categoryIds ?? [categoryId];
+    if (!Array.isArray(requested) || !requested.length || requested.some(id => typeof id !== "string" || !id)) {
+      return NextResponse.json({ error: "Elige al menos una categoría válida" }, { status: 400 });
+    }
+    const categoryIds = [...new Set<string>(requested)];
+    const primary = categoryIds.includes(categoryId) ? categoryId : categoryIds[0];
+    const valid = await prisma.category.count({ where: { tenantId: tenant.id, id: { in: categoryIds } } });
+    if (valid !== categoryIds.length) return NextResponse.json({ error: "Categoría no encontrada" }, { status: 404 });
     // Precio en la web: null = el mismo que en el local.
     const webPrice = onlinePriceCents === null || onlinePriceCents === undefined ? null : Number.isInteger(onlinePriceCents) && onlinePriceCents >= 0 && onlinePriceCents <= 1_000_00 ? (onlinePriceCents as number) : NaN;
     if (Number.isNaN(webPrice)) return NextResponse.json({ error: "Precio de la web no válido" }, { status: 400 });
@@ -56,7 +61,8 @@ export async function POST(req: NextRequest) {
     const product = await prisma.product.create({
       data: {
         tenantId: tenant.id,
-        categoryId,
+        categoryId: primary,
+        additionalCategories: { create: categoryIds.filter(id => id !== primary).map(id => ({ categoryId: id })) },
         name: name.trim(),
         slug: `${baseSlug}-${Date.now()}`,
         description: description?.trim() ?? null,

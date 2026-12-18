@@ -123,11 +123,17 @@ export async function PATCH(req: NextRequest) {
     const saved = await prisma.$transaction(async (tx) => {
       if (categoryId !== undefined) {
         const scope = { tenantId: tenant.id, categoryId };
-        const products = await tx.product.findMany({ where: scope, select: { id: true } });
-        const owned = new Set(products.map((product) => product.id));
-        if (ids.length !== owned.size || ids.some((id) => !owned.has(id))) return false;
-        await Promise.all(ids.map((id, sortOrder) =>
-          tx.product.update({ where: { id, ...scope }, data: { sortOrder } }),
+        await lockPosGrouping(tx, tenant.id);
+        const [products, additional] = await Promise.all([
+          tx.product.findMany({ where: scope, select: { id: true } }),
+          tx.productCategory.findMany({ where: { categoryId, category: { tenantId: tenant.id }, product: { tenantId: tenant.id } }, select: { productId: true } }),
+        ]);
+        const primary = new Set(products.map(product => product.id));
+        const owned = new Set([...primary, ...additional.map(link => link.productId)]);
+        if (ids.length !== owned.size || ids.some(id => !owned.has(id))) return false;
+        await Promise.all(ids.map((id, sortOrder) => primary.has(id)
+          ? tx.product.update({ where: { id, ...scope }, data: { sortOrder } })
+          : tx.productCategory.update({ where: { productId_categoryId: { productId: id, categoryId } }, data: { sortOrder } }),
         ));
         return true;
       }

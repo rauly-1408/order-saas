@@ -1,4 +1,5 @@
 "use client";
+import { uniqueProducts } from "@/app/lib/productCategoryOrder";
 import { ChevronDown } from "lucide-react";
 import { defaultPosGroup, resolvePosGroup, type PosGrouping } from "@/app/lib/posCategoryGroups";
 import { ActionMenu } from "@/app/components/AnchoredMenu";
@@ -22,6 +23,7 @@ import type { DietTag } from "@/app/lib/diet";
 // hoja encima, esté donde esté el producto.
 
 type Product = {
+  categoryIds?: string[];
   id: string;
   name: string;
   description: string | null;
@@ -36,7 +38,7 @@ type Product = {
   sortOrder: number;
 };
 type Category = { id: string; name: string; slug?: string; products: Product[] };
-type FormData = { name: string; description: string; price: string; webPrice: string; imageUrl: string; isActive: boolean; isAvailable: boolean; isFeatured: boolean; dietTags: DietTag[]; allergens: string[]; categoryId: string };
+type FormData = { name: string; description: string; price: string; webPrice: string; imageUrl: string; isActive: boolean; isAvailable: boolean; isFeatured: boolean; dietTags: DietTag[]; allergens: string[]; categoryIds: string[] };
 
 const fmt = new Intl.NumberFormat("es-ES", { style: "currency", currency: "EUR" });
 const toEuros = (c: number) => fmt.format(c / 100);
@@ -228,13 +230,13 @@ export default function CartaClient({ tenant, onEditOptions }: {
     setFormError("");
     expand(categoryId);
     loadDelivery(p.id);
-    setEditing({ product: p, form: { name: p.name, description: p.description ?? "", price: priceText(p.basePriceCents), webPrice: p.onlinePriceCents != null ? priceText(p.onlinePriceCents) : "", imageUrl: p.imageUrl ?? "", isActive: p.isActive, isAvailable: p.isAvailable, isFeatured: p.isFeatured, dietTags: p.dietTags ?? [], allergens: p.allergens ?? [], categoryId } });
+    setEditing({ product: p, form: { name: p.name, description: p.description ?? "", price: priceText(p.basePriceCents), webPrice: p.onlinePriceCents != null ? priceText(p.onlinePriceCents) : "", imageUrl: p.imageUrl ?? "", isActive: p.isActive, isAvailable: p.isAvailable, isFeatured: p.isFeatured, dietTags: p.dietTags ?? [], allergens: p.allergens ?? [], categoryIds: p.categoryIds ?? [categoryId] } });
   }
   function openNew(categoryId: string) {
     setFormError("");
     expand(categoryId);
     loadDelivery(null);
-    setEditing({ product: null, form: { name: "", description: "", price: "", webPrice: "", imageUrl: "", isActive: true, isAvailable: true, isFeatured: false, dietTags: [], allergens: [], categoryId } });
+    setEditing({ product: null, form: { name: "", description: "", price: "", webPrice: "", imageUrl: "", isActive: true, isAvailable: true, isFeatured: false, dietTags: [], allergens: [], categoryIds: [categoryId] } });
   }
 
   async function save() {
@@ -248,10 +250,19 @@ export default function CartaClient({ tenant, onEditOptions }: {
     if (f.webPrice.trim() && webCents == null) return setFormError("Escribe el precio de la web en euros, por ejemplo 13,50, o déjalo vacío.");
     const badCarta = delivery?.find((d) => d.offered && d.priceText && parseEurosOrNull(d.priceText) === "bad");
     if (badCarta) return setFormError(`Escribe el precio de «${badCarta.name}» en euros, por ejemplo 13,50, o déjalo vacío.`);
+    if (!f.categoryIds.length) return setFormError("Selecciona al menos una categoría.");
+    const original = editing.product?.categoryIds ?? categories.filter(c => c.products.some(p => p.id === editing.product?.id)).map(c => c.id);
+    const changed = original.length !== f.categoryIds.length || original.some(id => !f.categoryIds.includes(id));
+    if (changed && (editing.product || f.categoryIds.length > 1)) {
+      const selectedNames = categories.filter(c => f.categoryIds.includes(c.id)).map(c => c.name);
+      const removedNames = categories.filter(c => original.includes(c.id) && !f.categoryIds.includes(c.id)).map(c => c.name);
+      const removal = removedNames.length ? ` ¿Confirmas quitarlo de «${removedNames.join("», «")}»?` : "";
+      if (!(await ask(`¿Quieres que «${f.name.trim()}» aparezca en «${selectedNames.join("», «")}»?${removal}`, { confirm: "Confirmar categorías" }))) return;
+    }
     setSaving(true);
     setFormError("");
     try {
-      const payload = { name: f.name.trim(), description: f.description, basePriceCents: cents, onlinePriceCents: webCents === cents ? null : webCents, imageUrl: f.imageUrl, isActive: f.isActive, isAvailable: f.isAvailable, isFeatured: f.isFeatured, dietTags: f.dietTags, allergens: f.allergens, categoryId: f.categoryId };
+      const payload = { name: f.name.trim(), description: f.description, basePriceCents: cents, onlinePriceCents: webCents === cents ? null : webCents, imageUrl: f.imageUrl, isActive: f.isActive, isAvailable: f.isAvailable, isFeatured: f.isFeatured, dietTags: f.dietTags, allergens: f.allergens, categoryId: editing.product ? undefined : f.categoryIds[0], categoryIds: !editing.product || changed ? f.categoryIds : undefined };
       const url = editing.product ? `/api/admin/${tenant}/products/${editing.product.id}` : `/api/admin/${tenant}/products`;
       const res = await fetch(url, { method: editing.product ? "PATCH" : "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
       const j = (await res.json().catch(() => ({}))) as { error?: string; product?: { id: string } };
@@ -321,12 +332,6 @@ export default function CartaClient({ tenant, onEditOptions }: {
   async function deleteCategory() {
     const category = categoryToDelete;
     if (!category || deleteConfirmation.trim().toLowerCase() !== "eliminar") return;
-    if (category.products.length > 0) {
-      flash(false, "Esta categoría tiene productos. Mueve o elimina primero sus productos.");
-      setCategoryToDelete(null);
-      setDeleteConfirmation("");
-      return;
-    }
     setBusy("category:" + category.id);
     try {
       const res = await fetch(`/api/admin/${tenant}/categories/${category.id}`, { method: "DELETE" });
@@ -370,12 +375,13 @@ export default function CartaClient({ tenant, onEditOptions }: {
     }
   }
   const q = search.trim().toLowerCase();
+  const allProducts = uniqueProducts(categories.flatMap(c => c.products.map(p => ({ ...p, _cat: c }))));
   const groups = q
-    ? [{ id: "search", name: `Resultados para «${search.trim()}»`, products: categories.flatMap((c) => c.products.filter((p) => p.name.toLowerCase().includes(q)).map((p) => ({ ...p, _cat: c }))) }]
+    ? [{ id: "search", name: `Resultados para «${search.trim()}»`, products: allProducts.filter(p => p.name.toLowerCase().includes(q)) }]
     : categories.map((c) => ({ id: c.id, name: c.name, products: c.products.map((p) => ({ ...p, _cat: c })) }));
-  const total = categories.reduce((a, c) => a + c.products.length, 0);
+  const total = allProducts.length;
   const allCollapsed = categories.length > 0 && categories.every((c) => collapsed?.has(c.id));
-  const soldOut = categories.reduce((a, c) => a + c.products.filter((p) => !p.isAvailable).length, 0);
+  const soldOut = allProducts.filter(p => !p.isAvailable).length;
 
   const f = editing?.form;
   function moveItem(id: string, target: string) {
@@ -737,10 +743,11 @@ export default function CartaClient({ tenant, onEditOptions }: {
             <div className="mb-3 flex h-11 w-11 items-center justify-center rounded-full bg-[var(--p-accent-soft)] text-[var(--p-accent)]"><svg aria-hidden="true" viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M3 6h18M8 6V4h8v2m3 0-.8 14H5.8L5 6m4 4v6m6-6v6"/></svg></div>
             <h2 id="delete-category-title" className="text-lg font-semibold">Eliminar categoría</h2>
             <p className="mt-2 text-sm text-[var(--p-muted)]">¿Seguro que quieres eliminar «{categoryToDelete.name}»? Esta acción no se puede deshacer.</p>
-            {categoryToDelete.products.length > 0 ? <p className="mt-3 rounded-xl bg-[var(--p-accent-soft)] p-3 text-sm text-[var(--p-accent)]">Esta categoría contiene {categoryToDelete.products.length} productos. Antes de eliminarla, mueve o elimina esos productos.</p> : <label className="mt-4 block text-sm font-medium">Para confirmar, escribe <strong>eliminar</strong>:<input autoFocus value={deleteConfirmation} onChange={(e) => setDeleteConfirmation(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && deleteConfirmation.trim().toLowerCase() === "eliminar") deleteCategory(); if (e.key === "Escape") { setCategoryToDelete(null); setDeleteConfirmation(""); } }} placeholder="Escribe eliminar" className="mt-2 w-full rounded-xl border border-[var(--p-line)] bg-transparent px-3 py-3 text-sm outline-none focus:border-[var(--p-brand)]" /></label>}
+            {categoryToDelete.products.length > 0 && <p className="mt-3 rounded-xl bg-[var(--p-bg)] p-3 text-sm">Los productos conservarán sus otras categorías. Los que solo estén en esta pasarán a «Sin categoría» hasta que los reasignes.</p>}
+            <label className="mt-4 block text-sm font-medium">Para confirmar, escribe <strong>eliminar</strong>:<input autoFocus value={deleteConfirmation} onChange={(e) => setDeleteConfirmation(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && deleteConfirmation.trim().toLowerCase() === "eliminar") deleteCategory(); if (e.key === "Escape") { setCategoryToDelete(null); setDeleteConfirmation(""); } }} placeholder="Escribe eliminar" className="mt-2 w-full rounded-xl border border-[var(--p-line)] bg-transparent px-3 py-3 text-sm outline-none focus:border-[var(--p-brand)]" /></label>
             <div className="mt-5 flex justify-end gap-2">
               <button type="button" onClick={() => { setCategoryToDelete(null); setDeleteConfirmation(""); }} className="min-h-10 rounded-full border border-[var(--p-line)] px-4 text-sm font-medium">Cancelar</button>
-              {categoryToDelete.products.length === 0 && <button type="button" onClick={deleteCategory} disabled={deleteConfirmation.trim().toLowerCase() !== "eliminar" || busy === "category:" + categoryToDelete.id} className="min-h-10 rounded-full bg-[var(--p-accent)] px-4 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-40">{busy === "category:" + categoryToDelete.id ? "Eliminando…" : "Eliminar categoría"}</button>}
+              <button type="button" onClick={deleteCategory} disabled={deleteConfirmation.trim().toLowerCase() !== "eliminar" || busy === "category:" + categoryToDelete.id} className="min-h-10 rounded-full bg-[var(--p-accent)] px-4 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-40">{busy === "category:" + categoryToDelete.id ? "Eliminando…" : "Eliminar categoría"}</button>
             </div>
           </section>
         </div>
@@ -780,16 +787,21 @@ export default function CartaClient({ tenant, onEditOptions }: {
                     </div>
                     <span className="mt-1 block text-xs font-normal text-[var(--p-muted)]">Lo que se cobra en la tienda online. Vacío = el mismo precio.</span>
                   </label>
-                  <label className="block text-sm font-medium sm:col-span-2">
-                    Categoría
-                    <NoraSelect value={f.categoryId} onChange={(e) => setF({ categoryId: e.target.value })} className={input}>
-                      {categories.map((c) => (
-                        <option key={c.id} value={c.id}>
-                          {c.name}
-                        </option>
+                  <fieldset className="min-w-0 sm:col-span-2">
+                    <legend className="text-sm font-medium">Categorías</legend>
+                    <p className="mb-2 text-xs text-[var(--p-muted)]">Marca todas las categorías donde quieres mostrar este producto.</p>
+                    <div className="max-h-52 divide-y divide-[var(--p-line)] overflow-y-auto rounded-xl border border-[var(--p-line)]">
+                      {categories.map(category => (
+                        <label key={category.id} className="flex min-h-11 items-center gap-3 px-3 text-sm">
+                          <input type="checkbox" className="shrink-0 accent-[var(--p-brand)]" checked={f.categoryIds.includes(category.id)}
+                            onChange={event => setF({ categoryIds: event.target.checked
+                              ? [...f.categoryIds, category.id]
+                              : f.categoryIds.filter(id => id !== category.id) })} />
+                          {category.name}
+                        </label>
                       ))}
-                    </NoraSelect>
-                  </label>
+                    </div>
+                  </fieldset>
                 </div>
                 <label className="block text-sm font-medium">
                   Descripción

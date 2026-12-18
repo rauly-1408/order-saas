@@ -1,5 +1,6 @@
 "use client";
 
+import { uniqueProducts } from "@/app/lib/productCategoryOrder";
 import { activePosGroup, type PosGroup } from "@/app/lib/posCategoryGroups";
 import PosGroupTabs from "../PosGroupTabs";
 import { BTN } from "@/app/admin/[tenant]/(panel)/buttons";
@@ -105,8 +106,8 @@ export default function RoundComposer({ tenant, orderId, opening, tableName, lab
   const activeCategory = grouping.visible.find((c) => c.slug === cat) ?? (!grouped ? grouping.visible[0] : undefined);
   const shown = useMemo(() => {
     if (!categories) return [];
-    if (q) return categories.flatMap((c) => c.products.filter((p) => p.name.toLowerCase().includes(q)));
-    return activeCategory?.products ?? grouping.visible.flatMap((c) => c.products);
+    if (q) return uniqueProducts(categories.flatMap((c) => c.products.filter((p) => p.name.toLowerCase().includes(q))));
+    return activeCategory?.products ?? uniqueProducts(grouping.visible.flatMap((c) => c.products));
   }, [categories, activeCategory, grouping.visible, q]);
 
   const count = lines.reduce((a, l) => a + l.quantity, 0);

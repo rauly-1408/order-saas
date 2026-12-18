@@ -1,4 +1,6 @@
 import { revalidateTag, unstable_cache } from "next/cache";
+import type { Prisma } from "@prisma/client";
+import { mergeCategoryProducts } from "./productCategoryOrder";
 import { prisma } from "@/app/lib/prisma";
 
 // Caché de la carta pública (categorías, productos, opciones y menús). Es la
@@ -12,72 +14,81 @@ export const MENU_CACHE_SECONDS = 60;
 
 export const menuTag = (tenantId: string) => `menu:${tenantId}`;
 
-function queryCategories(tenantId: string) {
-  return prisma.category.findMany({
-    where: { tenantId, isActive: true },
-    orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
-    include: {
-      products: {
-        where: { isActive: true, isAvailable: true, stockOut: false },
-        orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
+const availableProduct = { isActive: true, isAvailable: true, stockOut: false };
+const menuProductSelect = {
+  categoryId: true,
+  sortOrder: true,
+  id: true,
+  name: true,
+  description: true,
+  translations: true,
+  basePriceCents: true,
+  onlinePriceCents: true,
+  imageUrl: true,
+  isFeatured: true,
+  dietTags: true,
+  allergens: true,
+  hasModifiers: true,
+  // Combos: huecos y productos elegibles (el cliente solo ve los disponibles).
+  isCombo: true,
+  comboSlots: {
+    orderBy: { sortOrder: "asc" },
+    select: { id: true, name: true, required: true, translations: true, items: { orderBy: { sortOrder: "asc" }, select: { productId: true, extraCents: true } } },
+  },
+  // Alérgenos derivados del escandallo (módulo Costes); vacío si no hay receta.
+  recipeLines: { select: { ingredient: { select: { allergens: true } } } },
+  modifierGroups: {
+    orderBy: { sortOrder: "asc" },
+    select: {
+      defaultOptionId: true,
+      group: {
         select: {
           id: true,
+          code: true,
           name: true,
-          description: true,
           translations: true,
-          basePriceCents: true,
-          onlinePriceCents: true,
-          imageUrl: true,
-          isFeatured: true,
-          dietTags: true,
-          allergens: true,
-          hasModifiers: true,
-          // Combos: huecos y productos elegibles (el cliente solo ve los disponibles).
-          isCombo: true,
-          comboSlots: {
-            orderBy: { sortOrder: "asc" },
-            select: { id: true, name: true, required: true, translations: true, items: { orderBy: { sortOrder: "asc" }, select: { productId: true, extraCents: true } } },
-          },
-          // Alérgenos derivados del escandallo (módulo Costes); vacío si no hay receta.
-          recipeLines: { select: { ingredient: { select: { allergens: true } } } },
-          modifierGroups: {
+          isRequired: true,
+          minSelect: true,
+          maxSelect: true,
+          options: {
+            where: { isAvailable: true, stockOut: false },
             orderBy: { sortOrder: "asc" },
             select: {
-              defaultOptionId: true,
-              group: {
-                select: {
-                  id: true,
-                  code: true,
-                  name: true,
-                  translations: true,
-                  isRequired: true,
-                  minSelect: true,
-                  maxSelect: true,
-                  options: {
-                    where: { isAvailable: true, stockOut: false },
-                    orderBy: { sortOrder: "asc" },
-                    select: {
-                      id: true,
-                      name: true,
-                      translations: true,
-                      priceDeltaCents: true,
-                      recipeLines: { select: { ingredient: { select: { allergens: true } } } },
-                    },
-                  },
-                },
-              },
+              id: true,
+              name: true,
+              translations: true,
+              priceDeltaCents: true,
+              recipeLines: { select: { ingredient: { select: { allergens: true } } } },
             },
           },
         },
       },
     },
+  },
+} satisfies Prisma.ProductSelect;
+
+async function queryCategories(tenantId: string) {
+  const categories = await prisma.category.findMany({
+    where: { tenantId, isActive: true },
+    orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
+    include: {
+      products: { where: availableProduct, select: menuProductSelect },
+      additionalProducts: {
+        where: { product: { tenantId, ...availableProduct } },
+        select: { sortOrder: true, product: { select: menuProductSelect } },
+      },
+    },
   });
+  return categories.map(({ additionalProducts, products, ...category }) => ({
+    ...category,
+    products: mergeCategoryProducts(products, additionalProducts),
+  }));
 }
 
 export type MenuCategoryRow = Awaited<ReturnType<typeof queryCategories>>[number];
 
 export function cachedMenuCategories(tenantId: string): Promise<MenuCategoryRow[]> {
-  return unstable_cache(() => queryCategories(tenantId), ["menu-categories", tenantId], { revalidate: MENU_CACHE_SECONDS, tags: [menuTag(tenantId)] })();
+  return unstable_cache(() => queryCategories(tenantId), ["menu-categories-with-memberships", tenantId], { revalidate: MENU_CACHE_SECONDS, tags: [menuTag(tenantId)] })();
 }
 
 // Llamar DESPUÉS de cambiar la carta (en las rutas, dentro de after()).

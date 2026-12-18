@@ -348,6 +348,7 @@ model Category {
   isActive   Boolean @default(true)
 
   products  Product[]
+  additionalProducts ProductCategory[]
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
 
@@ -367,6 +368,7 @@ model Product {
 
   categoryId String
   category   Category @relation(fields: [categoryId], references: [id])
+  additionalCategories ProductCategory[]
 
   name             String
   slug             String
@@ -402,6 +404,17 @@ model Product {
   translations Json @default("{}")
 
   @@unique([tenantId, slug])
+}
+
+model ProductCategory {
+  productId String
+  categoryId String
+  sortOrder Int @default(0)
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  category Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+
+  @@id([productId, categoryId])
+  @@index([categoryId])
 }
 
 // ─────────────────────────────────────────────
