@@ -1,6 +1,7 @@
 "use client";
 
 import { afterCommit } from "@/app/lib/afterCommit";
+import { uniqueProducts } from "@/app/lib/productCategoryOrder";
 import { activePosGroup, type PosGroup } from "@/app/lib/posCategoryGroups";
 import PosGroupTabs from "../PosGroupTabs";
 import { BTN } from "@/app/admin/[tenant]/(panel)/buttons";
@@ -291,7 +292,7 @@ export default function CajaClient({
     const visible = (categories ?? []).filter((c) => c.products.length);
     return grouped ? activePosGroup(visible, posGroupId) : { groups: [], activeId: "", visible };
   }, [categories, grouped, posGroupId]);
-  const groupProducts = useMemo(() => grouping.visible.flatMap((c) => c.products), [grouping.visible]);
+  const groupProducts = useMemo(() => uniqueProducts(grouping.visible.flatMap((c) => c.products)), [grouping.visible]);
   const shelves = useMemo(() => {
     const byId = new Map(groupProducts.map((p) => [p.id, p]));
     const best = top.flatMap((id) => byId.get(id) ?? []);
@@ -332,7 +333,7 @@ export default function CajaClient({
   const shownProducts = shelf?.products ?? groupProducts;
 
   const q = query.trim().toLowerCase();
-  const found = useMemo(() => (categories && q ? categories.flatMap((c) => c.products.filter((p) => p.name.toLowerCase().includes(q))) : []), [categories, q]);
+  const found = useMemo(() => (categories && q ? uniqueProducts(categories.flatMap((c) => c.products.filter((p) => p.name.toLowerCase().includes(q)))) : []), [categories, q]);
 
   // Pedido por teléfono: con el número, el cliente se rellena solo (nombre y sus direcciones).
   useEffect(() => {

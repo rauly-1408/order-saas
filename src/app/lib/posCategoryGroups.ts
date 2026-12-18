@@ -18,11 +18,18 @@ export const posGroupNameKey = (name: string) => name.normalize("NFD").replace(/
 
 export function readPosGrouping(settings: unknown): PosGrouping {
   const raw = object(object(settings).posCategoryGroups);
-  const groups = [...DEFAULT_POS_GROUPS];
+  const groups = DEFAULT_POS_GROUPS.map((group) => ({ ...group }));
   const known = new Set(groups.map((g) => g.id));
+  const renamed = new Set<string>();
   for (const rawGroup of Array.isArray(raw.groups) ? raw.groups.slice(0, POS_GROUP_LIMIT) : []) {
     const { id, name } = object(rawGroup);
     const clean = cleanPosGroupName(name);
+    const defaultIndex = DEFAULT_POS_GROUPS.findIndex((group) => group.id === id);
+    if (defaultIndex >= 0 && clean && typeof id === "string" && !renamed.has(id)) {
+      groups[defaultIndex] = { id, name: clean };
+      renamed.add(id);
+      continue;
+    }
     if (typeof id !== "string" || !/^group-[\da-f-]{36}$/.test(id) || !clean || known.has(id) || groups.length >= POS_GROUP_LIMIT) continue;
     groups.push({ id, name: clean });
     known.add(id);
@@ -42,7 +49,8 @@ export function defaultPosGroup(category: PosCategory): PosGroup {
 }
 
 export function resolvePosGroup(category: PosCategory, config?: PosGrouping): PosGroup {
-  return config?.groups.find((g) => g.id === config.assignments[category.id]) ?? category.posGroup ?? defaultPosGroup(category);
+  const fallback = category.posGroup ?? defaultPosGroup(category);
+  return config?.groups.find((g) => g.id === (config.assignments[category.id] ?? fallback.id)) ?? fallback;
 }
 
 export function activePosGroup<T extends PosCategory>(categories: readonly T[], selected: string) {

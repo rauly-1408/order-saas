@@ -1,3 +1,4 @@
+import { mergeCategoryProducts } from "@/app/lib/productCategoryOrder";
 import { NextRequest, NextResponse } from "next/server";
 import { readCheckout, readPolicies, readTax } from "@/app/lib/storePolicies";
 import { readTicket } from "@/app/lib/ticketSettings";
@@ -27,21 +28,31 @@ export async function GET(req: NextRequest) {
     const denied = await denyUnlessTenantAdmin(req, tenant.id);
     if (denied) return denied;
 
+    const productSelect = {
+      id: true, name: true, description: true, basePriceCents: true, imageUrl: true,
+      isActive: true, isAvailable: true, isFeatured: true, dietTags: true, allergens: true,
+      onlinePriceCents: true, sortOrder: true, categoryId: true,
+      additionalCategories: { select: { categoryId: true } },
+    } as const;
     const categories = await prisma.category.findMany({
       where: { tenantId: tenant.id },
       orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
       include: {
-        products: {
-          orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
-          select: {
-            id: true, name: true, description: true, basePriceCents: true,
-            imageUrl: true, isActive: true, isAvailable: true, isFeatured: true, dietTags: true, allergens: true, onlinePriceCents: true, sortOrder: true,
-          },
+        products: { select: productSelect },
+        additionalProducts: {
+          where: { product: { tenantId: tenant.id } },
+          select: { sortOrder: true, product: { select: productSelect } },
         },
       },
     });
 
-    return NextResponse.json({ tenant, categories });
+    return NextResponse.json({ tenant, categories: categories.map(({ products, additionalProducts, ...category }) => ({
+      ...category,
+      products: mergeCategoryProducts(products, additionalProducts).map(({ additionalCategories, ...product }) => ({
+        ...product,
+        categoryIds: [product.categoryId, ...additionalCategories.map(link => link.categoryId)],
+      })),
+    })) });
   } catch {
     return NextResponse.json({ error: "Error interno" }, { status: 500 });
   }

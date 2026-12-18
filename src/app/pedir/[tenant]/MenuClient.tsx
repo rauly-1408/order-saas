@@ -2,6 +2,7 @@
 "use client";
 
 import { afterCommit } from "@/app/lib/afterCommit";
+import { uniqueProducts } from "@/app/lib/productCategoryOrder";
 import Link from "next/link";
 import { ESTAFETEN_CATEGORIES } from "@/app/lib/estafetenSeo";
 import NoraSelect from "@/app/components/NoraSelect";
@@ -157,7 +158,7 @@ export default function MenuClient({ tenant, tenantName, localMenu = false, cate
   const results = useMemo(
     () => {
       if (q.length < 2) return [];
-      const all = categories.flatMap((c) => c.products).filter((p) => !p.isCombo);
+      const all = uniqueProducts(categories.flatMap((c) => c.products)).filter((p) => !p.isCombo);
       // Primero los que lo llevan en el nombre; después, los que lo nombran en la descripción.
       const byName = all.filter((p) => fold(p.name).includes(q));
       return [...byName, ...all.filter((p) => !byName.includes(p) && fold(p.description).includes(q))];
@@ -272,7 +273,7 @@ export default function MenuClient({ tenant, tenantName, localMenu = false, cate
   const heading = { fontFamily: cssVars["--font-heading"], textTransform: cssVars["--heading-case"] as any, fontWeight: upper ? 400 : 800, lineHeight: 0.95 };
   const weeklyFavoritesEnabled = tenant === WEEKLY_FAVORITES_TENANT;
   const favorites = useMemo(() => {
-    const products = categories.flatMap((c) => c.products).filter((p) => !p.isCombo);
+    const products = uniqueProducts(categories.flatMap((c) => c.products)).filter((p) => !p.isCombo);
     if (!weeklyFavoritesEnabled) return products.filter((p) => p.isFeatured).slice(0, 6);
     return products
       .filter((p): p is MenuProduct & { weeklyFavoriteRank: number } => p.weeklyFavoriteRank != null)

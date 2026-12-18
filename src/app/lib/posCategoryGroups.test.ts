@@ -21,6 +21,13 @@ describe("grupos del TPV", () => {
     expect(resolvePosGroup({ ...food, name: "Otra categoría" }, config).id).toBe("drinks");
     expect(activePosGroup([{ ...drinks, posGroup: resolvePosGroup(drinks, config) }, copas], id).visible.map((c) => c.id)).toEqual([drinks.id]);
   });
+  it("aplica el nuevo nombre de un grupo predeterminado sin cambiar sus categorías", () => {
+    const groups = [{ id: "drinks", name: "Barra" }];
+    const cfg = readPosGrouping({ posCategoryGroups: { groups, assignments: { [food.id]: "drinks" } } });
+    expect(resolvePosGroup(drinks, cfg)).toEqual({ id: "drinks", name: "Barra" });
+    expect(resolvePosGroup(food, cfg)).toEqual({ id: "drinks", name: "Barra" });
+    expect(resolvePosGroup(drinks).name).toBe("Bebidas");
+  });
   it("ignora asignaciones obsoletas sin ocultar productos", () => {
     const cfg = readPosGrouping({ posCategoryGroups: { assignments: { [copas.id]: "missing" } } });
     expect(resolvePosGroup(copas, cfg).id).toBe("drinks");
