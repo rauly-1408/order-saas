@@ -675,14 +675,17 @@ export default function CajaPanel({ tenant, canSeeTakings, newOrder }: { tenant:
         <section aria-label="Cierres de caja" className={`${CARD} mt-4 bg-[var(--p-surface)] ring-[var(--p-line)] max-sm:px-3`}>
           <h2 className="text-lg font-semibold">Cierres de caja</h2>
           <div className="mt-3 grid gap-2 sm:grid-cols-3">
-            {(["from", "to"] as const).map((key) => <label key={key} className="min-w-0 text-xs">{key === "from" ? "Desde" : "Hasta"}<input type="date" className={SELECT} value={historyQuery[key]} onChange={(event) => { setHistoryPage(1); setHistoryQuery({ ...historyQuery, [key]: event.target.value }); }} /></label>)}
-            <label className="min-w-0 text-xs">Local<NoraSelect chevronIcon className={SELECT} value={historyQuery.store} onChange={(event) => { setHistoryPage(1); setHistoryQuery({ ...historyQuery, store: event.target.value, register: "" }); }}>
+            {(["from", "to"] as const).map((key) => <label key={key} className={HISTORY_FILTER_LABEL}>
+              {key === "from" ? "Desde" : "Hasta"}
+              <input type="date" className={HISTORY_DATE} value={historyQuery[key]} onChange={(event) => { setHistoryPage(1); setHistoryQuery({ ...historyQuery, [key]: event.target.value }); }} />
+            </label>)}}
+            <label className={HISTORY_FILTER_LABEL}>Local<NoraSelect chevronIcon className={SELECT} value={historyQuery.store} onChange={(event) => { setHistoryPage(1); setHistoryQuery({ ...historyQuery, store: event.target.value, register: "" }); }}>
               <option value="">Locales disponibles</option>{history?.stores.map((store) => <option key={store.id} value={store.id}>{store.name}</option>)}
             </NoraSelect></label>
-            <label className="min-w-0 text-xs">Caja<NoraSelect chevronIcon className={SELECT} value={historyQuery.register} onChange={(event) => { setHistoryPage(1); setHistoryQuery({ ...historyQuery, register: event.target.value }); }}>
+            <label className={HISTORY_FILTER_LABEL}>Caja<NoraSelect chevronIcon className={SELECT} value={historyQuery.register} onChange={(event) => { setHistoryPage(1); setHistoryQuery({ ...historyQuery, register: event.target.value }); }}>
               <option value="">Todas</option><option value="main">Principal</option>{history?.registers.filter((register) => !historyQuery.store || register.storeId === historyQuery.store).map((register) => <option key={register.id} value={register.id}>{register.name}</option>)}
             </NoraSelect></label>
-            <label className="min-w-0 text-xs">Empleado<NoraSelect chevronIcon className={SELECT} value={historyQuery.employee} onChange={(event) => { setHistoryPage(1); setHistoryQuery({ ...historyQuery, employee: event.target.value }); }}>
+            <label className={HISTORY_FILTER_LABEL}>Empleado<NoraSelect chevronIcon className={SELECT} value={historyQuery.employee} onChange={(event) => { setHistoryPage(1); setHistoryQuery({ ...historyQuery, employee: event.target.value }); }}>
               <option value="">Todos</option>{history?.employees.map((employee) => <option key={employee.id} value={employee.id}>{employee.name}</option>)}
             </NoraSelect></label>
             <a className="self-end rounded-xl bg-black/[0.05] px-3 py-3 text-center text-sm font-semibold" href={`${historyApi}&format=csv`}>Exportar CSV</a>
@@ -756,6 +759,10 @@ export default function CajaPanel({ tenant, canSeeTakings, newOrder }: { tenant:
 // Un cierre de caja (informe Z) en la lista: fecha, horas y si cuadró; al
 // abrirlo, todas las cifras como en el papel.
 const SELECT = "block min-h-11 w-full min-w-0 rounded-xl border border-[var(--p-line)] bg-[var(--p-surface)] px-2 text-sm";
+const HISTORY_FILTER_LABEL = "grid min-w-0 content-start gap-1 text-xs";
+// Safari's native date chrome can use an intrinsic width/height even in a grid.
+// Style the field as a 44px border box while keeping the native date picker.
+const HISTORY_DATE = `${SELECT} h-11 max-w-full appearance-none box-border [@media(pointer:coarse)]:text-base`;
 type HistoryRow = Closing & { storeName?: string; registerName: string; reopenedFromId?: string | null };
 type HistoryResponse = { rows: HistoryRow[]; page: number; hasMore: boolean; stores: { id: string; name: string }[]; registers: { id: string; name: string; storeId: string }[]; employees: { id: string; name: string }[] };
 type JourneyRow = { id: string; reason: string; createdAt: string; userName: string | null; kind?: string; amountCents?: number; cashCents?: number; otherCents?: number };
