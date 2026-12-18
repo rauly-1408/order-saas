@@ -79,10 +79,10 @@ function TableTile({ t, now, selected, dimmed, compact = false, onTap }: { t: Ta
   const externalName = compact && t.name.length > 5;
   const occupiedSize = compact && o && t.shape !== "RECTANGLE"
     ? round
-      ? t.seats === 1 ? "@max-[34rem]/floor:min-w-8!" : "@max-[34rem]/floor:min-w-10!"
+      ? t.seats === 1 ? "max-sm:min-w-8! max-sm:min-h-0" : "@max-[34rem]/floor:min-w-10!"
       : "@max-[34rem]/floor:min-w-12!"
     : "";
-  const hideOnCompactFloor = compact ? "@max-[34rem]/floor:hidden" : "";
+  const hideOnCompactFloor = "max-sm:hidden";
   const joined = Boolean(o?.joinedTo); // junta a otra mesa: los datos van en la principal
   const surface = !o ? (t.reservation ? "bg-blue-50 text-blue-900 ring-2 ring-blue-400" : "bg-white text-[var(--p-ink)] ring-1 ring-black/10") : o.billRequested ? "bg-amber-300 text-amber-950 ring-2 ring-amber-500" : "bg-[var(--p-brand)] text-white";
   return (
@@ -93,7 +93,7 @@ function TableTile({ t, now, selected, dimmed, compact = false, onTap }: { t: Ta
       title={t.name}
       aria-label={`Mesa ${t.name}${o?.label ? ` (${o.label})` : ""}${o?.joinedTo ? `, junta con la mesa ${o.joinedTo}` : ""}: ${o ? `${o.billRequested ? "pide la cuenta" : "ocupada"}, ${o.guests ?? "?"} comensales, ${m} minutos, ${euros(o.totalCents)}` : `libre, ${t.seats} plazas${t.reservation ? `, reservada a las ${hhmm(t.reservation.at)} para ${t.reservation.name}` : ""}`}`}
       style={{ left: `${t.posX}%`, top: `${t.posY}%` }}
-      className={`p-press absolute ${t.shape === "RECTANGLE" ? "aspect-[3/2]" : "aspect-square"} -translate-x-1/2 -translate-y-1/2 transition-opacity ${round && t.seats === 1 ? "w-[4%] min-w-[25px] max-w-[52px]" : t.shape === "RECTANGLE" ? "w-[12%] min-w-[65px] max-w-[145px]" : compact ? (round ? "min-h-0 w-[min(7%,calc(var(--floor-height,600px)*0.12))] min-w-7 max-w-[80px]" : "min-h-0 w-[min(10%,calc(var(--floor-height,600px)*0.16))] min-w-8 max-w-[120px]") : round ? "w-[7%] min-w-[44px] max-w-[80px]" : "w-[10%] min-w-[56px] max-w-[120px]"} ${occupiedSize} ${dimmed ? "opacity-30" : ""}`}
+      className={`p-press absolute ${t.shape === "RECTANGLE" ? "aspect-[3/2]" : "aspect-square"} -translate-x-1/2 -translate-y-1/2 transition-opacity ${round && t.seats === 1 ? "w-[4%] min-w-[25px] max-w-[52px] max-sm:min-h-0" : t.shape === "RECTANGLE" ? "w-[12%] min-w-[65px] max-w-[145px]" : compact ? (round ? "min-h-0 w-[min(7%,calc(var(--floor-height,600px)*0.12))] min-w-7 max-w-[80px]" : "min-h-0 w-[min(10%,calc(var(--floor-height,600px)*0.16))] min-w-8 max-w-[120px]") : round ? "w-[7%] min-w-[44px] max-w-[80px]" : "w-[10%] min-w-[56px] max-w-[120px]"} ${occupiedSize} ${dimmed ? "opacity-30" : ""}`}
     >
       {!round && <span className={`pointer-events-none absolute inset-0 ${o ? hideOnCompactFloor : ""}`} style={{ rotate: `${t.rotation ?? 0}deg` }}>
         {chairSlots(t.seats).map((c, i) => <Chair key={i} side={c.side} at={c.at} busy={Boolean(o)} />)}
@@ -105,12 +105,15 @@ function TableTile({ t, now, selected, dimmed, compact = false, onTap }: { t: Ta
         <span className="flex min-w-0 max-w-full flex-col items-center px-0.5" style={{ rotate: round ? undefined : `${-(t.rotation ?? 0)}deg` }}>
         <span className={`max-w-full truncate text-[13px] font-bold leading-none sm:text-base ${compact && o ? "@max-[34rem]/floor:text-sm" : ""} ${externalName ? "hidden @min-[34rem]/floor:block" : ""}`}>{t.name}</span>
         {o ? (
-          !joined && <span className={`mt-0.5 flex items-center gap-0.5 text-[9px] font-semibold leading-none opacity-90 sm:text-[11px] ${compact ? "@max-[34rem]/floor:text-[11px]" : ""}`}>
+          !joined && <span className={`mt-0.5 flex items-center gap-0.5 text-[9px] font-semibold leading-none opacity-90 sm:text-[11px] ${o.label ? "max-sm:hidden" : ""} ${compact ? "@max-[34rem]/floor:text-[11px]" : ""}`}>
             <PersonIcon />
             {o.guests ?? "?"}
           </span>
         ) : (
           !round && <span className={`mt-0.5 whitespace-nowrap text-[9px] leading-none text-[var(--p-faint)] sm:text-[11px] ${compact ? "hidden @min-[34rem]/floor:block" : ""}`}>{t.seats} pax</span>
+        )}
+        {o?.label && !joined && (
+          <span className="mt-0.5 block max-w-full truncate text-[9px] font-semibold leading-tight sm:hidden">{o.label}</span>
         )}
         </span>
       </span>
@@ -128,7 +131,7 @@ function TableTile({ t, now, selected, dimmed, compact = false, onTap }: { t: Ta
         <span className={`absolute -bottom-2 left-1/2 z-10 max-w-[140%] -translate-x-1/2 truncate rounded-full bg-[var(--p-ink)] px-1.5 py-0.5 text-[9px] font-semibold leading-none text-white shadow sm:text-[10px] ${hideOnCompactFloor}`}>{o.label}</span>
       )}
       {o && !joined && (
-        <span className={`absolute -top-1 left-1/2 z-10 -translate-x-1/2 whitespace-nowrap rounded-full px-1.5 py-0.5 text-[9px] font-bold tabular-nums leading-none shadow sm:text-[10px] ${compact ? "@max-[34rem]/floor:bottom-full @max-[34rem]/floor:top-auto @max-[34rem]/floor:mb-0.5 @max-[34rem]/floor:text-[11px]" : ""} ${timeTone(m)}`}>{m < 60 ? `${m}′` : `${Math.floor(m / 60)}h${String(m % 60).padStart(2, "0")}`}</span>
+        <span className={`absolute -top-1 left-1/2 z-10 -translate-x-1/2 whitespace-nowrap rounded-full px-1.5 py-0.5 text-[9px] font-bold tabular-nums leading-none shadow sm:text-[10px] max-sm:bottom-full max-sm:top-auto max-sm:mb-0.5 ${timeTone(m)}`}>{m < 60 ? `${m}′` : `${Math.floor(m / 60)}h${String(m % 60).padStart(2, "0")}`}</span>
       )}
       {o && !joined && preparation(t) && <span className={`absolute -left-1 -bottom-1 z-10 rounded-full bg-white px-1 text-[9px] font-bold text-emerald-800 shadow ${hideOnCompactFloor}`}>{o.readyUnits}/{o.lines}</span>}
       {o?.billRequested && <span aria-hidden className={`absolute -right-1 -top-1 z-10 flex h-5 w-5 animate-pulse items-center justify-center rounded-full bg-amber-500 text-[10px] font-bold text-white shadow ring-2 ring-white ${hideOnCompactFloor}`}>€</span>}
