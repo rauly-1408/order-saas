@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { headers } from "next/headers";
+import { publicStorefrontUrl } from "@/app/lib/publicStorefrontUrl";
 import { requireManagerPage } from "@/app/lib/auth";
 import { prisma } from "@/app/lib/prisma";
 import ConfigNav from "./ConfigNav";
@@ -14,8 +14,7 @@ export default async function ConfiguracionLayout({ children, params }: { childr
   const t = await prisma.tenant.findUnique({ where: { slug: tenant }, select: { name: true, branding: true, domains: true } });
   const branding = (t?.branding ?? {}) as Record<string, unknown>;
   const logoUrl = (branding.logoSquareUrl as string) || (branding.logoUrl as string) || null;
-  const h = await headers();
-  const storeUrl = t?.domains[0] ? `https://${t.domains[0]}` : `${h.get("x-forwarded-proto") ?? "https"}://${h.get("host") ?? ""}/pedir/${tenant}`;
+  const storeUrl = t?.domains[0] ? `https://${t.domains[0]}` : publicStorefrontUrl(tenant);
   return (
     <div className="-mt-20 lg:-mt-10">
       <header className="sticky -top-20 z-20 -mx-4 flex lg:-top-10 items-center gap-3 border-b border-[var(--p-line)] bg-[var(--p-bg)] px-4 py-3 backdrop-blur lg:-mx-10 lg:px-10">

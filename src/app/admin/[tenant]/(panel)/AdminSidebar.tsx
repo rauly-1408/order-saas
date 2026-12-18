@@ -1,5 +1,7 @@
 "use client";
 
+import { publicStorefrontUrl } from "@/app/lib/publicStorefrontUrl";
+
 import AnchoredMenu from "@/app/components/AnchoredMenu";
 import { playOrderChime, soundEnabled } from "./sound";
 import Link from "next/link";
@@ -561,7 +563,7 @@ export default function AdminSidebar({
           <InstallApp className="side-hide p-press flex w-full items-center gap-3 rounded-xl px-3 py-1.5 text-left text-[13px] font-medium text-[var(--p-brand)] hover:bg-black/[0.04]" />
           {ownBrand ? (
             <>
-              <Link href={`/pedir/${tenant}`} target="_blank" data-tip="Ver carta pública" className="side-item p-press flex items-center gap-3 rounded-xl px-3 py-1.5 text-[13px] text-[var(--p-muted)] hover:bg-black/[0.04]">
+              <Link href={publicStorefrontUrl(tenant)} target="_blank" data-tip="Ver carta pública" className="side-item p-press flex items-center gap-3 rounded-xl px-3 py-1.5 text-[13px] text-[var(--p-muted)] hover:bg-black/[0.04]">
                 <Icon name="external" />
                 <span className="side-label">Ver carta pública</span>
               </Link>
@@ -585,7 +587,7 @@ export default function AdminSidebar({
                 <AnchoredMenu role="menu" aria-label={tenantName} anchor={menuRef} width={232} onClose={() => setMenu(false)} className="p-1.5">
                   <Link
                     role="menuitem"
-                    href={`/pedir/${tenant}`}
+                    href={publicStorefrontUrl(tenant)}
                     target="_blank"
                     onClick={() => setMenu(false)}
                     className="p-press flex items-center gap-3 rounded-xl bg-black/[0.04] px-2.5 py-2 text-[14px] font-semibold"
@@ -599,7 +601,7 @@ export default function AdminSidebar({
                   </Link>
                   <Link
                     role="menuitem"
-                    href={`/pedir/${tenant}`}
+                    href={publicStorefrontUrl(tenant)}
                     target="_blank"
                     onClick={() => setMenu(false)}
                     className="p-press flex items-center gap-3 rounded-xl px-3 py-2 text-[13px] text-[var(--p-ink)] hover:bg-black/[0.04]"

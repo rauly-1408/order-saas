@@ -88,9 +88,9 @@ export default function AttendanceCard({ tenant, overview = false }: { tenant: s
           <div><p className="text-xs text-[var(--p-muted)]">{label}</p><p className="font-semibold tabular-nums">{value}</p></div>
         </div>)}
       </div>
-      <details className="rounded-xl border border-[var(--p-line)] bg-[var(--p-surface)] px-4">
-        <summary className="cursor-pointer py-3 text-sm font-semibold">{active ? "Fichajes de esta jornada" : "Fichajes de la última jornada"}</summary>
-        <ul className="divide-y divide-[var(--p-line)] pb-2">{events.map((event, index) => <li key={index} className="flex flex-wrap justify-between gap-x-3 py-2 text-sm">
+      <details className="w-full rounded-xl border border-[var(--p-line)] bg-[var(--p-surface)]">
+        <summary className="w-full text-sm font-semibold">{active ? "Fichajes de esta jornada" : "Fichajes de la última jornada"}</summary>
+        <ul className="divide-y divide-[var(--p-line)] px-4 pb-2">{events.map((event, index) => <li key={index} className="flex flex-wrap justify-between gap-x-3 py-2 text-sm">
           <span>{eventLabels[event.action]}</span><time dateTime={event.occurredAt} className="tabular-nums text-[var(--p-muted)]">{new Date(event.occurredAt).toLocaleString("es-ES", { timeZone: "Europe/Madrid" })}</time>
         </li>)}</ul>
       </details>
