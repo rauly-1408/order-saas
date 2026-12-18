@@ -754,16 +754,13 @@ function FixtureSheet({ f, onClose, onSave, onRemove }: { f: Fixture; onClose: (
             </button>
           ))}
         </div>
-        <label className="block text-sm font-medium">
+        <label htmlFor="fixture-shape" className="block text-sm font-medium">
           Forma
-          <span className="relative block">
-            <select aria-label="Forma del elemento" value={draft.form ?? "ROUNDED"}
-              onChange={(e) => setDraft(current => ({ ...current, form: e.target.value as FixtureForm }))}
-              className="mt-1 block min-h-11 w-full appearance-none rounded-xl border border-[var(--p-line)] bg-[var(--p-surface)] pl-3 pr-9">
-              {FIXTURE_FORMS.map(form => <option key={form} value={form}>{form === "RECTANGLE" ? "Rectangular" : form === "OVAL" ? "Ovalada" : "Bordes redondeados"}</option>)}
-            </select>
-            <NoraChevron className="absolute right-3 top-1/2 -translate-y-1/2" />
-          </span>
+          <NoraSelect id="fixture-shape" aria-label="Forma del elemento" value={draft.form ?? "ROUNDED"}
+            onChange={(e) => setDraft(current => ({ ...current, form: e.target.value as FixtureForm }))}
+            className="mt-1 rounded-xl border border-[var(--p-line)] bg-[var(--p-surface)] px-3">
+            {FIXTURE_FORMS.map(form => <option key={form} value={form}>{form === "RECTANGLE" ? "Rectangular" : form === "OVAL" ? "Ovalada" : "Bordes redondeados"}</option>)}
+          </NoraSelect>
         </label>
       </div>
       {f.kind !== "WALL" && (

@@ -1,5 +1,5 @@
 "use client";
-import NoraChevron from "@/app/components/NoraChevron";
+import NoraSelect from "@/app/components/NoraSelect";
 
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import Link from "next/link";
@@ -295,17 +295,16 @@ export default function FacturasClient({ tenant, initialOrder, initialTicket, in
           <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-[var(--p-muted)]">
             <span aria-live="polite">{historyReady && !historyError && `${total} documentos`}</span>
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-              <label className="flex items-center gap-2.5 font-medium">
+              <label htmlFor="invoice-page-size" className="flex items-center gap-2.5 font-medium">
                 <span>Por página</span>
-                <span className="relative inline-flex shrink-0 rounded-xl bg-[var(--p-surface)] ring-1 ring-[var(--p-line)] transition hover:ring-[var(--p-brand)]">
-                  <select
+                <span className="inline-flex w-20 shrink-0 rounded-xl bg-[var(--p-surface)] ring-1 ring-[var(--p-line)] transition hover:ring-[var(--p-brand)]">
+                  <NoraSelect id="invoice-page-size" aria-label="Por página"
                     value={pageSize}
                     onChange={e => { setPageSize(Number(e.target.value)); setPage(1); }}
-                    className="min-h-11 w-20 cursor-pointer appearance-none bg-transparent! py-0 pl-3.5 pr-9 text-base font-semibold tabular-nums text-[var(--p-ink)]"
+                    className="rounded-xl bg-transparent px-3 text-base font-semibold tabular-nums text-[var(--p-ink)]"
                   >
                     {[10, 20, 30, 40, 50].map(size => <option key={size} value={size}>{size}</option>)}
-                  </select>
-                  <NoraChevron className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[var(--p-brand)]" />
+                  </NoraSelect>
                 </span>
               </label>
               {(history.length > 0 || selecting) && <button type="button" onClick={() => { setSelecting(v => !v); setSelected([]); }} className="min-h-11 font-semibold text-[var(--p-ink)]">{selecting ? "Cancelar selección" : "Seleccionar"}</button>}

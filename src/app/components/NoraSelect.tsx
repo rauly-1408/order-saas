@@ -1,10 +1,12 @@
 "use client";
 import NoraChevron from "./NoraChevron";
-import { useEffect, useId, useLayoutEffect, useRef, useState, type SelectHTMLAttributes } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode, type SelectHTMLAttributes } from "react";
 import { menuPosition } from "./AnchoredMenu";
 import { createPortal } from "react-dom";
 
-export default function NoraSelect(props: SelectHTMLAttributes<HTMLSelectElement>) {
+type NoraSelectProps = SelectHTMLAttributes<HTMLSelectElement> & { triggerLabel?: ReactNode };
+
+export default function NoraSelect({ triggerLabel, ...props }: NoraSelectProps) {
   const {className, style, children, disabled, multiple, size, id, ...rest} = props;
   const native = useRef<HTMLSelectElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -32,7 +34,7 @@ export default function NoraSelect(props: SelectHTMLAttributes<HTMLSelectElement
   useEffect(()=>{
     if(!open)return;
     const close=(e:PointerEvent)=>{if(!popup.current?.contains(e.target as Node)&&!trigger.current?.contains(e.target as Node))setOpen(false)};
-    const escape=(e:KeyboardEvent)=>{if(e.key==="Escape"){setOpen(false);trigger.current?.focus({ preventScroll: true })}};
+    const escape=(e:KeyboardEvent)=>{if(e.key==="Escape"){e.preventDefault();e.stopPropagation();setOpen(false);trigger.current?.focus({ preventScroll: true })}};
     const reposition=()=>setOpen(false);
     document.addEventListener("pointerdown",close);document.addEventListener("keydown",escape);
     const onScroll = (event: Event) => {
@@ -62,8 +64,8 @@ export default function NoraSelect(props: SelectHTMLAttributes<HTMLSelectElement
   }
   if(multiple || (size && size>1))return <select {...props}/>;
   return <span className="relative inline-block min-w-0 max-w-full w-full" style={style}>
-    <select {...rest} ref={native} disabled={disabled} aria-hidden="true" tabIndex={-1} className="absolute inset-0 h-full w-full opacity-0 pointer-events-none" onChange={e=>{props.onChange?.(e);sync()}}>{children}</select>
-    <button id={id} ref={trigger} type="button" disabled={disabled} aria-haspopup="listbox" aria-expanded={open} aria-controls={open?uid:undefined} aria-label={props["aria-label"]} aria-labelledby={props["aria-labelledby"]} className={(className??"rounded-xl bg-[var(--p-bg)] px-3 py-2")+" flex min-h-11 w-full min-w-0 items-center justify-between gap-2 text-left disabled:opacity-50"} onClick={()=>open?setOpen(false):show()} onKeyDown={e=>{if(e.key==="ArrowDown"||e.key==="ArrowUp"){e.preventDefault();show()}}}><span className="min-w-0 truncate">{options.find(o=>o.value===selected)?.label??"Seleccionar"}</span><NoraChevron /></button>
+    <select {...rest} ref={native} disabled={disabled} aria-hidden="true" tabIndex={-1} hidden onClick={event => event.preventDefault()} onChange={e=>{props.onChange?.(e);sync()}}>{children}</select>
+    <button id={id} ref={trigger} type="button" disabled={disabled} aria-haspopup="listbox" aria-expanded={open} aria-controls={open?uid:undefined} aria-label={props["aria-label"]} aria-labelledby={props["aria-labelledby"]} className={(className??"rounded-xl bg-[var(--p-bg)] px-3 py-2")+" flex min-h-11 w-full min-w-0 items-center justify-between gap-2 text-left disabled:opacity-50"} onClick={()=>open?setOpen(false):show()} onKeyDown={e=>{if(e.key==="ArrowDown"||e.key==="ArrowUp"){e.preventDefault();show()}}}><span className="min-w-0 truncate">{triggerLabel ?? options.find(o=>o.value===selected)?.label ?? "Seleccionar"}</span><NoraChevron /></button>
     {open && createPortal(<div id={uid} ref={popup} role="listbox" aria-label={props["aria-label"]??"Opciones"} style={{position:"fixed",left:position?.left,top:position?.top,width:position?.width,maxHeight:position?.maxHeight,transform:position?.above?"translateY(-100%)":undefined,visibility:position?"visible":"hidden",zIndex:9999,background:"var(--p-surface, white)",color:"var(--p-ink, #171717)"}} className="overflow-y-auto rounded-2xl border border-black/10 p-1.5 shadow-xl" onKeyDown={e=>{if(e.key==="ArrowDown"||e.key==="ArrowUp"){e.preventDefault();const buttons=Array.from(popup.current?.querySelectorAll<HTMLButtonElement>("button:not(:disabled)")??[]);const i=buttons.indexOf(document.activeElement as HTMLButtonElement);buttons[(i+(e.key==="ArrowDown"?1:-1)+buttons.length)%buttons.length]?.focus()}}}>{options.map((o,i)=><div key={i}>{o.group && o.group!==options[i-1]?.group && <div className="px-3 py-2 text-xs opacity-60">{o.group}</div>}<button type="button" role="option" aria-selected={o.value===selected} disabled={o.disabled} onClick={()=>choose(o.value)} className={"flex min-h-11 w-full items-center justify-between gap-3 rounded-xl px-3 py-2 text-left text-sm disabled:opacity-40 "+(o.value===selected?"bg-black/[0.07] font-semibold":"hover:bg-black/[0.04]")}><span>{o.label}</span>{o.value===selected&&<span aria-hidden>✓</span>}</button></div>)}</div>,document.body)}
   </span>;
 }
