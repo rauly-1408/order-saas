@@ -1,3 +1,4 @@
+import { publicStorefrontUrl } from "@/app/lib/publicStorefrontUrl";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/app/lib/prisma";
 import { denyUnlessTenantAdmin } from "@/app/lib/auth";
@@ -17,16 +18,15 @@ async function ctx(req: NextRequest) {
   return { tenant };
 }
 
-async function view(req: NextRequest, t: { slug: string; domains: string[] }, check = false) {
-  const origin = new URL(req.url).origin;
+async function view(t: { slug: string; domains: string[] }, check = false) {
   const domains = await Promise.all(t.domains.map(async (d) => ({ host: d, dns: check ? await dnsStatus(d) : null })));
-  return { platformUrl: `${origin}/pedir/${t.slug}`, domains, cname: VERCEL_CNAME, aRecord: VERCEL_A };
+  return { platformUrl: publicStorefrontUrl(t.slug), domains, cname: VERCEL_CNAME, aRecord: VERCEL_A };
 }
 
 export async function GET(req: NextRequest) {
   const c = await ctx(req);
   if ("error" in c) return c.error;
-  return NextResponse.json(await view(req, c.tenant, new URL(req.url).searchParams.get("check") === "1"));
+  return NextResponse.json(await view(c.tenant, new URL(req.url).searchParams.get("check") === "1"));
 }
 
 // POST { domain } → añadir. DELETE { domain } → quitar.
@@ -53,7 +53,7 @@ export async function POST(req: NextRequest) {
     );
   }
   const t = await prisma.tenant.update({ where: { slug: c.tenant.slug }, data: { domains: { push: host } }, select: { slug: true, domains: true } });
-  return NextResponse.json(await view(req, t));
+  return NextResponse.json(await view(t));
 }
 
 export async function DELETE(req: NextRequest) {
@@ -61,5 +61,5 @@ export async function DELETE(req: NextRequest) {
   if ("error" in c) return c.error;
   const { domain } = (await req.json().catch(() => ({}))) as { domain?: string };
   const t = await prisma.tenant.update({ where: { slug: c.tenant.slug }, data: { domains: c.tenant.domains.filter((d) => d !== domain) }, select: { slug: true, domains: true } });
-  return NextResponse.json(await view(req, t));
+  return NextResponse.json(await view(t));
 }
