@@ -34,7 +34,7 @@ export default function NoraSelect({ triggerLabel, ...props }: NoraSelectProps) 
   useEffect(()=>{
     if(!open)return;
     const close=(e:PointerEvent)=>{if(!popup.current?.contains(e.target as Node)&&!trigger.current?.contains(e.target as Node))setOpen(false)};
-    const escape=(e:KeyboardEvent)=>{if(e.key==="Escape"){setOpen(false);trigger.current?.focus({ preventScroll: true })}};
+    const escape=(e:KeyboardEvent)=>{if(e.key==="Escape"){e.preventDefault();e.stopPropagation();setOpen(false);trigger.current?.focus({ preventScroll: true })}};
     const reposition=()=>setOpen(false);
     document.addEventListener("pointerdown",close);document.addEventListener("keydown",escape);
     const onScroll = (event: Event) => {
