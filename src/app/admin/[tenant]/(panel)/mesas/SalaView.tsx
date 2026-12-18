@@ -89,6 +89,7 @@ function TableTile({ t, now, selected, dimmed, compact = false, onTap }: { t: Ta
       ? t.seats === 1 ? "@max-[34rem]/floor:min-w-8!" : "@max-[34rem]/floor:min-w-10!"
       : "@max-[34rem]/floor:min-w-12!"
     : "";
+  const hideOnCompactFloor = compact ? "@max-[34rem]/floor:hidden" : "";
   const joined = Boolean(o?.joinedTo); // junta a otra mesa: los datos van en la principal
   const surface = !o ? (t.reservation ? "bg-blue-50 text-blue-900 ring-2 ring-blue-400" : "bg-white text-[var(--p-ink)] ring-1 ring-black/10") : o.billRequested ? "bg-amber-300 text-amber-950 ring-2 ring-amber-500" : "bg-[var(--p-brand)] text-white";
   return (
@@ -101,7 +102,7 @@ function TableTile({ t, now, selected, dimmed, compact = false, onTap }: { t: Ta
       style={{ left: `${t.posX}%`, top: `${t.posY}%` }}
       className={`p-press absolute ${t.shape === "RECTANGLE" ? "aspect-[3/2]" : "aspect-square"} -translate-x-1/2 -translate-y-1/2 transition-opacity ${round && t.seats === 1 ? "w-[4%] min-w-[25px] max-w-[52px]" : t.shape === "RECTANGLE" ? "w-[12%] min-w-[65px] max-w-[145px]" : compact ? (round ? "min-h-0 w-[min(7%,calc(var(--floor-height,600px)*0.12))] min-w-7 max-w-[80px]" : "min-h-0 w-[min(10%,calc(var(--floor-height,600px)*0.16))] min-w-8 max-w-[120px]") : round ? "w-[7%] min-w-[44px] max-w-[80px]" : "w-[10%] min-w-[56px] max-w-[120px]"} ${occupiedSize} ${dimmed ? "opacity-30" : ""}`}
     >
-      {!round && <span className="pointer-events-none absolute inset-0" style={{ rotate: `${t.rotation ?? 0}deg` }}>
+      {!round && <span className={`pointer-events-none absolute inset-0 ${o ? hideOnCompactFloor : ""}`} style={{ rotate: `${t.rotation ?? 0}deg` }}>
         {chairSlots(t.seats).map((c, i) => <Chair key={i} side={c.side} at={c.at} busy={Boolean(o)} />)}
       </span>}
       <span
@@ -129,20 +130,20 @@ function TableTile({ t, now, selected, dimmed, compact = false, onTap }: { t: Ta
         <span className="absolute -top-1 left-1/2 z-10 -translate-x-1/2 whitespace-nowrap rounded-full bg-blue-600 px-1.5 py-0.5 text-[9px] font-bold tabular-nums leading-none text-white shadow sm:text-[10px]">📅 {hhmm(t.reservation.at)}</span>
       )}
       {o?.joinedTo ? (
-        <span className={`absolute -bottom-2 left-1/2 z-10 max-w-[140%] -translate-x-1/2 truncate whitespace-nowrap rounded-full bg-[var(--p-ink)] px-1.5 py-0.5 text-[9px] font-semibold leading-none text-white shadow sm:text-[10px] ${externalName ? "hidden @min-[34rem]/floor:block" : ""}`}>con {o.joinedTo}</span>
+        <span className={`absolute -bottom-2 left-1/2 z-10 max-w-[140%] -translate-x-1/2 truncate whitespace-nowrap rounded-full bg-[var(--p-ink)] px-1.5 py-0.5 text-[9px] font-semibold leading-none text-white shadow sm:text-[10px] ${hideOnCompactFloor}`}>con {o.joinedTo}</span>
       ) : o?.label && (
-        <span className={`absolute -bottom-2 left-1/2 z-10 max-w-[140%] -translate-x-1/2 truncate rounded-full bg-[var(--p-ink)] px-1.5 py-0.5 text-[9px] font-semibold leading-none text-white shadow sm:text-[10px] ${externalName ? "hidden @min-[34rem]/floor:block" : ""}`}>{o.label}</span>
+        <span className={`absolute -bottom-2 left-1/2 z-10 max-w-[140%] -translate-x-1/2 truncate rounded-full bg-[var(--p-ink)] px-1.5 py-0.5 text-[9px] font-semibold leading-none text-white shadow sm:text-[10px] ${hideOnCompactFloor}`}>{o.label}</span>
       )}
       {o && !joined && (
         <span className={`absolute -top-1 left-1/2 z-10 -translate-x-1/2 whitespace-nowrap rounded-full px-1.5 py-0.5 text-[9px] font-bold tabular-nums leading-none shadow sm:text-[10px] ${compact ? "@max-[34rem]/floor:bottom-full @max-[34rem]/floor:top-auto @max-[34rem]/floor:mb-0.5 @max-[34rem]/floor:text-[11px]" : ""} ${timeTone(m)}`}>{m < 60 ? `${m}′` : `${Math.floor(m / 60)}h${String(m % 60).padStart(2, "0")}`}</span>
       )}
       {o?.waiter && !round && !joined && (
-        <span title={o.waiter} className="absolute -bottom-1 -right-1 z-10 flex h-5 min-w-5 items-center justify-center rounded-full bg-[var(--p-ink)] px-1 text-[9px] font-bold text-white shadow ring-2 ring-white">
+        <span title={o.waiter} className={`absolute -bottom-1 -right-1 z-10 flex h-5 min-w-5 items-center justify-center rounded-full bg-[var(--p-ink)] px-1 text-[9px] font-bold text-white shadow ring-2 ring-white ${hideOnCompactFloor}`}>
           {initials(o.waiter)}
         </span>
       )}
-      {o && !joined && preparation(t) && <span className="absolute -left-1 -bottom-1 z-10 rounded-full bg-white px-1 text-[9px] font-bold text-emerald-800 shadow">{o.readyUnits}/{o.lines}</span>}
-      {o?.billRequested && <span aria-hidden className="absolute -right-1 -top-1 z-10 flex h-5 w-5 animate-pulse items-center justify-center rounded-full bg-amber-500 text-[10px] font-bold text-white shadow ring-2 ring-white">€</span>}
+      {o && !joined && preparation(t) && <span className={`absolute -left-1 -bottom-1 z-10 rounded-full bg-white px-1 text-[9px] font-bold text-emerald-800 shadow ${hideOnCompactFloor}`}>{o.readyUnits}/{o.lines}</span>}
+      {o?.billRequested && <span aria-hidden className={`absolute -right-1 -top-1 z-10 flex h-5 w-5 animate-pulse items-center justify-center rounded-full bg-amber-500 text-[10px] font-bold text-white shadow ring-2 ring-white ${hideOnCompactFloor}`}>€</span>}
     </button>
   );
 }
