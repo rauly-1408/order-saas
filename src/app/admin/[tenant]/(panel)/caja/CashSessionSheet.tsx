@@ -1,4 +1,5 @@
 "use client";
+import NoraChevron from "@/app/components/NoraChevron";
 
 import { ask } from "@/app/lib/dialog";
 import { CASH_DENOMINATIONS } from "@/app/lib/cashCount";
@@ -324,8 +325,9 @@ export default function CashSessionSheet({
                 setAmount("");
               }
               setByCoins(!byCoins);
-            }} aria-expanded={byCoins} className="mt-2 min-h-11 text-sm font-semibold text-[var(--p-brand)]">
-              {byCoins ? "▾ Ocultar billetes y monedas" : "▸ Contar por billetes y monedas"}
+            }} aria-expanded={byCoins} className="mt-2 inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-[var(--p-brand)]">
+              <NoraChevron className={byCoins ? "" : "-rotate-90"} />
+              {byCoins ? "Ocultar billetes y monedas" : "Contar por billetes y monedas"}
             </button>
             {byCoins && <CoinCounter counts={counts} onChange={(values) => { setCounts(values); setAmount((denominationTotal(values) / 100).toFixed(2).replace(".", ",")); }} />}
             {state.seesTakings && <label className="mt-3 flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" checked={blindCount} onChange={(event) => setBlindCount(event.target.checked)} /> Arqueo ciego para esta jornada</label>}

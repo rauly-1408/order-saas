@@ -1,4 +1,5 @@
 "use client";
+import NoraChevron from "@/app/components/NoraChevron";
 
 import { useCallback, useEffect, useState } from "react";
 import type { InvoiceLineRecord, VatRow } from "@/app/lib/invoice";
@@ -93,7 +94,7 @@ export default function FacturasProveedor({ api, refresh }: { api: string; refre
                   <p className="text-xs text-[var(--p-muted)]">IVA {euros(inv.vatCents)}</p>
                 </div>
                 <span className={`shrink-0 text-[var(--p-muted)] transition-transform ${isOpen ? "rotate-90" : ""}`} aria-hidden>
-                  ›
+                  <NoraChevron className="-rotate-90" />
                 </span>
               </button>
               {isOpen && (

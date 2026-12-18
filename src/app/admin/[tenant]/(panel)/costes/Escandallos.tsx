@@ -1,4 +1,5 @@
 "use client";
+import NoraChevron from "@/app/components/NoraChevron";
 import NoraSelect from "@/app/components/NoraSelect";
 
 import { useMemo, useState } from "react";
@@ -123,8 +124,8 @@ function ProductRecipes({
                       {o.name}
                       {o.id === g.defaultOptionId && <span className="ml-2 text-[11px] font-semibold text-[var(--p-brand)]">por defecto</span>}
                     </span>
-                    <span className={o.recipeLines.length ? "font-semibold" : "text-[var(--p-faint)]"}>
-                      {o.recipeLines.length ? euros(cost) : "Sin escandallo"} {open ? "▴" : "▾"}
+                    <span className={`inline-flex items-center gap-1 ${o.recipeLines.length ? "font-semibold" : "text-[var(--p-faint)]"}`}>
+                      {o.recipeLines.length ? euros(cost) : "Sin escandallo"} <NoraChevron className={open ? "rotate-180" : ""} />
                     </span>
                   </button>
                   {open && (

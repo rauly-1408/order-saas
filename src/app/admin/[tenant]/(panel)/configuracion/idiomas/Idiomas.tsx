@@ -1,4 +1,5 @@
 "use client";
+import NoraChevron from "@/app/components/NoraChevron";
 
 import { ask } from "@/app/lib/dialog";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -177,7 +178,7 @@ export default function Idiomas({ tenant }: { tenant: string }) {
                 <div key={kind}>
                   <button type="button" onClick={() => toggleGroup(kind)} aria-expanded={isOpen} className="flex w-full items-center gap-3 px-4 py-3 text-left text-sm hover:bg-black/[0.03]">
                     <span aria-hidden className={`text-[var(--p-muted)] transition-transform ${isOpen ? "rotate-90" : ""}`}>
-                      ›
+                      <NoraChevron className="-rotate-90" />
                     </span>
                     <span className="flex-1 font-semibold">{KIND_LABEL[kind] ?? kind}</span>
                     {pending > 0 && <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-800">{pending} sin traducir</span>}

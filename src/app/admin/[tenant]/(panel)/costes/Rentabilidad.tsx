@@ -1,6 +1,7 @@
 "use client";
+import NoraChevron from "@/app/components/NoraChevron";
 
-import { ArrowUpRight, ChevronDown, ListChecks, Pencil, Search, Target } from "lucide-react";
+import { ArrowUpRight, ListChecks, Pencil, Search, Target } from "lucide-react";
 import { ask } from "@/app/lib/dialog";
 import { useMemo, useState } from "react";
 import { unitCostCents } from "@/app/lib/costs";
@@ -295,7 +296,7 @@ export default function Rentabilidad({ data, api, onSaved, onGoToRecipes }: Prop
                     )}
                     <span className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg border px-2.5 py-2 text-xs font-semibold ${isOpen ? "border-[var(--p-brand)] bg-[var(--p-brand-soft)] text-[var(--p-brand)]" : "border-[var(--p-line)] text-[var(--p-muted)]"}`}>
                       <span className="hidden sm:inline">{isOpen ? "Cerrar" : "Ver detalle"}</span>
-                      <ChevronDown size={16} aria-hidden className={isOpen ? "rotate-180" : ""} />
+                      <NoraChevron className={isOpen ? "rotate-180" : ""} />
                     </span>
                     <div className="col-span-3 grid grid-cols-3 gap-2 rounded-xl bg-[var(--p-bg)] p-3 md:hidden">
                       <div><span className="block text-xs text-[var(--p-muted)]">Coste</span><strong className="text-sm tabular-nums">{d.noRecipe ? "—" : euros(d.cost)}</strong></div>
@@ -444,7 +445,7 @@ function DishDetail({ d, form, ingredients, onGoToRecipes, onApply }: { d: Dish;
         {d.parts.map((part, index) => (
           <details key={part.title} open={index === 0 || undefined} className="group rounded-xl border border-[var(--p-line)]">
             <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 rounded-xl bg-[var(--p-bg)] px-3 py-2 text-sm font-semibold [&::-webkit-details-marker]:hidden">
-              <span className="min-w-0 break-words">{part.title}</span><ChevronDown size={16} className="shrink-0 text-[var(--p-muted)] group-open:rotate-180" aria-hidden />
+              <span className="min-w-0 break-words">{part.title}</span><NoraChevron className="shrink-0 text-[var(--p-muted)] group-open:rotate-180" />
             </summary>
             {part.missing ? <p className="px-3 py-2 text-xs text-[var(--p-muted)]">Sin escandallo</p> : (
               <ul className="divide-y divide-[var(--p-line)] px-3">

@@ -1,4 +1,5 @@
 "use client";
+import NoraChevron from "@/app/components/NoraChevron";
 
 import { useMemo, useState } from "react";
 import { unitCostCents } from "@/app/lib/costs";
@@ -134,9 +135,7 @@ export default function Inventario({ data, api, onSaved, onGoToIngredients }: Pr
                       </div>
                     </div>
                     {i.trackStock && <span className="shrink-0 text-sm font-semibold tabular-nums">{euros(Math.max(i.stockQty, 0) * unitCostCents(i))}</span>}
-                    <svg viewBox="0 0 20 20" className={`h-4 w-4 shrink-0 text-[var(--p-faint)] transition-transform ${expanded ? "rotate-90" : ""}`} aria-hidden>
-                      <path d="M7 4l6 6-6 6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-                    </svg>
+                    <NoraChevron className={`text-[var(--p-faint)] transition-transform ${expanded ? "" : "-rotate-90"}`} />
                   </button>
                   {expanded && (
                     <div className="bg-[var(--p-bg)] px-4 pt-1 pb-3">

@@ -1,4 +1,5 @@
 "use client";
+import NoraChevron from "@/app/components/NoraChevron";
 import NoraSelect from "@/app/components/NoraSelect";
 
 import PinFields from "../../../PinFields";
@@ -359,10 +360,10 @@ export default function Usuarios({ tenant, overview = false }: { tenant: string;
                 <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[var(--p-muted)]" aria-hidden />
                 <input aria-label="Buscar empleados" placeholder="Nombre, teléfono o correo" value={search} onChange={event => setSearch(event.target.value)} className={`${input} !mt-0 !pl-9`} />
               </label>
-              <NoraSelect chevronIcon aria-label="Puesto" value={positionFilter} onChange={event => setPositionFilter(event.target.value as typeof positionFilter)} className={`${input} !mt-0`}>
+              <NoraSelect aria-label="Puesto" value={positionFilter} onChange={event => setPositionFilter(event.target.value as typeof positionFilter)} className={`${input} !mt-0`}>
                 <option value="all">Cualquier puesto</option>{PUESTOS.map(p => <option key={p.key} value={p.key}>{p.label}</option>)}
               </NoraSelect>
-              <NoraSelect chevronIcon aria-label="Acceso" value={accessFilter} onChange={event => setAccessFilter(event.target.value)} className={`${input} !mt-0`}>
+              <NoraSelect aria-label="Acceso" value={accessFilter} onChange={event => setAccessFilter(event.target.value)} className={`${input} !mt-0`}>
                 <option value="all">Cualquier acceso</option>{["Cuenta activa", "Sin invitar", "Activación pendiente", "Enlace caducado", "Desactivada"].map(label => <option key={label}>{label}</option>)}
               </NoraSelect>
               {stores.length > 1 && <NoraSelect aria-label="Local" value={storeFilter} onChange={event => setStoreFilter(event.target.value)} className={`${input} !mt-0`}>
@@ -489,7 +490,7 @@ export default function Usuarios({ tenant, overview = false }: { tenant: string;
                       </a>
                     ) : (
                       <button type="button" disabled={!!busy} onClick={() => void changeEditor(editing ? null : u.id)} aria-expanded={editing} className={`${ghostBtn} !min-h-10 shrink-0 !px-4 !py-0 text-sm`}>
-                        <span className="inline-flex items-center gap-2">{editing ? "Cerrar" : "Editar"}<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className={`h-4 w-4 transition-transform ${editing ? "rotate-180" : ""}`}><path d="m6 9 6 6 6-6" strokeLinecap="round" strokeLinejoin="round" /></svg></span>
+                        <span className="inline-flex items-center gap-2">{editing ? "Cerrar" : "Editar"}<NoraChevron className={`transition-transform ${editing ? "rotate-180" : ""}`} /></span>
                       </button>
                     )}
                   </div>
@@ -602,7 +603,7 @@ export default function Usuarios({ tenant, overview = false }: { tenant: string;
 
       {!overview && <><Card title="Qué ve cada puesto" description="Así se reparten las tareas. El gerente puede cambiar el puesto de cualquiera cuando quiera, y vale al momento.">
         <button type="button" onClick={() => setShowMatrix((v) => !v)} aria-expanded={showMatrix} className={`${primaryBtn} !min-h-11 !px-4 !py-0 text-sm inline-flex items-center gap-2 transition-transform active:scale-[0.97]`}>
-          {showMatrix ? "Ocultar la tabla" : "Ver la tabla de permisos"} <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className={`h-4 w-4 transition-transform ${showMatrix ? "rotate-180" : ""}`}><path d="m6 9 6 6 6-6"/></svg>
+          {showMatrix ? "Ocultar la tabla" : "Ver la tabla de permisos"} <NoraChevron className={`transition-transform ${showMatrix ? "rotate-180" : ""}`} />
         </button>
         {showMatrix && (
         <>

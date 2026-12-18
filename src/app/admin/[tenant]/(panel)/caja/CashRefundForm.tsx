@@ -1,4 +1,5 @@
 "use client";
+import NoraChevron from "@/app/components/NoraChevron";
 
 import { useState } from "react";
 import { ask } from "@/app/lib/dialog";
@@ -25,7 +26,7 @@ export default function CashRefundForm({ tenant, originalCash, originalOther, or
   return (
     <details className="group/refund mt-2 rounded-2xl border border-[var(--p-accent)] open:pb-3 open:[&>form]:px-3 open:[&>p]:px-3">
       <summary className="flex min-h-11 cursor-pointer list-none items-center gap-1.5 rounded-2xl px-3 text-sm font-semibold text-[var(--p-accent)] [&::-webkit-details-marker]:hidden">
-        <span aria-hidden="true" className="group-open/refund:rotate-90">▸</span>
+        <NoraChevron className="-rotate-90 group-open/refund:rotate-0" />
         Registrar devolución
       </summary>
       <p className="mb-2 text-xs text-[var(--p-muted)]">Entrega el efectivo en mano o confirma la devolución en el datáfono o Bizum antes de registrarla.</p>

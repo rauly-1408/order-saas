@@ -1,4 +1,5 @@
 "use client";
+import NoraChevron from "@/app/components/NoraChevron";
 
 import { useEffect, useMemo, useState } from "react";
 import type { ManualSection } from "@/app/lib/manual";
@@ -90,7 +91,7 @@ export default function AyudaClient({ tenant, manual, canAsk }: { tenant: string
                 <span className="min-w-0 truncate text-[16px] font-semibold">{s.title}</span>
                 <span className="flex shrink-0 items-center gap-2 text-xs text-[var(--p-muted)]">
                   {s.entries.length} {s.entries.length === 1 ? "tema" : "temas"}
-                  <span aria-hidden className="text-base transition-transform group-open:rotate-90">›</span>
+                  <span aria-hidden className="text-base transition-transform group-open:rotate-90"><NoraChevron className="-rotate-90" /></span>
                 </span>
               </summary>
               <div className="border-t border-[var(--p-line)] px-4 pt-3 pb-4">
@@ -106,7 +107,7 @@ export default function AyudaClient({ tenant, manual, canAsk }: { tenant: string
                     <details key={e.id} className="group/e rounded-xl bg-[var(--p-bg)]">
                       <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 px-3 py-2.5 text-[15px] font-medium">
                         {e.title}
-                        <span aria-hidden className="text-[var(--p-muted)] transition-transform group-open/e:rotate-90">›</span>
+                        <span aria-hidden className="text-[var(--p-muted)] transition-transform group-open/e:rotate-90"><NoraChevron className="-rotate-90" /></span>
                       </summary>
                       <RichText text={e.body} tenant={tenant} className="space-y-1.5 px-3 pb-3 text-[15px] leading-relaxed" />
                     </details>

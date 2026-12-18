@@ -686,17 +686,18 @@ summary {
   display: none;
 }
 .panel details > summary:not([class*="list-none"])::after {
+  /* Misma geometría de 14 px que NoraChevron, sin añadir marcado al summary nativo. */
   content: "";
   flex: none;
-  width: 0.55rem;
-  height: 0.55rem;
-  margin-inline: 0.25rem;
-  border: solid currentColor;
-  border-width: 0 2px 2px 0;
-  transform: translateY(-2px) rotate(45deg);
+  width: 14px;
+  height: 14px;
+  background: currentColor;
+  --nora-chevron-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='m6 9 6 6 6-6' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  -webkit-mask: center / contain no-repeat var(--nora-chevron-mask);
+  mask: center / contain no-repeat var(--nora-chevron-mask);
 }
 .panel details[open] > summary:not([class*="list-none"])::after {
-  transform: translateY(2px) rotate(225deg);
+  transform: rotate(180deg);
 }
 .panel details > summary:not([class*="list-none"]):focus-visible {
   outline: 2px solid var(--workspace-dark, var(--p-brand));

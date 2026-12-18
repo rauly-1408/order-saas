@@ -1,7 +1,8 @@
 "use client";
+import NoraChevron from "@/app/components/NoraChevron";
 import { ActionMenu } from "@/app/components/AnchoredMenu";
 import NoraSelect from "@/app/components/NoraSelect";
-import { CalendarDays, ChevronDown, Download, Printer, SlidersHorizontal } from "lucide-react";
+import { CalendarDays, Download, Printer, SlidersHorizontal } from "lucide-react";
 import { useEffect, useState } from "react";
 import { addDays, localParts } from "@/app/lib/time";
 import { ask } from "@/app/lib/dialog";
@@ -36,7 +37,7 @@ function DisclosureCue({ closed = "Abrir", open = "Cerrar" }: { closed?: string;
   return <span aria-hidden className="inline-flex min-h-8 shrink-0 items-center gap-1.5 rounded-lg border border-[var(--workspace-line,var(--p-line))] bg-[var(--workspace-tint,var(--p-brand-soft))] px-2.5 text-xs font-semibold text-[var(--workspace-ink,var(--p-brand))]">
     <span className="group-open/disclosure:hidden">{closed}</span>
     <span className="hidden group-open/disclosure:inline">{open}</span>
-    <ChevronDown size={16} className="group-open/disclosure:rotate-180" />
+    <NoraChevron className="group-open/disclosure:rotate-180" />
   </span>;
 }
 
@@ -127,7 +128,7 @@ function Correction({ row, endpoint, onSaved, people }: { row?: Row; endpoint: s
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
   return <details className="group/correction mt-3 rounded-xl border border-[var(--p-line)] bg-[var(--p-surface)] px-3">
-    <summary className={disclosure}>{row ? "Corregir jornada" : "Registrar jornada omitida"}<span aria-hidden className="inline-flex min-h-8 items-center gap-1.5 rounded-lg bg-[var(--p-brand-soft)] px-2 text-xs text-[var(--p-brand)]"><span className="group-open/correction:hidden">Abrir</span><span className="hidden group-open/correction:inline">Cerrar</span><ChevronDown size={16} className="group-open/correction:rotate-180" /></span></summary>
+    <summary className={disclosure}>{row ? "Corregir jornada" : "Registrar jornada omitida"}<span aria-hidden className="inline-flex min-h-8 items-center gap-1.5 rounded-lg bg-[var(--p-brand-soft)] px-2 text-xs text-[var(--p-brand)]"><span className="group-open/correction:hidden">Abrir</span><span className="hidden group-open/correction:inline">Cerrar</span><NoraChevron className="group-open/correction:rotate-180" /></span></summary>
     <form className="space-y-2 border-t border-[var(--p-line)] py-3" onSubmit={async (event) => {
       event.preventDefault();
       if (saving || events.some(event => !event.occurredAt) || !(await ask("¿Guardar la corrección de esta jornada?", { confirm: "Guardar corrección" }))) return;
@@ -227,7 +228,7 @@ export default function AttendanceHistory({ tenant, personal = false }: { tenant
       <h2 className="text-base font-semibold tracking-tight sm:text-lg">{personal ? "Mis fichajes" : "Registro de jornadas"}</h2>
       <ActionMenu label="Exportar" width={192}
         className="flex min-h-11 items-center gap-2 rounded-lg border border-[var(--p-line)] bg-[var(--p-surface)] px-2.5 text-sm font-semibold text-[var(--p-ink)]"
-        button={<><Download size={16} aria-hidden /> Exportar <ChevronDown size={14} aria-hidden /></>}>
+        button={<><Download size={16} aria-hidden /> Exportar <NoraChevron /></>}>
         {close => <>
           <a href={`${url}&format=csv`} onClick={close} className="flex min-h-11 items-center gap-2 rounded-lg px-3 text-sm hover:bg-[var(--p-bg)]"><Download size={16} aria-hidden /> Descargar CSV</a>
           <button type="button" className="flex min-h-11 w-full items-center gap-2 rounded-lg px-3 text-left text-sm hover:bg-[var(--p-bg)] disabled:opacity-40" disabled={printing} onClick={() => { close(); void print(); }}><Printer size={16} aria-hidden /> Imprimir / PDF</button>

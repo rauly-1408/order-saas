@@ -1,4 +1,5 @@
 "use client";
+import NoraChevron from "@/app/components/NoraChevron";
 
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
@@ -179,7 +180,7 @@ export default function ClienteFicha({ api, customerId, onClose }: { api: string
                       <span className="block text-xs text-[var(--p-muted)]">{o.how} · {o.cancelled ? "cancelado" : o.payment}</span>
                     </span>
                     {o.totalCents != null && <span className={`text-sm font-semibold tabular-nums ${o.cancelled ? "line-through" : ""}`}>{euros(o.totalCents)}</span>}
-                    <span aria-hidden className="text-[var(--p-faint)]">{open === o.id ? "▾" : "›"}</span>
+                    <NoraChevron className={`text-[var(--p-faint)] ${open === o.id ? "" : "-rotate-90"}`} />
                   </button>
                   {open === o.id && (
                     <div className="mx-4 mb-3 rounded-xl bg-[var(--p-bg)] px-3 py-2 text-sm">

@@ -1,4 +1,5 @@
 "use client";
+import NoraChevron from "@/app/components/NoraChevron";
 
 import { uniqueProducts } from "@/app/lib/productCategoryOrder";
 import { activePosGroup, type PosGroup } from "@/app/lib/posCategoryGroups";
@@ -375,15 +376,15 @@ export default function RoundComposer({ tenant, orderId, opening, tableName, lab
       <div data-panel-bottom-bar className="fixed inset-x-0 bottom-0 z-10 border-t border-[var(--p-line)] bg-[var(--p-surface)] px-3 pt-3 pb-[max(12px,env(safe-area-inset-bottom))] shadow-[0_-8px_24px_-12px_rgba(0,0,0,0.25)] lg:hidden">
         {ticketOpen ? (
           <div className="flex max-h-[70vh] flex-col">
-            <button type="button" onClick={() => setTicketOpen(false)} className="mb-2 w-full rounded-xl py-2 text-sm font-semibold text-[var(--p-muted)]">
-              ▾ Ocultar la ronda
+            <button type="button" onClick={() => setTicketOpen(false)} className="mb-2 flex w-full items-center justify-center gap-1.5 rounded-xl py-2 text-sm font-semibold text-[var(--p-muted)]">
+              <NoraChevron /> Ocultar la ronda
             </button>
             {ticket}
           </div>
         ) : (
           <div className="flex items-center gap-2">
             <button type="button" onClick={() => setTicketOpen(true)} disabled={!lines.length} className="p-press flex min-w-0 flex-1 flex-col items-start rounded-2xl bg-black/[0.05] px-4 py-2.5 text-left disabled:opacity-60">
-              <span className="text-xs text-[var(--p-muted)]">{lines.length ? "▴ Ver la ronda y notas" : "Toca los productos"}</span>
+              <span className="inline-flex items-center gap-1 text-xs text-[var(--p-muted)]">{lines.length ? <><NoraChevron className="rotate-180" /> Ver la ronda y notas</> : "Toca los productos"}</span>
               <span className="text-base font-semibold tabular-nums">
                 {count} {count === 1 ? "producto" : "productos"} · {euros(total)}
               </span>
