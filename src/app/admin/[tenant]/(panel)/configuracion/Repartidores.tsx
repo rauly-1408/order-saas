@@ -43,19 +43,15 @@ export default function Repartidores({ tenant }: { tenant: string }) {
   const [accessCode, setAccessCode] = useState<{ name: string; code: string } | null>(null);
   const [generatingCode, setGeneratingCode] = useState<string | null>(null);
 
-  const load = useCallback(async () => {
-    try {
-      const res = await fetch(api, { cache: "no-store" });
-      const json = (await res.json().catch(() => ({}))) as { couriers?: Rider[]; error?: string };
-      if (!res.ok) throw new Error(json.error ?? "No se pudieron cargar los repartidores");
+  const load = useCallback(() => fetch(api, { cache: "no-store" })
+    .then(async (res) => {
+      const json = (await res.json().catch(() => ({}))) as { couriers?: Rider[] };
+      if (!res.ok) throw new Error("No se pudieron cargar los repartidores");
       setRiders(Array.isArray(json.couriers) ? json.couriers : []);
       setLoadError(false);
-    } catch {
-      setLoadError(true);
-    } finally {
-      setLoading(false);
-    }
-  }, [api]);
+    })
+    .catch(() => setLoadError(true))
+    .finally(() => setLoading(false)), [api]);
 
   useEffect(() => { void load(); }, [load]);
 
