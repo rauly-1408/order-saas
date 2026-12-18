@@ -13,6 +13,8 @@ vi.mock("@/app/lib/stores", () => ({
 }));
 vi.mock("@/app/lib/prisma", () => {
   const prisma = {
+    $queryRaw: async (_sql: TemplateStringsArray, slug: string) =>
+      slug === "test" ? [{ id: "test-tenant", addons: [], settings: { timezone: "Europe/Madrid" } }] : [],
     tenant: { findUnique: async () => ({ id: "test-tenant", addons: [], settings: {} }) },
     store: { findUnique: async () => ({ floorPlan: h.plan }), findFirst: async () => ({ floorPlan: h.plan }), update: h.update },
     diningTable: { findMany: async () => h.tables, updateMany: async () => ({ count: 0 }), count: async () => h.active, upsert: h.upsert },
@@ -102,4 +104,9 @@ describe("croquis inicial de Montecristo", () => {
     expect(h.upsert).not.toHaveBeenCalled();
     expect(h.update).not.toHaveBeenCalled();
   });
+});
+
+it("no devuelve el plano para un slug inexistente", async () => {
+  const response = await GET(new NextRequest(url.replace("/test/", "/otro/")));
+  expect(response?.status).toBe(404);
 });
