@@ -9,6 +9,6 @@ export async function lockPosGrouping(tx: Prisma.TransactionClient, tenantId: st
 }
 
 export async function savePosGrouping(tx: Prisma.TransactionClient, tenantId: string, grouping: PosGrouping) {
-  const value = JSON.stringify({ ...grouping, groups: grouping.groups.filter((g) => g.id !== "food" && g.id !== "drinks") });
+  const value = JSON.stringify(grouping);
   await tx.$executeRaw`UPDATE "Tenant" SET "settings" = jsonb_set("settings"::jsonb, '{posCategoryGroups}', ${value}::jsonb, true), "updatedAt" = NOW() WHERE "id" = ${tenantId}`;
 }

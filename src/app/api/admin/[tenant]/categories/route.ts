@@ -93,7 +93,26 @@ export async function PATCH(req: NextRequest) {
     const denied = await denyUnlessTenantAdmin(req, tenant.id);
     if (denied) return denied;
 
-    const { ids, categoryId } = await req.json().catch(() => ({})) ?? {};
+    const body = await req.json().catch(() => ({})) ?? {};
+    if (body.action === "renameGroup") {
+      const name = cleanPosGroupName(body.name);
+      if (!name) return NextResponse.json({ error: "Escribe el nombre del grupo" }, { status: 400 });
+      const result = await prisma.$transaction(async (tx) => {
+        const grouping = await lockPosGrouping(tx, tenant.id);
+        const group = grouping.groups.find((item) => item.id === body.groupId);
+        if (!group) return { error: "Grupo no encontrado", status: 404 };
+        if (grouping.groups.some((item) => item.id !== group.id && posGroupNameKey(item.name) === posGroupNameKey(name))) {
+          return { error: "Ya existe un grupo con ese nombre", status: 409 };
+        }
+        group.name = name;
+        await savePosGrouping(tx, tenant.id, grouping);
+        return { group, ...grouping };
+      });
+      if ("error" in result) return NextResponse.json({ error: result.error }, { status: result.status });
+      return NextResponse.json(result);
+    }
+
+    const { ids, categoryId } = body;
     if (!Array.isArray(ids) || !ids.length || ids.some((id) => typeof id !== "string") || new Set(ids).size !== ids.length) {
       return NextResponse.json({ error: "Orden de categorías no válido" }, { status: 400 });
     }
