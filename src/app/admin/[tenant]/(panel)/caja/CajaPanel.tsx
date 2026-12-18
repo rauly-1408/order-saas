@@ -678,7 +678,7 @@ export default function CajaPanel({ tenant, canSeeTakings, newOrder }: { tenant:
             {(["from", "to"] as const).map((key) => <label key={key} className={HISTORY_FILTER_LABEL}>
               {key === "from" ? "Desde" : "Hasta"}
               <input type="date" className={HISTORY_DATE} value={historyQuery[key]} onChange={(event) => { setHistoryPage(1); setHistoryQuery({ ...historyQuery, [key]: event.target.value }); }} />
-            </label>)}}
+            </label>)}
             <label className={HISTORY_FILTER_LABEL}>Local<NoraSelect chevronIcon className={SELECT} value={historyQuery.store} onChange={(event) => { setHistoryPage(1); setHistoryQuery({ ...historyQuery, store: event.target.value, register: "" }); }}>
               <option value="">Locales disponibles</option>{history?.stores.map((store) => <option key={store.id} value={store.id}>{store.name}</option>)}
             </NoraSelect></label>
