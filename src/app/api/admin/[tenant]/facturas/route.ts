@@ -49,7 +49,7 @@ const orderView = {
 export async function GET(req: NextRequest) {
   try {
     const c = await ctx(req);
-    if ("error" in c) return c.error;
+    if (c.error) return c.error;
     const url = new URL(req.url);
     const store = c.storeId ? { storeId: c.storeId } : {};
     const cfg = readVerifactu(c.tenant.settings);
@@ -166,7 +166,7 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   try {
     const c = await ctx(req);
-    if ("error" in c) return c.error;
+    if (c.error) return c.error;
     const b = (await req.json().catch(() => ({}))) as Record<string, unknown>;
     const orderId = typeof b.orderId === "string" ? b.orderId : "";
     const order = await prisma.order.findFirst({ where: { id: orderId, tenantId: c.tenant.id }, select: { id: true, storeId: true } });
@@ -180,9 +180,13 @@ export async function POST(req: NextRequest) {
     const invoice = await issueFullInvoice(order.id, recipient);
     await employeeOperation(c.session, c.tenant.id, order.storeId, "INVOICE_ISSUE", invoice.id);
     let sent = false;
-    if (email) {
-      const doc = await loadInvoiceDoc(c.tenant.id, invoice.id);
-      if (doc) sent = await sendEmail({ to: email, ...invoiceEmail(doc) });
+    if (email && emailConfigured()) {
+      try {
+        const doc = await loadInvoiceDoc(c.tenant.id, invoice.id);
+        if (doc) sent = await sendEmail({ to: email, ...invoiceEmail(doc) });
+      } catch (err) {
+        console.error("[POST /api/admin/facturas] No se pudo enviar la factura emitida", invoice.id, err instanceof Error ? err.name : "Error");
+      }
     }
     return NextResponse.json({ id: invoice.id, numSerie: invoice.numSerie, sent });
   } catch (err) {

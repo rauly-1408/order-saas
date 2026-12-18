@@ -6,16 +6,21 @@ const mocks = vi.hoisted(() => ({
   currentSession: vi.fn(),
   raw: vi.fn(),
   audit: vi.fn(),
+  order: vi.fn(),
+  issue: vi.fn(),
+  recipient: vi.fn(),
+  emailConfigured: vi.fn(),
+  loadDoc: vi.fn(),
 }));
 
-vi.mock("@/app/lib/prisma", () => ({ prisma: { tenant: { findUnique: mocks.tenant }, $queryRaw: mocks.raw } }));
+vi.mock("@/app/lib/prisma", () => ({ prisma: { tenant: { findUnique: mocks.tenant }, order: { findFirst: mocks.order }, $queryRaw: mocks.raw } }));
 vi.mock("@/app/lib/auth", () => ({ getSessionFromRequest: mocks.currentSession, denyUnlessArea: () => null }));
 vi.mock("@/app/lib/employeeAudit", () => ({ employeeOperation: mocks.audit }));
-vi.mock("@/app/lib/email", () => ({ emailConfigured: () => false, sendEmail: vi.fn() }));
-vi.mock("@/app/lib/invoiceDoc", () => ({ invoiceEmail: vi.fn(), loadInvoiceDoc: vi.fn() }));
-vi.mock("@/app/lib/verifactu", () => ({ readVerifactu: () => ({ enabled: false }), VerifactuError: Error, issueFullInvoice: vi.fn(), readRecipient: vi.fn() }));
+vi.mock("@/app/lib/email", () => ({ emailConfigured: mocks.emailConfigured, sendEmail: vi.fn() }));
+vi.mock("@/app/lib/invoiceDoc", () => ({ invoiceEmail: vi.fn(), loadInvoiceDoc: mocks.loadDoc }));
+vi.mock("@/app/lib/verifactu", () => ({ readVerifactu: () => ({ enabled: false }), VerifactuError: Error, issueFullInvoice: mocks.issue, readRecipient: mocks.recipient }));
 
-import { GET } from "./route";
+import { GET, POST } from "./route";
 
 const request = (params = "") => new NextRequest(`https://nora.test/api/admin/montecristo/facturas?type=all${params}`);
 const saleTicket = {
@@ -27,6 +32,7 @@ const saleTicket = {
 describe("Facturas y tickets: Todos", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mocks.emailConfigured.mockReturnValue(false);
     mocks.tenant.mockResolvedValue({ id: "montecristo", settings: { timezone: "Europe/Madrid" } });
     mocks.currentSession.mockResolvedValue({ role: "EMPLOYEE", tenantId: "montecristo", storeId: "local-1" });
   });
@@ -61,6 +67,27 @@ describe("Facturas y tickets: Todos", () => {
     const response = await GET(request("&page=6&pageSize=10"));
     expect(await response.json()).toMatchObject({ total: 34, recent: [], hasMore: false });
     expect(mocks.raw.mock.calls[0][0].values.slice(-2)).toEqual([10, 50]);
+  });
+
+  it("devuelve la factura emitida aunque falle la carga del documento para el correo", async () => {
+    mocks.order.mockResolvedValue({ id: "sale-44", storeId: "local-1" });
+    mocks.recipient.mockReturnValue({ nif: "12345678Z", name: "Cliente", address: "Dirección" });
+    mocks.issue.mockResolvedValue({ id: "invoice-44", numSerie: "F2026-000001" });
+    mocks.emailConfigured.mockReturnValue(true);
+    mocks.loadDoc.mockRejectedValue(new Error("No disponible"));
+    const errorLog = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const response = await POST(new NextRequest(request().url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ orderId: "sale-44", email: "cliente@example.com" }),
+      }));
+      expect(response.status).toBe(200);
+      expect(await response.json()).toEqual({ id: "invoice-44", numSerie: "F2026-000001", sent: false });
+      expect(mocks.issue).toHaveBeenCalledTimes(1);
+    } finally {
+      errorLog.mockRestore();
+    }
   });
 
   it("no consulta documentos de otro restaurante", async () => {
