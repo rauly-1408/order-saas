@@ -609,7 +609,7 @@ export default function CartaClient({ tenant, onEditOptions }: {
                   <span className="relative shrink-0 rounded-full bg-[var(--p-brand-soft)] text-[var(--p-brand)]">
                     <select aria-label={`Cambiar grupo de ${g.name}`} value={currentGroup.id} disabled={groupBusy}
                       onChange={event => void assignGroup(g.id, event.target.value)}
-                      className="min-h-11 max-w-28 cursor-pointer appearance-none truncate rounded-full! bg-transparent! pl-3 pr-7 text-xs font-semibold disabled:opacity-50 sm:max-w-44">
+                      className="min-h-11 max-w-28 cursor-pointer appearance-none truncate rounded-full! bg-transparent! pl-3 pr-7 text-xs font-light disabled:opacity-50 sm:max-w-44 [@media(pointer:coarse)]:text-sm!">
                       {grouping.groups.map(group => <option key={group.id} value={group.id}>{group.name}</option>)}
                     </select>
                     <ChevronDown aria-hidden="true" size={14} className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2" />
