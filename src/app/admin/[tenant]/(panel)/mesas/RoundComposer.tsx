@@ -21,7 +21,7 @@ import { loadLocal, saveLocal, sendOrQueue } from "../outbox";
 // arriba en el móvil) y el ticket de la ronda siempre a la vista a la derecha
 // (o abajo), con cantidades grandes y una nota por línea. «+ Producto libre»
 // añade algo que no está en la carta solo para esta cuenta (8 chupitos,
-// invitación de la casa a 0,00 €). «Enviar a cocina» imprime la comanda.
+// invitación de la casa a 0,00 €). «Registrar ronda» guarda los productos en la cuenta.
 // Ver docs/MESAS.md
 
 type Product = { id: string; name: string; description: string; basePriceCents: number; imageUrl?: string | null; modifierGroups: MenuModifierGroup[]; isCombo?: boolean; comboSlots?: ComboSlotDef[] };
@@ -267,7 +267,7 @@ export default function RoundComposer({ tenant, orderId, opening, tableName, lab
       )}
       {error && categories && <p className="mt-2 text-sm text-[var(--p-accent)]">{error}</p>}
       <button type="button" onClick={send} disabled={!lines.length || sending} className="p-press mt-3 flex min-h-[72px] w-full items-center justify-between gap-3 rounded-2xl bg-[var(--p-brand)] px-5 text-left text-white shadow-[0_10px_24px_-14px_rgba(0,0,0,0.5)] disabled:opacity-40 2xl:min-h-20">
-        <span className="text-xl font-bold">{sending ? "Enviando…" : "Enviar a cocina"}</span>
+        <span className="text-xl font-bold">{sending ? "Enviando…" : "Registrar ronda"}</span>
         <span className="text-sm font-semibold tabular-nums opacity-90">
           {count} · {euros(total)}
         </span>

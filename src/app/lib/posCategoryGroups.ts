@@ -53,6 +53,10 @@ export function resolvePosGroup(category: PosCategory, config?: PosGrouping): Po
   return config?.groups.find((g) => g.id === (config.assignments[category.id] ?? fallback.id)) ?? fallback;
 }
 
+export function isPosDrink(category: PosCategory, config?: PosGrouping): boolean {
+  return defaultPosGroup(category).id === "drinks" || resolvePosGroup(category, config).id === "drinks";
+}
+
 export function activePosGroup<T extends PosCategory>(categories: readonly T[], selected: string) {
   const groups = new Map<string, PosGroup>();
   for (const category of categories) {

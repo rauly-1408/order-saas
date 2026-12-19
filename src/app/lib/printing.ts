@@ -1,3 +1,4 @@
+import { isPosDrink, readPosGrouping, type PosGrouping } from "./posCategoryGroups";
 import { isBarPrinter, isDrinkCategory, receivesCategory } from "./printRouting";
 import { isMarketplaceSource, MARKETPLACE_SOURCES } from "@/app/lib/marketplaceSources";
 // Impresión de comandas y tickets: configuración en settings.printing, cola en
@@ -119,7 +120,7 @@ const comboCandidates = (option: string) => [option.trim(), option.replace(/\s*\
 const modsOf = (l: { modifiers: unknown }): Mod[] => (Array.isArray(l.modifiers) ? (l.modifiers as Mod[]) : []);
 
 // Categoría de cada producto de las líneas (y de lo elegido dentro de los menús).
-export async function lineCategories(tenantId: string, lines: { productId: string; modifiers: unknown }[]): Promise<LineCategories> {
+export async function lineCategories(tenantId: string, lines: { productId: string; modifiers: unknown }[], grouping?: PosGrouping): Promise<LineCategories> {
   const ids = [...new Set(lines.map((l) => l.productId).filter((id) => id !== FREE_CATEGORY))];
   const names = [...new Set(lines.flatMap((l) => modsOf(l).filter((m) => m.groupCode === "COMBO" && m.option).flatMap((m) => comboCandidates(m.option!))))];
   const [byId, byNameRows, categories] = await Promise.all([
@@ -130,7 +131,7 @@ export async function lineCategories(tenantId: string, lines: { productId: strin
   return {
     byProduct: new Map(byId.map((p) => [p.id, p.categoryId])),
     byName: new Map(byNameRows.map((p) => [p.name, p.categoryId])),
-    drinks: new Set(categories.filter((c) => isDrinkCategory(c.name) || isDrinkCategory(c.slug)).map((c) => c.id)),
+    drinks: new Set(categories.filter((c) => grouping ? isPosDrink(c, grouping) : isDrinkCategory(c.name) || isDrinkCategory(c.slug)).map((c) => c.id)),
   };
 }
 
@@ -594,10 +595,14 @@ export async function enqueueTablePrint(orderId: string, what: { kind: "ROUND"; 
     const role: PrinterRole = what.kind === "BILL" ? "receipt" : "kitchen";
     const jobs: Prisma.PrintJobCreateManyInput[] = [];
     const base = what.kind === "ROUND" ? o.items.filter((l) => l.round === what.round) : what.kind === "VOID" ? what.lines : [];
-    const cats = what.kind !== "BILL" && cfg.printers.some((x) => x.roles.includes("kitchen") && (!x.storeId || x.storeId === o.storeId)) ? await lineCategories(o.tenantId, base) : null;
+    const cats = what.kind !== "BILL" && cfg.printers.some((x) => x.roles.includes("kitchen") && (!x.storeId || x.storeId === o.storeId)) ? await lineCategories(o.tenantId, base, readPosGrouping(o.tenant.settings)) : null;
+    const preparationLines = cats ? base.filter((line) => {
+      const categoryId = cats.byProduct.get(line.productId);
+      return !categoryId || !cats.drinks?.has(categoryId);
+    }) : base;
     if (cats) cats.covered = coverage(cfg.printers.filter((x) => x.roles.includes("kitchen") && (!x.storeId || x.storeId === o.storeId)));
     for (const p of cfg.printers.filter((x) => x.roles.includes(role) && (!x.storeId || x.storeId === o.storeId))) {
-      const lines = what.kind !== "BILL" && cats ? linesForPrinter(base, p, cats) : base;
+      const lines = what.kind !== "BILL" && cats ? linesForPrinter(preparationLines, p, cats) : preparationLines;
       if (what.kind !== "BILL" && !lines.length) continue; // a esta impresora no le toca nada de la ronda
       const data = what.kind === "BILL" ? await receiptBytes(o, p, { drawer: false }) : renderKitchen(o, p, what.kind === "ROUND" ? { round: what.round, lines } : { voided: lines });
       const copies = what.kind === "BILL" ? 1 : p.copies;

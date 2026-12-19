@@ -3,6 +3,7 @@
 // DELIVERED y pagado, con su factura simplificada (VeriFactu) como cualquier
 // cobro de la Caja. Ver docs/MESAS.md
 import { Prisma } from "@prisma/client";
+import { isPosDrink, readPosGrouping } from "./posCategoryGroups";
 import { splitPromotion } from "./promotionSplit";
 import { bestPromotion, promotionLiveAt, type PromotionChannel } from "@/app/lib/promotions";
 import { tenantTimeZone, wallClockIn } from "@/app/lib/time";
@@ -215,7 +216,22 @@ export async function addRound(
     if (locked.tablePromotionLocked) throw new TableError("Cobra el resto de la cuenta antes de modificar productos o descuentos.");
     const last = await tx.orderLine.aggregate({ where: { orderId }, _max: { round: true } });
     const round = (last._max.round ?? 0) + 1;
-    for (const l of lines) await tx.orderLine.create({ data: { ...l, round, addedByUserId: userId, order: { connect: { id: orderId } } } });
+    const [tenant, products] = await Promise.all([
+      tx.tenant.findUnique({ where: { id: tenantId }, select: { settings: true } }),
+      tx.product.findMany({
+        where: { tenantId, id: { in: lines.map((line) => line.productId) } },
+        select: { id: true, category: { select: { id: true, name: true, slug: true } } },
+      }),
+    ]);
+    const grouping = readPosGrouping(tenant?.settings);
+    const drinks = new Set(products.filter(({ category }) => isPosDrink(category, grouping)).map(({ id }) => id));
+    const servedAt = new Date();
+    for (const line of lines) {
+      await tx.orderLine.create({ data: {
+        ...line, round, addedByUserId: userId, order: { connect: { id: orderId } },
+        ...(drinks.has(line.productId) && { readyAt: servedAt, servedAt }),
+      } });
+    }
     if (consumption.length || takeaway.length) {
       const used = consumption.length ? await orderConsumption(tx, tenantId, consumption) : new Map<string, number>();
       if (takeaway.length) for (const [id, q] of await perOrderConsumables(tx, tenantId, "TAKEAWAY", takeaway)) used.set(id, (used.get(id) ?? 0) + q);
