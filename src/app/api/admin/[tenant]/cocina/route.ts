@@ -7,14 +7,14 @@ import { kitchenTickets, markRoundReady, undoReady, type KitchenView } from "@/a
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-// GET  /api/admin/[tenant]/cocina?vista=COCINA|BARRA|TODO → comandas pendientes.
+// GET  /api/admin/[tenant]/cocina?vista=COCINA|BARRA → comandas pendientes.
 // GET  …/cocina?vista=…&hechos=1 → lo marcado listo en las últimas 3 h («Hechos»).
 // POST /api/admin/[tenant]/cocina { orderId, round, vista } → ronda de mesa lista.
 // POST … { undo: true, orderId, round|null, vista } → deshacer «Listo» (vuelve a cocina).
 // Los pedidos (online y Caja) cambian de estado con /api/orders/status como en
 // Pedidos. Cualquiera con acceso a Pedidos. Ver docs/PANTALLA-COCINA.md
 
-const viewOf = (v: unknown): KitchenView => (v === "TODO" || v === "BARRA" ? v : "COCINA");
+const viewOf = (v: unknown): KitchenView => (v === "BARRA" ? v : "COCINA");
 
 async function ctx(req: NextRequest) {
   const slug = new URL(req.url).pathname.split("/").at(-2) ?? "";

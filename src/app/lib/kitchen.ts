@@ -9,7 +9,7 @@ import { tableLabel } from "@/app/lib/tables";
 // solo las líneas de sus secciones de la carta (lo libre va a cocina); el
 // gerente, encargado y caja eligen la vista. Ver docs/PANTALLA-COCINA.md
 
-export type KitchenView = "COCINA" | "BARRA" | "TODO";
+export type KitchenView = "COCINA" | "BARRA";
 export type KitchenLine = { id: string; quantity: number; name: string; modifiers: string[]; note: string | null };
 export type KitchenTicket = {
   key: string; // «order:<id>» o «round:<orderId>:<ronda>»
@@ -32,8 +32,7 @@ type Who = { role: string; position?: string | null; stationCategoryIds?: string
 // Usa la misma clasificación que el TPV y limita los puestos a sus categorías.
 async function stationFilter(tenantId: string, who: Who, view: KitchenView, productIds: string[]) {
   const roleStation = accessOf(who).station;
-  const station = roleStation ?? (view === "TODO" ? null : view);
-  if (!station) return { station, includes: () => true };
+  const station = roleStation ?? view;
 
   const [tenant, products] = await Promise.all([
     prisma.tenant.findUnique({ where: { id: tenantId }, select: { settings: true } }),
@@ -55,7 +54,7 @@ async function stationFilter(tenantId: string, who: Who, view: KitchenView, prod
 }
 
 // done = true → los «Hechos» (listos hace menos de 3 h), del más reciente al más antiguo.
-export async function kitchenTickets(tenantId: string, storeId: string | null, who: Who, view: KitchenView, done = false): Promise<{ station: "COCINA" | "BARRA" | null; tickets: KitchenTicket[] }> {
+export async function kitchenTickets(tenantId: string, storeId: string | null, who: Who, view: KitchenView, done = false): Promise<{ station: KitchenView; tickets: KitchenTicket[] }> {
   const byStore = storeId ? { storeId } : {};
   const since = new Date(Date.now() - DONE_WINDOW_MS);
   const [orders, tables] = await Promise.all([

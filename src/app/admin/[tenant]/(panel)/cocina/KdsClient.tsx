@@ -13,7 +13,6 @@ import type { KitchenTicket, KitchenView } from "@/app/lib/kitchen";
 // error. Se refresca sola y suena cuando entra una comanda nueva. Ver docs/PANTALLA-COCINA.md
 
 const VIEWS: { key: KitchenView; label: string }[] = [
-  { key: "TODO", label: "Todas" },
   { key: "COCINA", label: "Cocina" },
   { key: "BARRA", label: "Barra" },
 ];
@@ -49,6 +48,7 @@ function beep() {
 
 export default function KdsClient({ tenant, station }: { tenant: string; station: "COCINA" | "BARRA" | null }) {
   const [view, setView] = useState<KitchenView>(station ?? "COCINA");
+  const activeView = useRef(view);
   const [tickets, setTickets] = useState<KitchenTicket[] | null>(null);
   const [error, setError] = useState("");
   const [now, setNow] = useState(() => Date.now());
@@ -66,7 +66,10 @@ export default function KdsClient({ tenant, station }: { tenant: string; station
     setPortal((document.querySelector(".panel") as HTMLElement | null) ?? document.body);
     try {
       const v = localStorage.getItem("kds-view");
-      if (!station && v === "BARRA") setView(v);
+      if (!station && v === "BARRA") {
+        activeView.current = v;
+        setView(v);
+      }
       setSound(localStorage.getItem("kds-sound") === "1");
     } catch {}
   }, [station]);
@@ -76,6 +79,7 @@ export default function KdsClient({ tenant, station }: { tenant: string; station
       const res = await fetch(`/api/admin/${tenant}/cocina?vista=${view}`, { cache: "no-store" });
       if (!res.ok) throw new Error();
       const d = (await res.json()) as { tickets: KitchenTicket[] };
+      if (activeView.current !== view) return;
       const keys = new Set(d.tickets.map((t) => t.key));
       if (seen.current && sound && d.tickets.some((t) => !seen.current!.has(t.key))) beep();
       seen.current = keys;
@@ -90,7 +94,8 @@ export default function KdsClient({ tenant, station }: { tenant: string; station
     try {
       const res = await fetch(`/api/admin/${tenant}/cocina?vista=${view}&hechos=1`, { cache: "no-store" });
       if (!res.ok) throw new Error();
-      setDoneList(((await res.json()) as { tickets: KitchenTicket[] }).tickets);
+      const d = (await res.json()) as { tickets: KitchenTicket[] };
+      if (activeView.current === view) setDoneList(d.tickets);
     } catch {
       setError("Sin conexión: no se pueden ver los hechos");
     }
@@ -167,7 +172,7 @@ export default function KdsClient({ tenant, station }: { tenant: string; station
     return n;
   });
 
-  const title = station === "BARRA" || view === "BARRA" ? "Barra" : station === "COCINA" || view === "COCINA" ? "Cocina" : "Cocina y barra";
+  const title = (station ?? view) === "BARRA" ? "Barra" : "Cocina";
 
   if (!portal) return null;
   return createPortal(
@@ -184,14 +189,21 @@ export default function KdsClient({ tenant, station }: { tenant: string; station
         <span className="text-sm text-white/70">{tickets ? `${tickets.length} pendientes` : "Cargando…"}</span>
         </div>
         {!station && (
-          <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label="Estación de trabajo">
+          <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Estación de trabajo">
             {VIEWS.map((v) => (
               <button
                 key={v.key}
                 type="button"
                 role="radio"
                 aria-checked={view === v.key}
+                disabled={Boolean(busy)}
                 onClick={() => {
+                  if (activeView.current === v.key) return;
+                  activeView.current = v.key;
+                  setTickets(null);
+                  setDoneList(null);
+                  setUndo(null);
+                  setError("");
                   setView(v.key);
                   try {
                     localStorage.setItem("kds-view", v.key);
