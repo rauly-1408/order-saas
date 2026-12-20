@@ -1,0 +1,40 @@
+name: Windows print agent
+
+on:
+  pull_request:
+    paths:
+      - 'public/print-agent/**'
+      - 'tools/print-agent/**'
+      - '.github/workflows/print-agent-windows.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  syntax:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate PowerShell installer and scheduled runner
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $public = 'public/print-agent/instalar-windows.ps1'
+          $tools = 'tools/print-agent/instalar-windows.ps1'
+          if ((Get-FileHash $public).Hash -ne (Get-FileHash $tools).Hash) { throw 'Installer copies differ' }
+          $tokens = $null
+          $errors = $null
+          $ast = [System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path $public).Path, [ref]$tokens, [ref]$errors)
+          if ($errors.Count) { throw ($errors | Out-String) }
+          $runner = $ast.Find({
+            param($node)
+            $node -is [System.Management.Automation.Language.AssignmentStatementAst] -and $node.Left.Extent.Text -eq '$runner'
+          }, $true)
+          if (-not $runner) { throw 'Scheduled runner missing' }
+          $literal = $runner.Right.Find({ param($node) $node -is [System.Management.Automation.Language.StringConstantExpressionAst] }, $true)
+          $body = $literal.Value
+          if (-not $body) { throw 'Scheduled runner content missing' }
+          $null = [System.Management.Automation.Language.Parser]::ParseInput($body, [ref]$tokens, [ref]$errors)
+          if ($errors.Count) { throw ($errors | Out-String) }
+          Get-Command New-ScheduledTaskAction, New-ScheduledTaskTrigger, New-ScheduledTaskPrincipal, New-ScheduledTaskSettingsSet, Register-ScheduledTask, Start-ScheduledTask -ErrorAction Stop | Out-Null

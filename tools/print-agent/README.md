@@ -33,6 +33,20 @@ Programa pequeño que corre en un ordenador del local (el PC de Windows que ya t
 
    y pon un acceso directo a ese `.bat` en la carpeta de inicio: tecla Windows + R, escribe `shell:startup`, Intro, y arrastra ahí el acceso directo. Si quieres que no se vea la ventana negra, usa en su lugar el Programador de tareas (Crear tarea básica → Al iniciar sesión → Iniciar un programa → `node` con argumentos `C:\impresion\agent.js --url … --token …`).
 
+## Arranque automático en Windows sin abrir CMD cada día
+
+Si Node.js y `agent.js` ya funcionan, no hace falta reinstalar la impresora ni generar otro token.
+
+1. Descarga [Configurar arranque automático](./instalar-windows.ps1) en el ordenador del local. Es un script de instalación, no un ejecutable firmado. Haz clic derecho en el archivo y elige «Ejecutar con PowerShell». Si Windows o la política de tu empresa lo bloquean, no desactives la protección: pide a tu administrador que revise el archivo.
+2. Introduce la ruta **del agente que ya funciona**, el origen HTTPS de NORAPP, el ID de sucursal cuando corresponda y el token actual (no se muestra). No compartas el token.
+3. Antes de continuar, cierra solo el agente manual anterior y retira cualquier acceso directo anterior de `shell:startup` o tarea anterior que ejecute el agente. No dejes dos agentes atendiendo las mismas impresoras. El instalador comprueba si queda un proceso node con agent.js en ejecución.
+4. Se crea una tarea del usuario de Windows actual, con una sola instancia y hasta tres reinicios ante fallo. El token se guarda cifrado con DPAPI para ese usuario, no como argumento del proceso. Conserva agent.js y Node.js en su ubicación.
+5. Comprueba «Agente conectado» en Configuración → Impresoras e imprime una prueba. En un momento sin servicio, reinicia el PC e inicia sesión con la misma cuenta; vuelve a verificar la conexión y una prueba física.
+
+La tarea se ejecuta **al iniciar sesión**, no antes: si nadie inicia sesión en Windows o el PC se apaga, no puede imprimir. No es un servicio de Windows. La cola y la lógica de confirmación del agente no cambian. Una pérdida de alimentación justo después de imprimir y antes de confirmar puede seguir causando una reimpresión.
+
+Para retirar o reconfigurar: abre el Programador de tareas, localiza la tarea que empieza por `NORAPP Print Agent` de tu usuario, pulsa Finalizar y después Eliminar, comprueba que el agente se ha detenido y elimina `%LOCALAPPDATA%\NORAPP\PrintAgent\config.xml`. Después puedes volver a ejecutar el instalador o iniciar el agente manualmente siguiendo la guía.
+
 ## En Mac o Linux
 
 ```

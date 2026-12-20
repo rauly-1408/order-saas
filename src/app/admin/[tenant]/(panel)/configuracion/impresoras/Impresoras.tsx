@@ -119,6 +119,12 @@ export default function Impresoras({ tenant }: { tenant: string }) {
                 Nuevo token
               </button>
             </div>
+            <div className="mt-4 rounded-lg border border-black/10 p-3">
+              <p className="text-sm font-medium">Arranque automático en Windows</p>
+              <p className="mt-1 text-xs text-[var(--p-muted)]">Si el agente ya funciona, configúralo una sola vez para iniciarlo con tu sesión de Windows. Cierra el agente manual antes de instalarlo.</p>
+              <a href="/print-agent/instalar-windows.ps1" download className={`${ghostBtn} mt-2 inline-flex`}>Descargar configuración de inicio automático</a>
+              <p className="mt-2 text-xs text-[var(--p-muted)]">Abre el archivo con «Ejecutar con PowerShell» y sigue las instrucciones. No es necesario renovar el token.</p>
+            </div>
             <ol className="mt-4 list-decimal space-y-1 pl-5 text-sm text-[var(--p-muted)]">
               <li>En el PC del local, instala Node.js (nodejs.org, versión LTS).</li>
               <li>
