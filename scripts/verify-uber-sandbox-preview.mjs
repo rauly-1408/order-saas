@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { PrismaClient } from "@prisma/client";
-import { validate } from "./validate-uber-sandbox.mjs";
+import { validate, ValidationError } from "./validate-uber-sandbox.mjs";
 
 const branch = "uber-sandbox-norapp-orders";
 const env = process.env;
@@ -59,7 +59,10 @@ try {
   ]) {
     try {
       await validate([operation, scope], { env: sandboxEnv, capture: true });
-    } catch {
+    } catch (error) {
+      if (operation === "pos-preflight" && error instanceof ValidationError) {
+        console.log(`Uber sandbox pos-preflight: ${error.message}`);
+      }
       console.log(`Uber sandbox read ${operation} did not complete. See recorded HTTP status when available.`);
     }
   }

@@ -36,7 +36,7 @@ const operations = {
   ])),
 };
 
-class ValidationError extends Error {}
+export class ValidationError extends Error {}
 
 const posFields = [
   "allowed_customer_requests", "integrator_brand_id", "integrator_store_id",
@@ -163,8 +163,9 @@ export async function validate(args, { env = process.env, db = new PrismaClient(
         WHERE "resource" = 'pos-get' AND "uberStoreId" = ${uberStore}
       `;
       if (!backup) throw new ValidationError("No pos_data backup for this sandbox store");
+      const live = await call(path);
       const candidate = preparePosRelink(backup.payload);
-      const current = preparePosRelink(await call(path));
+      const current = preparePosRelink(live);
       if (!isDeepStrictEqual(candidate, current)) {
         throw new ValidationError("Backup and current pos_data differ; review before relinking");
       }
