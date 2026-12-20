@@ -1,4 +1,5 @@
 import { pathToFileURL } from "node:url";
+import { isDeepStrictEqual } from "node:util";
 import { readFile } from "node:fs/promises";
 import { PrismaClient } from "@prisma/client";
 
@@ -16,6 +17,7 @@ const operations = {
   "delivery-stores": ["GET", "/v1/delivery/stores"],
   "store": ["GET", delivery],
   "pos-get": ["GET", eats],
+  "pos-preflight": ["GET", eats],
   "pos-link": ["POST", eats, true],
   "pos-patch": ["PATCH", eats, true],
   "pos-unlink": ["DELETE", eats],
@@ -35,6 +37,35 @@ const operations = {
 };
 
 class ValidationError extends Error {}
+
+const posFields = [
+  "allowed_customer_requests", "integrator_brand_id", "integrator_store_id",
+  "is_order_manager", "merchant_store_id", "require_manual_acceptance",
+  "store_configuration_data", "webhooks_config",
+];
+
+export function preparePosRelink(snapshot) {
+  if (!snapshot || typeof snapshot !== "object" || Array.isArray(snapshot)) {
+    throw new ValidationError("Invalid pos_data snapshot");
+  }
+  for (const key of ["integrator_brand_id", "integrator_store_id", "merchant_store_id"]) {
+    if (typeof snapshot[key] !== "string" || !snapshot[key].trim()) {
+      throw new ValidationError(`Review missing store identifier: ${key}`);
+    }
+  }
+  const webhook = snapshot.webhooks_config ?? {};
+  if (typeof webhook !== "object" || Array.isArray(webhook)) {
+    throw new ValidationError("Invalid saved webhook configuration");
+  }
+  const body = Object.fromEntries(posFields.filter((key) => Object.hasOwn(snapshot, key)).map((key) => [key, snapshot[key]]));
+  body.webhooks_config = Object.fromEntries(
+    ["order_release_webhooks", "schedule_order_webhooks", "delivery_status_webhooks"]
+      .filter((key) => typeof webhook[key]?.is_enabled === "boolean")
+      .map((key) => [key, { is_enabled: webhook[key].is_enabled }]),
+  );
+  body.webhooks_config.webhooks_version = "0.1";
+  return body;
+}
 
 export async function validate(args, { env = process.env, db = new PrismaClient(), send = fetch, log = console.log, capture = false } = {}) {
   const [operation, scope, id = "-", file = "-"] = args;
@@ -64,7 +95,7 @@ export async function validate(args, { env = process.env, db = new PrismaClient(
   if (body !== undefined && (!body || typeof body !== "object" || Array.isArray(body))) {
     throw new ValidationError("The JSON payload must be an object");
   }
-  // The exact field for the 0.1 contract must be confirmed before a relink.
+  // A local payload comparison is not proof of write entitlement or recovery.
   // Never run an unlink when the corresponding relink has not been preflighted.
   if (operation === "pos-unlink" && env.UBER_SANDBOX_RELINK_VERIFIED !== "0.1") {
     throw new ValidationError("Unlink blocked until the 0.1 relink contract and permissions have been verified");
@@ -87,23 +118,27 @@ export async function validate(args, { env = process.env, db = new PrismaClient(
       return;
     }
     const request = (url, init) => send(url, { ...init, redirect: "error", signal: AbortSignal.timeout(10_000) });
-    const result = await request("https://sandbox-login.uber.com/oauth/v2/token", {
-      method: "POST",
-      body: new URLSearchParams({ client_id: clientId, client_secret: env.UBER_SANDBOX_CLIENT_SECRET, grant_type: "client_credentials", scope }),
-    });
     const evidence = (stage, response) => log(JSON.stringify({
       time: new Date().toISOString(), operation, stage, status: response.status, storeId: uberStore,
       ...(orderOperation ? { orderId: id } : {}),
       ...(operation === "menu-refresh" ? { eventId: id } : {}),
     }));
-    evidence("oauth", result);
-    if (!result.ok) throw new ValidationError("Sandbox OAuth rejected the requested scope or credentials");
-    const { access_token: bearer } = await result.json();
-    if (typeof bearer !== "string" || !bearer) throw new ValidationError("Sandbox OAuth response has no access token");
+    async function getToken(tokenScope, stage) {
+      const result = await request("https://sandbox-login.uber.com/oauth/v2/token", {
+        method: "POST",
+        body: new URLSearchParams({ client_id: clientId, client_secret: env.UBER_SANDBOX_CLIENT_SECRET, grant_type: "client_credentials", scope: tokenScope }),
+      });
+      evidence(stage, result);
+      if (!result.ok) throw new ValidationError("Sandbox OAuth rejected the requested scope or credentials");
+      const { access_token: bearer } = await result.json();
+      if (typeof bearer !== "string" || !bearer) throw new ValidationError("Sandbox OAuth response has no access token");
+      return bearer;
+    }
 
-    async function call(pathname, verb = "GET", data, stage = "api") {
+    const bearer = await getToken(scope, "oauth");
+    async function call(pathname, verb = "GET", data, stage = "api", token = bearer) {
       const response = await request("https://test-api.uber.com" + pathname, {
-        method: verb, headers: { authorization: `Bearer ${bearer}`, "content-type": "application/json" },
+        method: verb, headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
         body: data === undefined ? undefined : JSON.stringify(data),
       });
       evidence(stage, response);
@@ -114,11 +149,27 @@ export async function validate(args, { env = process.env, db = new PrismaClient(
     }
 
     if (method !== "GET") {
-      const identity = await call(orderOperation ? `/v2/eats/order/${id}` : delivery, "GET", undefined, "identity");
+      const identityScope = orderOperation ? "eats.order" : "eats.store";
+      const identityToken = scope.split(" ").includes(identityScope) ? bearer : await getToken(identityScope, "identity_oauth");
+      const identity = await call(orderOperation ? `/v2/eats/order/${id}` : delivery, "GET", undefined, "identity", identityToken);
       if (orderOperation ? identity?.id !== id || identity?.store?.id !== uberStore || identity?.brand !== "UBER_EATS"
         : (identity?.store_id ?? identity?.id) !== uberStore) {
         throw new ValidationError("Uber sandbox resource identity mismatch");
       }
+    }
+    if (operation === "pos-preflight") {
+      const [backup] = await db.$queryRaw`
+        SELECT "payload" FROM "UberSandboxBackup"
+        WHERE "resource" = 'pos-get' AND "uberStoreId" = ${uberStore}
+      `;
+      if (!backup) throw new ValidationError("No pos_data backup for this sandbox store");
+      const candidate = preparePosRelink(backup.payload);
+      const current = preparePosRelink(await call(path));
+      if (!isDeepStrictEqual(candidate, current)) {
+        throw new ValidationError("Backup and current pos_data differ; review before relinking");
+      }
+      log(JSON.stringify({ operation, stage: "payload_compared", fields: Object.keys(candidate), webhooksVersion: "0.1" }));
+      return;
     }
     if (operation === "menu-refresh") {
       await db.$transaction(async (tx) => {

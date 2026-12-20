@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { validate } from "./validate-uber-sandbox.mjs";
+import { preparePosRelink, validate } from "./validate-uber-sandbox.mjs";
 
 const storeId = "e4aacad4-c83c-4a09-9458-dd0b41527a5b";
 const localStore = "norapp-uber-sandbox-store";
@@ -89,4 +89,74 @@ test("keeps a failed refresh pending and requires a recorded event before PUT", 
     await assert.rejects(() => validate(args, options), /No matching signed/);
     assert.equal(calls.filter(([, method]) => method === "PUT").length, 1);
   } finally { await rm(directory, { recursive: true, force: true }); }
+});
+
+test("uses a separate read token to verify store identity before a write", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "norapp-store-write-"));
+  try {
+    const file = join(directory, "fixture.json");
+    await writeFile(file, "{}");
+    const { options } = fixture();
+    const grants = [];
+    options.send = async (url, init) => {
+      if (url.startsWith("https://sandbox-login.uber.com/")) {
+        const scope = init.body.get("scope");
+        grants.push(scope);
+        return Response.json({ access_token: scope });
+      }
+      if (init.method === "GET") {
+        assert.equal(init.headers.authorization, "Bearer eats.store");
+        return Response.json({ store_id: storeId });
+      }
+      assert.equal(init.method, "PATCH");
+      assert.equal(init.headers.authorization, "Bearer fixture.write");
+      return new Response(null, { status: 204 });
+    };
+    await validate(["pos-patch", "fixture.write", "-", file], options);
+    assert.deepEqual(grants, ["fixture.write", "eats.store"]);
+  } finally { await rm(directory, { recursive: true, force: true }); }
+});
+
+test("prepares 0.1 and preserves store IDs and webhook settings from the backup", () => {
+  const snapshot = {
+    integrator_brand_id: "fixture-brand",
+    integrator_store_id: "fixture-store",
+    merchant_store_id: "fixture-merchant",
+    is_order_manager: true,
+    response_only_field: "ignore",
+    webhooks_config: {
+      webhooks_version: "0.0",
+      order_release_webhooks: { is_enabled: false },
+    },
+  };
+  assert.deepEqual(preparePosRelink(snapshot), {
+    integrator_brand_id: "fixture-brand",
+    integrator_store_id: "fixture-store",
+    merchant_store_id: "fixture-merchant",
+    is_order_manager: true,
+    webhooks_config: { webhooks_version: "0.1", order_release_webhooks: { is_enabled: false } },
+  });
+  assert.throws(() => preparePosRelink({}), /missing store identifier/);
+});
+
+test("preflight compares the backup with the live read without writing to Uber", async () => {
+  const { options, evidence } = fixture();
+  const payload = {
+    integrator_brand_id: "fixture-brand",
+    integrator_store_id: "fixture-store",
+    merchant_store_id: "fixture-merchant",
+  };
+  options.db.$queryRaw = async () => [{ payload }];
+  const methods = [];
+  options.send = async (url, init) => {
+    if (url.startsWith("https://sandbox-login.uber.com/")) return Response.json({ access_token: "fixture-token" });
+    methods.push(init.method);
+    return Response.json(payload);
+  };
+  await validate(["pos-preflight", "eats.store"], options);
+  assert.deepEqual(methods, ["GET"]);
+  assert.equal(evidence.at(-1).stage, "payload_compared");
+  assert.doesNotMatch(JSON.stringify(evidence), /fixture-merchant/);
+  options.db.$queryRaw = async () => [{ payload: { ...payload, merchant_store_id: "different" } }];
+  await assert.rejects(() => validate(["pos-preflight", "eats.store"], options), /differ/);
 });

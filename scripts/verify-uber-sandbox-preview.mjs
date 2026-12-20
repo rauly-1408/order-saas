@@ -55,6 +55,7 @@ try {
     ["pos-get", "eats.store"],
     ["menu-get", "eats.store"],
     ["status", "eats.store"],
+    ["pos-preflight", "eats.store"],
   ]) {
     try {
       await validate([operation, scope], { env: sandboxEnv, capture: true });
