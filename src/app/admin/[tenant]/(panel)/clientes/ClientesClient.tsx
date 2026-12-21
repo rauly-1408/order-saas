@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import type { Overview } from "./types";
 import { readPanelCache, writePanelCache } from "../panelCache";
 import Clientes from "./Clientes";
+import ImportarClientes from "./ImportarClientes";
 import Campanas from "./Campanas";
 import Cupones from "./Cupones";
 import Promociones from "./Promociones";
@@ -69,7 +70,10 @@ export default function ClientesClient({ tenant }: { tenant: string }) {
       {!data ? (
         !error && <div className="py-16 text-center text-[var(--p-muted)]">Cargando…</div>
       ) : tab === "clientes" ? (
-        <Clientes data={data} api={api} onSaved={reload} onNewCampaign={() => setTab("campanas")} />
+        <>
+          <ImportarClientes key={tenant} api={api} onImported={reload} />
+          <Clientes data={data} api={api} onSaved={reload} onNewCampaign={() => setTab("campanas")} />
+        </>
       ) : tab === "campanas" ? (
         <Campanas data={data} api={api} onSaved={reload} onGoToCoupons={() => setTab("cupones")} />
       ) : tab === "cupones" ? (
