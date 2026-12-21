@@ -15,7 +15,7 @@
     "seed": "npx ts-node prisma/seed.ts"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "^0.135.0",
+    "@anthropic-ai/sdk": "^1.20.0",
     "@prisma/client": "6.19.3",
     "@sentry/nextjs": "^11.27.0",
     "@vercel/blob": "2.9.0",
