@@ -10,6 +10,7 @@ import type { HoyOrder, HoyPayment, HoyResponse } from "@/app/api/admin/[tenant]
 import CashSessionSheet, { type CashState, type Closing, type ShiftView, type ClosingSummaryView } from "./CashSessionSheet";
 import CashRefundForm from "./CashRefundForm";
 import VoidTerminalPaymentForm from "./VoidTerminalPaymentForm";
+import EyeIcon from "./EyeIcon";
 import LendCaja from "./LendCaja";
 import CajaDia, { type TicketDetail } from "./CajaDia";
 import Link from "next/link";
@@ -70,6 +71,17 @@ const CARD = "rounded-3xl p-5 ring-1 shadow-[0_1px_2px_rgba(0,0,0,0.04)] lg:p-6"
 const BIG = "p-press flex min-h-14 items-center justify-center gap-2 rounded-2xl px-5 text-[15px] font-semibold";
 
 export default function CajaPanel({ tenant, canSeeTakings, newOrder }: { tenant: string; canSeeTakings: boolean; newOrder: NewOrderProps }) {
+  const [hideTakings, setHideTakings] = useState(false);
+  useEffect(() => {
+    try { setHideTakings(localStorage.getItem("caja:hideTakings") === "1"); } catch {}
+  }, []);
+  const amountsHidden = canSeeTakings && hideTakings;
+  const money = (cents: number) => amountsHidden ? "••••" : euros(cents);
+  const toggleLabel = amountsHidden ? "Mostrar importes" : "Ocultar importes";
+  function toggleAmounts() {
+    setHideTakings(!hideTakings);
+    try { localStorage.setItem("caja:hideTakings", hideTakings ? "0" : "1"); } catch {}
+  }
   const [selection, setSelection] = useState({ store: "", register: "" });
   const cashApi = `/api/admin/${tenant}/caja/sesion?${new URLSearchParams({ ...(selection.store && { store: selection.store }), ...(selection.register && { register: selection.register }) })}`;
   const [registerPrinter, setRegisterPrinter] = useState("");
@@ -202,7 +214,14 @@ export default function CajaPanel({ tenant, canSeeTakings, newOrder }: { tenant:
     <div className="text-[var(--p-ink)]">
       {printer.node}
       <header className="mb-5 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 lg:grid-cols-[auto_minmax(0,1fr)_auto]">
-        <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Caja</h1>
+        <div className="flex items-center gap-2">
+          <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Caja</h1>
+          {canSeeTakings && (
+            <button type="button" onClick={toggleAmounts} aria-pressed={amountsHidden} aria-label={toggleLabel} title={toggleLabel} className="p-press grid h-11 w-11 shrink-0 place-items-center rounded-full bg-[var(--p-surface)] text-[var(--p-muted)] ring-1 ring-[var(--p-line)]">
+              <EyeIcon off={amountsHidden} />
+            </button>
+          )}
+        </div>
         <button type="button" disabled={!cash} onClick={() => setComposer(true)} className="p-press col-start-2 row-start-1 flex min-h-12 shrink-0 items-center whitespace-nowrap rounded-full lg:col-start-3 bg-[var(--p-brand)] px-4 text-sm font-semibold text-[var(--p-on-brand)] shadow-sm sm:px-6 sm:text-[15px]">
           ＋ Nuevo pedido
         </button>
@@ -260,7 +279,7 @@ export default function CajaPanel({ tenant, canSeeTakings, newOrder }: { tenant:
                     </span>
                   </span>
                   <span className="flex shrink-0 flex-col items-end gap-1">
-                    <span className="text-sm font-semibold tabular-nums">{euros(cash.history[0].countedCashCents)}</span>
+                    <span className="text-sm font-semibold tabular-nums">{money(cash.history[0].countedCashCents)}</span>
                     <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${diffTone(cash.history[0].differenceCents)}`}>{cash.history[0].differenceCents === 0 ? "Cuadró" : diffLabel(cash.history[0].differenceCents)}</span>
                   </span>
                 </div>
@@ -286,23 +305,23 @@ export default function CajaPanel({ tenant, canSeeTakings, newOrder }: { tenant:
               {fig ? (
                 <>
                   <p className="mt-2 text-xs text-[var(--p-muted)]">En el cajón ahora</p>
-                  <p className="text-4xl font-semibold tabular-nums tracking-tight">{euros(fig.expectedCashCents)}</p>
+                  <p className="text-4xl font-semibold tabular-nums tracking-tight">{money(fig.expectedCashCents)}</p>
                   <dl className="mt-3 space-y-1 text-sm">
                     <div className="flex justify-between gap-3">
                       <dt className="text-[var(--p-muted)]">{(open.shift?.number ?? 1) > 1 ? "Al empezar el turno" : "Fondo de apertura"}</dt>
-                      <dd className="tabular-nums">{euros(open.shift?.openingCashCents ?? open.openingFloatCents)}</dd>
+                      <dd className="tabular-nums">{money(open.shift?.openingCashCents ?? open.openingFloatCents)}</dd>
                     </div>
                     <div className="flex justify-between gap-3">
                       <dt className="text-[var(--p-muted)]">Ventas en efectivo</dt>
-                      <dd className="tabular-nums">+ {euros(fig.cashSalesCents)}</dd>
+                      <dd className="tabular-nums">+ {money(fig.cashSalesCents)}</dd>
                     </div>
-                    {!!fig.cashRefundsCents && <div className="flex justify-between gap-2"><dt>Devoluciones en efectivo</dt><dd className="tabular-nums">− {euros(fig.cashRefundsCents)}</dd></div>}
+                    {!!fig.cashRefundsCents && <div className="flex justify-between gap-2"><dt>Devoluciones en efectivo</dt><dd className="tabular-nums">− {money(fig.cashRefundsCents)}</dd></div>}
                     {(fig.inCents > 0 || fig.outCents > 0) && (
                       <div className="flex justify-between gap-3">
                         <dt className="text-[var(--p-muted)]">Entradas y salidas</dt>
                         <dd className="tabular-nums">
                           {fig.inCents - fig.outCents >= 0 ? "+ " : "− "}
-                          {euros(Math.abs(fig.inCents - fig.outCents))}
+                          {money(Math.abs(fig.inCents - fig.outCents))}
                         </dd>
                       </div>
                     )}
@@ -353,12 +372,12 @@ export default function CajaPanel({ tenant, canSeeTakings, newOrder }: { tenant:
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
                   <p className="text-xs font-semibold uppercase tracking-wide text-[var(--p-muted)]">{isToday ? "Vendido hoy" : `Vendido el ${dayLabel(`${day.date}T12:00:00`)}`}</p>
-                  <p className="mt-1 text-4xl font-semibold tabular-nums tracking-tight">{euros(day.totalCents)}</p>
+                  <p className="mt-1 text-4xl font-semibold tabular-nums tracking-tight">{money(day.totalCents)}</p>
                 </div>
                 {day.pendingCents > 0 && (
                   <button type="button" onClick={() => setFilter("pendientes")} className="p-press rounded-2xl bg-amber-50 px-4 py-3 text-left ring-1 ring-amber-200">
                     <span className="block text-xs font-semibold text-amber-900">Pendiente de cobrar ›</span>
-                    <span className="block text-xl font-semibold tabular-nums text-amber-900">{euros(day.pendingCents)}</span>
+                    <span className="block text-xl font-semibold tabular-nums text-amber-900">{money(day.pendingCents)}</span>
                   </button>
                 )}
               </div>
@@ -369,7 +388,7 @@ export default function CajaPanel({ tenant, canSeeTakings, newOrder }: { tenant:
                 </div>
                 <div className="rounded-2xl bg-[var(--p-bg)] px-3 py-2.5">
                   <dt className="text-xs text-[var(--p-muted)]">Ticket medio</dt>
-                  <dd className="text-lg font-semibold tabular-nums">{day.sales > 0 ? euros(avg) : "—"}</dd>
+                  <dd className="text-lg font-semibold tabular-nums">{day.sales > 0 ? money(avg) : "—"}</dd>
                 </div>
                 {day.cancelled > 0 ? (
                   <button type="button" onClick={() => setFilter("cancelados")} className="p-press rounded-2xl bg-red-50 px-3 py-2.5 text-left">
@@ -392,12 +411,12 @@ export default function CajaPanel({ tenant, canSeeTakings, newOrder }: { tenant:
                       const canFilter = k === "CASH" || k === "CARD_TERMINAL" || k === "BIZUM";
                       return (
                         <li key={k}>
-                          <button type="button" disabled={!canFilter} onClick={() => canFilter && setFilter(k)} className="p-row w-full rounded-xl px-2 py-2 text-left transition-colors" aria-label={`${PAY[k].label}: ${euros(day.byPayment[k])}, ${pct} % del total${canFilter ? ". Ver sus tickets" : ""}`}>
+                          <button type="button" disabled={!canFilter} onClick={() => canFilter && setFilter(k)} className="p-row w-full rounded-xl px-2 py-2 text-left transition-colors" aria-label={`${PAY[k].label}: ${money(day.byPayment[k])}, ${pct} % del total${canFilter ? ". Ver sus tickets" : ""}`}>
                             <span className="flex items-center gap-3 text-sm">
                               <span aria-hidden className={`h-2.5 w-2.5 shrink-0 rounded-full ${PAY[k].color}`} />
                               <span className="min-w-0 flex-1 truncate font-medium">{PAY[k].label}</span>
                               <span className="w-10 shrink-0 text-right text-xs tabular-nums text-[var(--p-muted)]">{pct} %</span>
-                              <span className="w-24 shrink-0 text-right font-semibold tabular-nums">{euros(day.byPayment[k])}</span>
+                              <span className="w-24 shrink-0 text-right font-semibold tabular-nums">{money(day.byPayment[k])}</span>
                               {canFilter ? <span aria-hidden className="w-3 shrink-0 text-[var(--p-muted)]">›</span> : <span aria-hidden className="w-3 shrink-0" />}
                             </span>
                             <span aria-hidden className="ml-[22px] mr-6 mt-1.5 block h-1.5 overflow-hidden rounded-full bg-black/[0.06]">
@@ -557,7 +576,7 @@ export default function CajaPanel({ tenant, canSeeTakings, newOrder }: { tenant:
                         </span>
                       </span>
                       <span className="flex shrink-0 flex-col items-end gap-1">
-                        <span className={`font-semibold tabular-nums ${cancelled ? "line-through" : ""}`}>{euros(o.totalCents)}</span>
+                        <span className={`font-semibold tabular-nums ${cancelled ? "line-through" : ""}`}>{money(o.totalCents)}</span>
                         {cancelled ? (
                           <span className="rounded-full bg-red-50 px-2 py-0.5 text-[11px] font-semibold text-red-600">Cancelado</span>
                         ) : o.refunded ? (
@@ -587,7 +606,7 @@ export default function CajaPanel({ tenant, canSeeTakings, newOrder }: { tenant:
                                     {l.modifiers.length > 0 && <span className="block text-xs text-[var(--p-muted)]">{l.modifiers.join(" · ")}</span>}
                                     {l.note && <span className="block text-xs text-[var(--p-muted)]">Nota: {l.note}</span>}
                                   </span>
-                                  <span className="tabular-nums">{euros(l.totalCents)}</span>
+                                  <span className="tabular-nums">{money(l.totalCents)}</span>
                                 </li>
                               ))}
                             </ul>
@@ -602,7 +621,7 @@ export default function CajaPanel({ tenant, canSeeTakings, newOrder }: { tenant:
                                 <span className="text-[var(--p-muted)]">Estado:</span> {STATUS[o.status] ?? o.status}
                               </p>
                               <p>
-                                <span className="text-[var(--p-muted)]">Pago:</span> {cancelled ? "Cancelado" : o.refunded ? "Devuelto" : o.totalCents === 0 ? "Sin importe (0 €)" : o.paid ? (o.cashPartCents > 0 ? `Mixto (${euros(o.cashPartCents)} en efectivo)` : PAY[o.paymentMethod].label) : "Sin cobrar"}
+                                <span className="text-[var(--p-muted)]">Pago:</span> {cancelled ? "Cancelado" : o.refunded ? "Devuelto" : o.totalCents === 0 ? "Sin importe (0 €)" : o.paid ? (o.cashPartCents > 0 ? `Mixto (${money(o.cashPartCents)} en efectivo)` : PAY[o.paymentMethod].label) : "Sin cobrar"}
                               </p>
                               {d.customer.phone && (
                                 <p>
@@ -630,7 +649,7 @@ export default function CajaPanel({ tenant, canSeeTakings, newOrder }: { tenant:
                             {d.voidReason && <p role="status" className="mt-2 rounded-xl bg-amber-50 px-3 py-2 text-amber-900">Cobro anulado sin devolución. Motivo: {d.voidReason}</p>}
                             {d.notes && <p className="mt-2 rounded-xl bg-amber-50 px-3 py-2 text-amber-900">Nota: {d.notes}</p>}
                             <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
-                              <p className="text-base font-semibold">Total {euros(o.totalCents)}</p>
+                              <p className="text-base font-semibold">Total {money(o.totalCents)}</p>
                               <div className="grid auto-rows-fr grid-cols-2 gap-2 sm:flex sm:flex-wrap">
                                 {o.paid && !cancelled && day?.canMethod && (o.paymentMethod === "CASH" || o.paymentMethod === "CARD_TERMINAL" || o.paymentMethod === "BIZUM") && (
                                   <button type="button" onClick={() => setTicket(o)} className="inline-flex min-h-11 items-center justify-center rounded-full bg-black/[0.05] px-2 py-1 text-center text-xs font-semibold sm:px-4">
