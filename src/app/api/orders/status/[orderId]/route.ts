@@ -1,4 +1,6 @@
 import { NextRequest, NextResponse, after } from "next/server";
+import { readUberSandboxConfig, UBER_SANDBOX_STORE } from "@/app/lib/uberSandboxConfig";
+import { syncSandboxOrder, SandboxOrderError } from "@/app/lib/uberSandboxOrderStatus";
 import type { OrderStatus, PaymentMethod } from "@prisma/client";
 import { employeeOperation } from "@/app/lib/employeeAudit";
 import { CashClosedError, cashSessionForPayment } from "@/app/lib/cashRegister";
@@ -66,6 +68,32 @@ export async function PATCH(req: NextRequest) {
 
         // Una mesa abierta se cobra, se mueve o se cierra desde Mesas.
         if (order.status === "OPEN") return NextResponse.json({ error: "Esta cuenta es de una mesa: se gestiona desde Mesas" }, { status: 400 });
+
+        // Sandbox de Uber: confirmar primero el estado/acción remota; nunca cobrar,
+        // imprimir, lanzar reparto ni generar rectificativas para pedidos simulados.
+        if (order.source === "UBER_EATS" && order.storeId === UBER_SANDBOX_STORE) {
+          const config = readUberSandboxConfig();
+          const testStore = config && await prisma.store.findFirst({ where: { id: order.storeId, active: true, tenantId: order.tenantId, tenant: { slug: "norapp-sandbox" } }, select: { id: true } });
+          if (!config || !testStore || !order.marketplaceOrderId || paidWith || typeof newStatus !== "string") return NextResponse.json({ error: "Operación no disponible fuera de Uber Sandbox" }, { status: 409 });
+          if (newStatus === "UBER_SYNC" && !canCancelOrder(session)) return NextResponse.json({ error: "Solo encargado o gerente puede sincronizar" }, { status: 403 });
+          if (newStatus !== "UBER_SYNC" && !(VALID_TRANSITIONS[order.status] ?? []).includes(newStatus)) return NextResponse.json({ error: "Transición no válida para este pedido" }, { status: 409 });
+          try {
+            const result = await syncSandboxOrder(config, order.marketplaceOrderId, order.status, newStatus);
+            if (result.status !== order.status) {
+              const changed = await prisma.$transaction(async tx => {
+                const updated = await tx.order.updateMany({ where: { id: order.id, tenantId: order.tenantId, storeId: order.storeId, source: "UBER_EATS", status: order.status }, data: { status: result.status } });
+                if (updated.count) await employeeOperation(session, order.tenantId, order.storeId, `ORDER_${result.status}`, order.id, tx);
+                return updated.count === 1;
+              });
+              if (!changed) return NextResponse.json({ error: "El pedido cambió. Sincroniza con Uber antes de reintentar." }, { status: 409 });
+            }
+            return NextResponse.json({ orderId: order.id, status: result.status, courier: null, refundError: result.message ?? null });
+          } catch (error) {
+            if (error instanceof SandboxOrderError) return NextResponse.json({ error: error.message }, { status: error.status });
+            return NextResponse.json({ error: "No se pudo confirmar el estado con Uber Sandbox" }, { status: 502 });
+          }
+        }
+        if (newStatus === "UBER_SYNC") return NextResponse.json({ error: "Solo disponible para pedidos Uber Sandbox" }, { status: 404 });
 
         // Solo apuntar el cobro (sin cambiar de estado).
         if (typeof newStatus !== "string") {
