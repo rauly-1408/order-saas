@@ -26,7 +26,7 @@ function details() {
     cart: { items: [{ title: "Best Burger", quantity: 1, price: { unit_price: eur(100), total_price: eur(100) } }] },
     payment: { charges: { total: eur(518), cash_amount_due: eur(0) } } };
 }
-function request(input: typeof event = event, signature?: string, environment = "sandbox") {
+function request(input: Record<string, unknown> = event, signature?: string, environment = "sandbox") {
   const body = JSON.stringify(input);
   return new Request("https://preview.norapp.test/api/webhooks/uber/sandbox", {
     method: "POST", body,
@@ -143,4 +143,23 @@ it.each(["store.provisioned", "store.deprovisioned", "store.menu_refresh_request
     expect(fetchMock).not.toHaveBeenCalled();
     expect(createOrder).not.toHaveBeenCalled();
   },
+);
+
+it.each(["store.provisioned", "store.deprovisioned"])(
+  "accepts the documented signed store lifecycle envelope for %s", async (event_type) => {
+    const notice = {event_type, store_id: uberStore, resource_href: "https://api.uber.com/do-not-follow",
+      webhook_meta: { client_id: "5iq9hzcnlqPsmXohah9vnzrrcF8xRE94", webhook_msg_timestamp: 1624978285,
+        webhook_msg_uuid: "f6f528ae-5ee7-4811-a65b-bb1b11c31db6" }};
+    executeRaw.mockResolvedValueOnce(1).mockResolvedValueOnce(0);
+    expect((await POST(request(notice))).status).toBe(200);
+    expect((await POST(request(notice))).status).toBe(200);
+    expect(executeRaw.mock.calls[0].slice(1)).toEqual([notice.webhook_meta.webhook_msg_uuid, event_type, uberStore]);
+    expect((await POST(request({...notice, store_id: "another-store"}))).status).toBe(403);
+    expect((await POST(request({...notice, webhook_meta: {...notice.webhook_meta, client_id: "other-app"}}))).status).toBe(403);
+    expect((await POST(request(notice, "0".repeat(64)))).status).toBe(401);
+    expect((await POST(request({...notice,event_id: "conflicting-id"}))).status).toBe(400);
+    expect(executeRaw).toHaveBeenCalledTimes(2);
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(createOrder).not.toHaveBeenCalled();
+  }
 );

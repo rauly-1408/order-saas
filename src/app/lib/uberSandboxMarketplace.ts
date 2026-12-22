@@ -97,15 +97,40 @@ export async function receiveUberSandbox(request: Request, conf: Config, d: Depe
   // Verified on a real delivery: only the primary webhook signing key
   // authenticates notifications. The client secret is OAuth-only.
   if (!primary) return respond(401, "signature_mismatch");
-  let meta: Obj, event: Obj;
-  try { event = parse(body); meta = object(event.meta); }
+  let event: Obj, meta: Obj;
+  try { event = parse(body); }
   catch { return respond(400, "notification_invalid"); }
-  const eventId = event.event_id;
+  let eventId = event.event_id;
   const eventType = event.event_type;
   const storeEvent = typeof eventType === "string" && [
     "store.provisioned", "store.deprovisioned", "store.menu_refresh_request", "store.status.changed",
   ].includes(eventType);
-  const eventStoreId = meta.user_id ?? (storeEvent ? meta.resource_id : undefined);
+  let eventStoreId: unknown;
+  if (storeEvent && (event.store_id !== undefined || event.webhook_meta !== undefined)) {
+    // Store lifecycle notifications have a different documented envelope
+    // from orders.notification. Validate the independently signed app and store.
+    let webhookMeta: Obj;
+    try { webhookMeta = object(event.webhook_meta); }
+    catch { return respond(400, "notification_invalid"); }
+    if (webhookMeta.client_id !== conf.clientId) return respond(403, "sandbox_client_mismatch");
+    eventId = webhookMeta.webhook_msg_uuid;
+    eventStoreId = event.store_id;
+    if (event.event_id !== undefined && event.event_id !== eventId) return respond(400, "notification_ids_invalid");
+    if (event.meta !== undefined) {
+      let legacy: Obj;
+      try { legacy = object(event.meta); }
+      catch { return respond(400, "notification_invalid"); }
+      if ((legacy.user_id !== undefined && legacy.user_id !== eventStoreId) ||
+          (legacy.resource_id !== undefined && legacy.resource_id !== eventStoreId)) {
+        return respond(403, "sandbox_store_mismatch");
+      }
+    }
+    meta = {};
+  } else {
+    try { meta = object(event.meta); }
+    catch { return respond(400, "notification_invalid"); }
+    eventStoreId = meta.user_id ?? (storeEvent ? meta.resource_id : undefined);
+  }
   if (eventStoreId !== conf.uberStoreId) return respond(403, "sandbox_store_mismatch");
   if (storeEvent) {
     if (typeof eventId !== "string" || !eventKey.test(eventId)) return respond(400, "notification_ids_invalid");
