@@ -102,6 +102,10 @@ export async function receiveUberSandbox(request: Request, conf: Config, d: Depe
   catch { return respond(400, "notification_invalid"); }
   let eventId = event.event_id;
   const eventType = event.event_type;
+  // Log only a constrained event name after HMAC verification; never payloads or identities.
+  if (typeof eventType === "string" && /^[a-z_.]{1,60}$/.test(eventType) && eventType !== "orders.notification") {
+    d.log("signed_event_type:" + eventType);
+  }
   const storeEvent = typeof eventType === "string" && [
     "store.provisioned", "store.deprovisioned", "store.menu_refresh_request", "store.status.changed",
   ].includes(eventType);
