@@ -1,3 +1,4 @@
+import { syncSandboxOrder } from "@/app/lib/uberSandboxOrderStatus";
 import { readUberSandboxConfig } from "@/app/lib/uberSandboxConfig";
 import { prisma } from "@/app/lib/prisma";
 import { receiveUberSandbox } from "@/app/lib/uberSandboxMarketplace";
@@ -26,6 +27,14 @@ export async function POST(request: Request) {
         ON CONFLICT ("eventId") DO NOTHING
       `;
       return inserted === 1;
+    },
+    syncExistingOrder: async (orderId) => {
+      const existing = await prisma.order.findFirst({ where: { storeId: config.internalStoreId, source: "UBER_EATS", marketplaceOrderId: orderId, tenant: { slug: "norapp-sandbox" } }, select: { id: true, status: true } });
+      if (!existing) return false;
+      if (["CANCELLED", "DELIVERED"].includes(existing.status)) return true;
+      const confirmed = await syncSandboxOrder(config, orderId, existing.status, "UBER_SYNC");
+      if (confirmed.status !== existing.status) await prisma.order.updateMany({ where: { id: existing.id, storeId: config.internalStoreId, source: "UBER_EATS", status: existing.status }, data: { status: confirmed.status } });
+      return true;
     },
     log: (reason, status, eventId, orderId) => console.info("Uber Eats sandbox webhook", { reason, status, eventId, orderId }),
   });

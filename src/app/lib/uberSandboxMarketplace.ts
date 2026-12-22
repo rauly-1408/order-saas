@@ -6,6 +6,7 @@ type Dependencies = {
   fetch: typeof fetch;
   isSandboxStore: (id: string) => Promise<boolean>;
   ingest: (order: unknown, config: Config) => Promise<Response>;
+  syncExistingOrder?: (orderId: string) => Promise<boolean>;
   recordStoreEvent?: (event: { eventId: string; eventType: string; uberStoreId: string }) => Promise<boolean>;
   log: (reason: string, code?: number, eventId?: string, orderId?: string) => void;
 };
@@ -134,6 +135,20 @@ export async function receiveUberSandbox(request: Request, conf: Config, d: Depe
     try { meta = object(event.meta); }
     catch { return respond(400, "notification_invalid"); }
     eventStoreId = meta.user_id ?? (storeEvent ? meta.resource_id : undefined);
+  }
+  // Cancellation/release notifications may omit a store id. For those events alone,
+  // never infer status from the payload: query the existing sandbox order on Uber,
+  // or test-store canceled-orders, and update a known local order only.
+  const statusEvent = ["orders.cancel", "orders.failure", "orders.release"].includes(eventType as string);
+  if (statusEvent) {
+    if (eventStoreId !== undefined && eventStoreId !== conf.uberStoreId) return respond(403, "sandbox_store_mismatch");
+    const orderId = meta.resource_id;
+    if (typeof eventId !== "string" || !eventKey.test(eventId) || typeof orderId !== "string" || !uuid.test(orderId)) return respond(400, "notification_ids_invalid");
+    try {
+      if (!d.syncExistingOrder || !await d.isSandboxStore(conf.internalStoreId)) return respond(503, "internal_sandbox_store_not_ready", eventId, orderId);
+      const found = await d.syncExistingOrder(orderId);
+      return respond(200, found ? "sandbox_order_status_synced" : "sandbox_order_not_imported", eventId, orderId);
+    } catch { return respond(503, "sandbox_order_sync_pending", eventId, orderId); }
   }
   if (eventStoreId !== conf.uberStoreId) return respond(403, "sandbox_store_mismatch");
   if (storeEvent) {
