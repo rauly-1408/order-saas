@@ -21,11 +21,12 @@ console.log('14 scenarios passed: acceptance, ready, cancellation, denial window
 import { receiveUberSandbox } from '../src/app/lib/uberSandboxMarketplace.ts';
 import { createHmac } from 'node:crypto';
 const cfg={...config,internalStoreId:'norapp-uber-sandbox-store',signingKey:'fixture-only',internalToken:'fixture-token'};
-let syncs=0;
-const deps={fetch:()=>{throw Error('not called')},isSandboxStore:async(store)=>store===cfg.internalStoreId,ingest:()=>{throw Error('not called')},syncExistingOrder:async(oid)=>{assert.equal(oid,id);syncs++;return true},log:()=>{}};
-async function webhook(meta,signature=true){const ev={event_type:'orders.cancel',event_id:'cancel-fixture',meta};const body=JSON.stringify(ev);return receiveUberSandbox(new Request('https://sandbox.invalid/hook',{method:'POST',headers:{'x-uber-signature':signature?createHmac('sha256',cfg.signingKey).update(body).digest('hex'):'0'.repeat(64)},body}),cfg,deps)}
+let syncs=0; const types=[];
+const deps={fetch:()=>{throw Error('not called')},isSandboxStore:async(store)=>store===cfg.internalStoreId,ingest:()=>{throw Error('not called')},syncExistingOrder:async(oid,type)=>{assert.equal(oid,id);types.push(type);syncs++;return "updated"},log:()=>{}};
+async function webhook(meta,signature=true,type='orders.cancel'){const ev={event_type:type,event_id:'cancel-fixture',meta};const body=JSON.stringify(ev);return receiveUberSandbox(new Request('https://sandbox.invalid/hook',{method:'POST',headers:{'x-uber-signature':signature?createHmac('sha256',cfg.signingKey).update(body).digest('hex'):'0'.repeat(64)},body}),cfg,deps)}
 assert.equal((await webhook({user_id:'store',resource_id:id})).status,200);
 assert.equal((await webhook({resource_id:id})).status,200);
 assert.equal((await webhook({user_id:'other',resource_id:id})).status,403);
 assert.equal((await webhook({user_id:'store',resource_id:id},false)).status,401);
-assert.equal(syncs,2);console.log('4 signed webhook assertions passed; explicit wrong store and invalid signature blocked.');
+assert.equal((await webhook({user_id:'store',resource_id:id},true,'orders.failure')).status,200);
+assert.equal(syncs,3); assert.deepEqual(types,['orders.cancel','orders.cancel','orders.failure']); console.log('5 signed webhook assertions passed; explicit wrong store and invalid signature blocked.');

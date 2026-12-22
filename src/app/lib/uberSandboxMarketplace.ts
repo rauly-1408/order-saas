@@ -6,7 +6,7 @@ type Dependencies = {
   fetch: typeof fetch;
   isSandboxStore: (id: string) => Promise<boolean>;
   ingest: (order: unknown, config: Config) => Promise<Response>;
-  syncExistingOrder?: (orderId: string) => Promise<boolean>;
+  syncExistingOrder?: (orderId: string, eventType: "orders.cancel" | "orders.failure" | "orders.release") => Promise<"updated" | "unchanged" | "missing">;
   recordStoreEvent?: (event: { eventId: string; eventType: string; uberStoreId: string }) => Promise<boolean>;
   log: (reason: string, code?: number, eventId?: string, orderId?: string) => void;
 };
@@ -136,9 +136,8 @@ export async function receiveUberSandbox(request: Request, conf: Config, d: Depe
     catch { return respond(400, "notification_invalid"); }
     eventStoreId = meta.user_id ?? (storeEvent ? meta.resource_id : undefined);
   }
-  // Cancellation/release notifications may omit a store id. For those events alone,
-  // never infer status from the payload: query the existing sandbox order on Uber,
-  // or test-store canceled-orders, and update a known local order only.
+  // A signed cancel/failure is authoritative for a known order in this isolated store.
+  // Release still queries Uber. A different explicit store is always rejected.
   const statusEvent = ["orders.cancel", "orders.failure", "orders.release"].includes(eventType as string);
   if (statusEvent) {
     if (eventStoreId !== undefined && eventStoreId !== conf.uberStoreId) return respond(403, "sandbox_store_mismatch");
@@ -146,8 +145,8 @@ export async function receiveUberSandbox(request: Request, conf: Config, d: Depe
     if (typeof eventId !== "string" || !eventKey.test(eventId) || typeof orderId !== "string" || !uuid.test(orderId)) return respond(400, "notification_ids_invalid");
     try {
       if (!d.syncExistingOrder || !await d.isSandboxStore(conf.internalStoreId)) return respond(503, "internal_sandbox_store_not_ready", eventId, orderId);
-      const found = await d.syncExistingOrder(orderId);
-      return respond(200, found ? "sandbox_order_status_synced" : "sandbox_order_not_imported", eventId, orderId);
+      const outcome = await d.syncExistingOrder(orderId, eventType as "orders.cancel" | "orders.failure" | "orders.release");
+      return respond(200, outcome === "updated" ? "sandbox_order_status_updated" : outcome === "unchanged" ? "sandbox_order_status_unchanged" : "sandbox_order_not_imported", eventId, orderId);
     } catch { return respond(503, "sandbox_order_sync_pending", eventId, orderId); }
   }
   if (eventStoreId !== conf.uberStoreId) return respond(403, "sandbox_store_mismatch");

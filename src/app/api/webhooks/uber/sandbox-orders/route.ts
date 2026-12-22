@@ -28,13 +28,23 @@ export async function POST(request: Request) {
       `;
       return inserted === 1;
     },
-    syncExistingOrder: async (orderId) => {
+    syncExistingOrder: async (orderId, eventType) => {
       const existing = await prisma.order.findFirst({ where: { storeId: config.internalStoreId, source: "UBER_EATS", marketplaceOrderId: orderId, tenant: { slug: "norapp-sandbox" } }, select: { id: true, status: true } });
-      if (!existing) return false;
-      if (["CANCELLED", "DELIVERED"].includes(existing.status)) return true;
-      const confirmed = await syncSandboxOrder(config, orderId, existing.status, "UBER_SYNC");
-      if (confirmed.status !== existing.status) await prisma.order.updateMany({ where: { id: existing.id, storeId: config.internalStoreId, source: "UBER_EATS", status: existing.status }, data: { status: confirmed.status } });
-      return true;
+      if (!existing) return "missing";
+      if (["CANCELLED", "DELIVERED"].includes(existing.status)) return "unchanged";
+      // Uber documents both events as terminal cancellation; the signed notice
+      // closes the acceptance window even if v2 still briefly returns CREATED/DENIED.
+      // No payment, stock, print or accounting operation is performed in this test store.
+      const target = eventType === "orders.cancel" || eventType === "orders.failure"
+        ? "CANCELLED" as const
+        : (await syncSandboxOrder(config, orderId, existing.status, "UBER_SYNC")).status;
+      if (target === existing.status) return "unchanged";
+      const changed = await prisma.order.updateMany({ where: {
+        id: existing.id, storeId: config.internalStoreId, source: "UBER_EATS",
+        marketplaceOrderId: orderId, tenant: { slug: "norapp-sandbox" },
+        status: eventType === "orders.release" ? existing.status : { in: ["CREATED", "ACCEPTED", "PREPARING", "READY", "DELIVERING"] },
+      }, data: { status: target } });
+      return changed.count === 1 ? "updated" : "unchanged";
     },
     log: (reason, status, eventId, orderId) => console.info("Uber Eats sandbox webhook", { reason, status, eventId, orderId }),
   });
