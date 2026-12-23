@@ -1,3 +1,4 @@
+import { processSandboxMenuRefresh } from "@/app/lib/uberSandboxMenuRefresh";
 import { syncSandboxOrder } from "@/app/lib/uberSandboxOrderStatus";
 import { readUberSandboxConfig } from "@/app/lib/uberSandboxConfig";
 import { prisma } from "@/app/lib/prisma";
@@ -5,7 +6,8 @@ import { receiveUberSandbox } from "@/app/lib/uberSandboxMarketplace";
 import { POST as ingestMarketplace } from "@/app/api/webhooks/marketplaces/[storeId]/[source]/route";
 
 export const runtime = "nodejs";
-export const maxDuration = 15;
+export const maxDuration = 25;
+
 
 export async function POST(request: Request) {
   const config = readUberSandboxConfig();
@@ -26,6 +28,7 @@ export async function POST(request: Request) {
         VALUES (${eventId}, ${eventType}, ${uberStoreId})
         ON CONFLICT ("eventId") DO NOTHING
       `;
+      if (eventType === "store.menu_refresh_request") await processSandboxMenuRefresh(config);
       return inserted === 1;
     },
     syncExistingOrder: async (orderId, eventType) => {
