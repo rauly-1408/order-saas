@@ -17,6 +17,11 @@ type Status = {
   printers: { count: number; agentOnline: boolean; agentSeenAt: string | null };
   verifactu: { enabled: boolean };
   requests: Partial<Record<Requestable, string>>;
+  uberSandbox: {
+    state: "configured" | "pending" | "active";
+    store: string | null;
+    lastOrder: { orderNumber: number | null; marketplaceOrderId: string; createdAt: string } | null;
+  } | null;
 };
 type Tone = "on" | "off" | "soon" | "asked";
 
@@ -123,6 +128,7 @@ export default function Integraciones({ tenant }: { tenant: string }) {
     );
   };
 
+  const uber = s.uberSandbox;
   const pay = s.payments.provider;
   const payState = pay === "STRIPE" ? "Stripe conectado" : pay === "REDSYS" ? `Redsys conectado${s.payments.bizum ? " · Bizum" : ""}` : pay === "TEST" ? "Modo prueba" : "Sin conectar";
   const courierOn = s.courier.provider !== "NONE";
@@ -133,9 +139,43 @@ export default function Integraciones({ tenant }: { tenant: string }) {
 
       <Group three title="Pedidos de las plataformas de reparto" hint="Si vendes en estas apps, recibe sus pedidos en NorApp junto a los de tu tienda. Cada restaurante firma con la plataforma que quiera; aquí solo se conecta.">
         {platform("glovo", "Glovo", "G")}
-        {platform("ubereats", "Uber Eats", "U")}
+        {uber ? (
+          <Tile initial="U" logo="ubereats" name="Uber Eats"
+            desc="Recibe pedidos de Uber Eats en Pedidos y Cocina de NorApp."
+            state={uber.state === "active" ? "Activo" : uber.state === "configured" ? "Sandbox configurado" : "Sin conectar"}
+            tone={uber.state === "active" || uber.state === "configured" ? "on" : "soon"}
+            action={<a href={`/api/admin/${tenant}/integraciones/uber-sandbox`} className={linkBtn}>Conectar</a>}
+          />
+        ) : platform("ubereats", "Uber Eats", "U")}
         {platform("justeat", "Just Eat", "J")}
       </Group>
+
+      {uber && (
+        <section className={card} aria-labelledby="uber-sandbox-title">
+          <h3 id="uber-sandbox-title" className="font-semibold">Uber Eats · Sandbox</h3>
+          <dl className="mt-3 space-y-3 text-sm">
+            <div>
+              <dt className="text-[var(--p-muted)]">Local de prueba</dt>
+              <dd className="font-medium">{uber.store ?? "Pendiente de configurar"}</dd>
+            </div>
+            <div>
+              <dt className="text-[var(--p-muted)]">Último pedido recibido</dt>
+              <dd className="font-medium">
+                {uber.lastOrder ? (
+                  <>
+                    {uber.lastOrder.orderNumber != null && `#${uber.lastOrder.orderNumber} · `}
+                    <time dateTime={uber.lastOrder.createdAt}>
+                      {new Date(uber.lastOrder.createdAt).toLocaleString("es-ES", { dateStyle: "short", timeStyle: "short", timeZone: "UTC" })} UTC
+                    </time>
+                    <span className="block wrap-anywhere text-xs text-[var(--p-muted)]">{uber.lastOrder.marketplaceOrderId}</span>
+                  </>
+                ) : "Todavía no hay pedidos de Uber Eats en el local de prueba."}
+              </dd>
+            </div>
+          </dl>
+          <Link href={`/admin/${tenant}/cocina`} className={`${linkBtn} mt-4`}>Abrir Cocina</Link>
+        </section>
+      )}
 
       <Group title="Cobros" hint="Cómo te pagan tus clientes.">
         <Tile

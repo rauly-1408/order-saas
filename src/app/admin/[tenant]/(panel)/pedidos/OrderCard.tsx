@@ -245,6 +245,9 @@ export default function OrderCard({ order, perms = ALL_PERMS, estimates, now, bu
           {!!order.giftCardCents && <span>🎁 Tarjeta regalo: −{toEuros(order.giftCardCents)}</span>}
         </p>
       )}
+      {tenant === "norapp-sandbox" && order.source === "UBER_EATS" && !!order.marketplaceOrderId && perms.canCancel && !perms.station && !["DELIVERED", "CANCELLED"].includes(order.status) && (
+        <button type="button" onClick={() => onStatus(order.id, "UBER_SYNC")} disabled={busy} className="p-press mb-2 w-full rounded-xl border border-[var(--p-line)] bg-[var(--p-surface)] px-3 py-2 text-sm font-semibold text-[var(--p-ink)] disabled:opacity-50">Sincronizar Uber</button>
+      )}
       {order.notes && (
         <p className="mb-2 rounded-xl bg-[var(--p-warm)] px-3 py-2 text-xs text-[var(--p-brand)] wrap-anywhere">Nota: {order.notes}</p>
       )}

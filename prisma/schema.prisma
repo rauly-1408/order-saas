@@ -1872,3 +1872,13 @@ model DrinkSuggestion {
   @@index([storeId, shownAt])
   @@index([orderId])
 }
+
+// Audit trail for signed store lifecycle notifications in the isolated Uber sandbox.
+model UberSandboxStoreEvent {
+  eventId     String   @id
+  eventType   String
+  uberStoreId String
+  receivedAt  DateTime @default(now())
+  processedAt DateTime?
+  responseStatus Int?
+}
