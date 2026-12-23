@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { publishSandboxMenu, sandboxMenuPayload } from "../src/app/lib/uberSandboxMenu.ts";
 const cfg={clientId:"5iq9hzcnlqPsmXohah9vnzrrcF8xRE94",clientSecret:"fixture",uberStoreId:"e4aacad4-c83c-4a09-9458-dd0b41527a5b"};
-const menu={menus:[{id:"m"}],categories:[{id:"c"}],items:[{id:"i",price_info:{price:100}}],modifier_groups:null};
+const menu={menus:[{id:"m"}],categories:[{id:"c",entities:[{id:"i",type:"ITEM"}]}],items:[{id:"i",price_info:{price:100}}],modifier_groups:[]};
 let calls=[];
 function mock({badIdentity=false,badPut=false,badGet=false}={}){return async (url, opts={})=>{
   calls.push([url,opts.method??"GET"]);

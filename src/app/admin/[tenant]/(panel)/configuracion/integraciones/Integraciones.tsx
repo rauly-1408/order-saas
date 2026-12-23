@@ -18,7 +18,7 @@ type Status = {
   verifactu: { enabled: boolean };
   requests: Partial<Record<Requestable, string>>;
   uberSandbox: {
-    state: "configured" | "pending";
+    state: "configured" | "pending" | "active";
     store: string | null;
     lastOrder: { orderNumber: number | null; marketplaceOrderId: string; createdAt: string } | null;
   } | null;
@@ -142,9 +142,9 @@ export default function Integraciones({ tenant }: { tenant: string }) {
         {uber ? (
           <Tile initial="U" logo="ubereats" name="Uber Eats"
             desc="Recibe pedidos de Uber Eats en Pedidos y Cocina de NorApp."
-            state={uber.state === "configured" ? "Sandbox configurado" : "Sandbox pendiente"}
-            tone={uber.state === "configured" ? "on" : "soon"}
-            action={<Link href={`/admin/${tenant}/pedidos`} className={linkBtn}>Ver pedidos</Link>}
+            state={uber.state === "active" ? "Activo" : uber.state === "configured" ? "Sandbox configurado" : "Sin conectar"}
+            tone={uber.state === "active" || uber.state === "configured" ? "on" : "soon"}
+            action={<a href={`/api/admin/${tenant}/integraciones/uber-sandbox`} className={linkBtn}>Conectar</a>}
           />
         ) : platform("ubereats", "Uber Eats", "U")}
         {platform("justeat", "Just Eat", "J")}

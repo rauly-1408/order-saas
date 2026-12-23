@@ -16,8 +16,21 @@ export function sandboxMenuPayload(value: unknown): Menu {
   }
   if (m.modifier_groups != null && !Array.isArray(m.modifier_groups)) throw new Error("invalid_modifiers");
   if (Buffer.byteLength(JSON.stringify(m)) > 2 * 1024 * 1024) throw new Error("menu_too_large");
-  // For this single test store, preserve the provider's original menu shape.
-  return { menus: m.menus, categories: m.categories, items: m.items, modifier_groups: m.modifier_groups ?? null };
+  // GET omits the required ITEM type and returns null for empty groups.
+  // Normalise only the documented representation, never drop actual options.
+  const categories = (m.categories as Menu[]).map(c => {
+    if (!Array.isArray(c.entities)) throw new Error("invalid_categories");
+    return {...c, entities:c.entities.map((e:Menu)=>{
+      if (!e || typeof e.id !== "string" || (e.type !== undefined && e.type !== "ITEM")) throw new Error("invalid_entity");
+      return {...e,type:"ITEM"};
+    })};
+  });
+  const result = { menus: m.menus, categories, items: m.items, modifier_groups: m.modifier_groups ?? [] };
+  return JSON.parse(JSON.stringify(result, (key, value) => {
+    if (value === null) return undefined;
+    if (key === "translations" && value?.en && Object.keys(value).length===1) return {en_us: value.en};
+    return value;
+  })) as Menu;
 }
 
 export async function publishSandboxMenu(conf: Config, menu: unknown, http: typeof fetch = fetch) {

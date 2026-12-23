@@ -48,8 +48,10 @@ async function readUberIntegration(tenant: { id: string; slug: string }) {
     orderBy: { createdAt: "desc" },
     select: { orderNumber: true, marketplaceOrderId: true, createdAt: true },
   });
+  const configured = readUberSandboxConfig();
+  const latest = configured ? await prisma.uberSandboxStoreEvent.findFirst({where:{uberStoreId:configured.uberStoreId,eventType:{in:["store.provisioned","store.deprovisioned"]}},orderBy:{receivedAt:"desc"},select:{eventType:true}}) : null;
   return {
-    state: readUberSandboxConfig() ? "configured" as const : "pending" as const,
+    state: !configured || latest?.eventType === "store.deprovisioned" ? "pending" as const : latest?.eventType === "store.provisioned" ? "active" as const : "configured" as const,
     store: store.name,
     lastOrder,
   };
