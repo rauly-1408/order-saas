@@ -41,10 +41,15 @@ export async function publishSandboxMenu(conf: Config, menu: unknown, http: type
   if ((store.store_id ?? store.id) !== sandboxStore) throw new Error("sandbox_mismatch");
   const upload = await http(path, { method: "PUT", headers, body: JSON.stringify(desired),
     redirect: "error", signal: AbortSignal.timeout(3000) });
+  console.info("Uber Sandbox menu PUT", { status: upload.status });
   if (!upload.ok) throw new Error(`upload_http_${upload.status}`);
   const result = await http(path, { headers, redirect: "error", signal: AbortSignal.timeout(3000) });
+  console.info("Uber Sandbox menu GET", { status: result.status });
   if (!result.ok) throw new Error(`verify_http_${result.status}`);
   const actual = sandboxMenuPayload(await result.json());
-  if (!isDeepStrictEqual(desired, actual)) throw new Error("menu_verification_mismatch");
+  if (!isDeepStrictEqual(desired, actual)) {
+    console.info("Sandbox menu verification differs", { fields: Object.keys(desired).filter(k => !isDeepStrictEqual(desired[k], actual[k])) });
+    throw new Error("menu_verification_mismatch");
+  }
   return upload.status;
 }

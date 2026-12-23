@@ -23,5 +23,5 @@ export async function POST(request: Request) {
   const token = form.get("token");
   if (typeof token !== "string" || token.length !== 64 || !timingSafeEqual(createHash("sha256").update(token).digest(),Buffer.from(expected,"hex"))) return new Response(null,{status:403});
   try { const result = await processSandboxMenuRefresh(config); return Response.json(result,{headers:{"cache-control":"no-store"}}); }
-  catch { return Response.json({error:"sandbox_menu_pending"},{status:503,headers:{"cache-control":"no-store"}}); }
+  catch (error) { const msg = error instanceof Error ? error.message : ""; const code = error && typeof error === "object" && "code" in error ? String(error.code) : ""; const safe = /^(menu_|sandbox_|invalid_|empty_|missing_|upload_http_|verify_http_|oauth_|identity_)[a-z0-9_]+$/.test(msg) ? msg : /^P[0-9]{4}$/.test(code) ? code : "unknown"; console.warn("Uber Sandbox menu pending", {reason:safe}); return Response.json({error:"sandbox_menu_pending",reason:safe},{status:503,headers:{"cache-control":"no-store"}}); }
 }
