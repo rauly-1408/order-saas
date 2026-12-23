@@ -33,12 +33,13 @@ export async function publishSandboxMenu(conf: Config, menu: unknown, http: type
   if (typeof bearer !== "string" || bearer.length < 1 || bearer.length > 4096) throw new Error("invalid_token");
   const headers = { authorization: `Bearer ${bearer}`, "content-type": "application/json" };
   const path = `${host}/v2/eats/stores/${sandboxStore}/menus`;
-  const identity = await http(`${host}/v1/delivery/store/${sandboxStore}`, {
+  const identity = await http(`${host}/v1/eats/stores`, {
     headers, redirect: "error", signal: AbortSignal.timeout(2500),
   });
   if (!identity.ok) throw new Error("identity_failed");
-  const store = await identity.json();
-  if ((store.store_id ?? store.id) !== sandboxStore) throw new Error("sandbox_mismatch");
+  const data = await identity.json();
+  const stores = Array.isArray(data) ? data : data.stores;
+  if (!Array.isArray(stores) || !stores.some((store: { id?: string; store_id?: string }) => (store.store_id ?? store.id) === sandboxStore)) throw new Error("sandbox_store_not_listed");
   const upload = await http(path, { method: "PUT", headers, body: JSON.stringify(desired),
     redirect: "error", signal: AbortSignal.timeout(3000) });
   console.info("Uber Sandbox menu PUT", { status: upload.status });

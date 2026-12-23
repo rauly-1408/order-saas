@@ -6,7 +6,7 @@ let calls=[];
 function mock({badIdentity=false,badPut=false,badGet=false}={}){return async (url, opts={})=>{
   calls.push([url,opts.method??"GET"]);
   if(url.includes("/token")){assert.equal(opts.body.get("scope"),"eats.store");return Response.json({access_token:"fixture"})}
-  if(url.includes("/delivery/store/")) return Response.json({store_id:badIdentity?"wrong":cfg.uberStoreId});
+  if(url.endsWith("/v1/eats/stores")) return Response.json({stores:[{store_id:badIdentity?"wrong":cfg.uberStoreId}]});
   if(opts.method==="PUT"){assert.deepEqual(JSON.parse(opts.body),menu);return new Response(null,{status:badPut?400:204})}
   return Response.json(badGet?{...menu,items:[{id:"i",price_info:{price:99}}]}:menu);
 }}
@@ -15,7 +15,7 @@ assert.deepEqual(calls.map(x=>x[1]),["POST","GET","PUT","GET"]);
 assert.ok(calls.every(x=>x[0].startsWith("https://sandbox-login.uber.com")||x[0].startsWith("https://test-api.uber.com")));
 calls=[];await assert.rejects(publishSandboxMenu({...cfg,uberStoreId:"wrong"},menu,mock()),/sandbox_mismatch/);assert.equal(calls.length,0);
 calls=[];await assert.rejects(publishSandboxMenu(cfg,{...menu,items:[]},mock()),/empty_menu/);assert.equal(calls.length,0);
-calls=[];await assert.rejects(publishSandboxMenu(cfg,menu,mock({badIdentity:true})),/sandbox_mismatch/);assert.equal(calls.length,2);
+calls=[];await assert.rejects(publishSandboxMenu(cfg,menu,mock({badIdentity:true})),/sandbox_store_not_listed/);assert.equal(calls.length,2);
 calls=[];await assert.rejects(publishSandboxMenu(cfg,menu,mock({badPut:true})),/upload_http_400/);assert.equal(calls.length,3);
 calls=[];await assert.rejects(publishSandboxMenu(cfg,menu,mock({badGet:true})),/menu_verification_mismatch/);assert.equal(calls.length,4);
 assert.deepEqual(sandboxMenuPayload(menu),menu);
