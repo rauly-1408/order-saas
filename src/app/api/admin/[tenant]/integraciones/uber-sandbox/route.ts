@@ -21,7 +21,7 @@ function obj(value: unknown): Dict {
   return value as Dict;
 }
 const headers = { "cache-control": "private, no-store", "content-type": "text/html; charset=utf-8",
-  "referrer-policy": "no-referrer", "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'" };
+  "referrer-policy": "same-origin", "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'" };
 function page(title: string, content: string, status = 200) {
   return new NextResponse(`<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>NORAPP · Uber Eats</title><style>body{font:16px system-ui;margin:0;background:#f4f4f4;color:#17231b}header{font-weight:800;font-size:22px;padding:24px 6%;background:white}main{max-width:680px;margin:40px auto;padding:24px}section{border-radius:24px;background:white;padding:28px}h1{font-size:30px;margin:0 0 16px}p{line-height:1.55}.badge{display:inline-block;background:#e6f4ea;padding:8px 14px;border-radius:20px;font-weight:700;color:#17633b}button,a.action{display:inline-block;background:#17231b;color:white;border:0;border-radius:24px;padding:14px 22px;font:inherit;font-weight:700;text-decoration:none;cursor:pointer}form{margin-top:20px}.secondary{background:#eee;color:#17231b}small{color:#58635a}a{color:#17231b}hr{border:0;border-top:1px solid #eee;margin:24px 0}</style><header>NORAPP <span style="font-size:13px;font-weight:500;color:#58635a">· Entorno de pruebas</span></header><main><section><h1>${title}</h1>${content}<hr><a href="${settings}">Volver a Integraciones</a></section></main></html>`, {status, headers});
 }
@@ -134,7 +134,8 @@ export async function GET(req:NextRequest){
 export async function POST(req:NextRequest){
   const c=await context(req);if(!c)return new Response(null,{status:404});
   const {config,tenantId}=c;
-  if(req.headers.get("origin")!==origin)return new Response(null,{status:403});
+  const source=req.headers.get("origin");
+  if(source!==origin && !((source===null||source==="null") && req.headers.get("sec-fetch-site")==="same-origin"))return page("Origen no válido","<p>Abre la conexión desde NORAPP.</p>",403);
   const s=decrypt(req,config,tenantId),f=await req.formData();
   if(!s?.userToken||!s.csrf||!equal(f.get("csrf"),s.csrf))return page("Sesión caducada","<p>Vuelve a iniciar la conexión.</p>",401);
   const path=`/v1/eats/stores/${config.uberStoreId}/pos_data`;
